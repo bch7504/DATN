@@ -154,21 +154,46 @@ public class QuizAttemptService {
 
     /**
      * Args: required command with attempt UUID, authenticated Student UUID and selected answers.
-     * Input: an IN_PROGRESS attempt owned by the Student; a personal Quiz must also belong to
+     * Input: an IN_PROGRESS personal attempt owned by the Student; the Quiz must also belong to
      * that Student, including attempts created before ownership enforcement was introduced.
      * Output: scored result with answer reviews; saves answers, score and one completion event.
-     * Errors: 404 missing attempt/Quiz, 403 wrong attempt or personal Quiz owner,
+     * Errors: 404 missing attempt/Quiz, 403 wrong owner or Teacher Quiz outside assignment context,
      * 422 already submitted. Caller must not disclose questions or citations after denial.
      */
     @Transactional
     public SubmitQuizAttemptResult submitAttempt(SubmitQuizAttemptCommand command) {
+        return submitAttempt(command, false);
+    }
+
+    /**
+     * Args: required attempt/Student UUIDs and selected answers in command.
+     * Input: Teacher Quiz attempt already authorized by QuizAssignmentService for a published assignment.
+     * Output: Java score and reviews; caller saves the assignment submission in the same transaction.
+     * Errors: 403 wrong owner, 404 missing attempt/Quiz, 422 non-Teacher Quiz or already submitted.
+     */
+    @Transactional
+    public SubmitQuizAttemptResult submitAssignmentAttempt(SubmitQuizAttemptCommand command) {
+        return submitAttempt(command, true);
+    }
+
+    /** Args: typed command and trusted assignment flag. Output: score and completion event. Errors: owner/kind/state checks before writes. */
+    private SubmitQuizAttemptResult submitAttempt(SubmitQuizAttemptCommand command, boolean assignmentContext) {
         QuizAttempt attempt = quizAttemptRepository.findById(command.attemptId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ATTEMPT_NOT_FOUND", "KhA'ng tAm thy lt lAm bAi"));
 
         if (!attempt.getStudentId().equals(command.studentId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ATTEMPT", "Lt lAm bAi khA'ng thuTc v? bn");
         }
-        requirePersonalQuizOwner(requireQuiz(attempt.getQuizId()), command.studentId());
+        Quiz quiz = requireQuiz(attempt.getQuizId());
+        requirePersonalQuizOwner(quiz, command.studentId());
+        if (!assignmentContext && quiz.getCreatorRole() == QuizCreatorRole.TEACHER) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "TEACHER_QUIZ_REQUIRES_ASSIGNMENT",
+                    "Quiz của giảng viên chỉ được nộp từ bài tập đã giao.");
+        }
+        if (assignmentContext && quiz.getCreatorRole() != QuizCreatorRole.TEACHER) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ASSIGNMENT_QUIZ_REQUIRED",
+                    "Bài tập trắc nghiệm phải sử dụng Quiz của giảng viên.");
+        }
 
         if (attempt.getStatus() != QuizAttemptStatus.IN_PROGRESS) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ATTEMPT_ALREADY_SUBMITTED", "BAi quiz `A `c nTp tr>c `A3");

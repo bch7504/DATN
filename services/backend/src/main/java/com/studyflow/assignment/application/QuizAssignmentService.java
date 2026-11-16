@@ -154,7 +154,7 @@ public class QuizAssignmentService {
         if (attempt.getStatus() != QuizAttemptStatus.IN_PROGRESS) {
             throw new ConflictException("ATTEMPT_NOT_SUBMITTABLE", "Lượt làm bài không thể nộp ở trạng thái hiện tại.");
         }
-        SubmitQuizAttemptResult result = attempts.submitAttempt(new SubmitQuizAttemptCommand(
+        SubmitQuizAttemptResult result = attempts.submitAssignmentAttempt(new SubmitQuizAttemptCommand(
                 input.attemptId(), studentId, input.answers()));
         Instant now = clock.instant();
         SubmissionStatus status = now.isAfter(assignment.getDueAt()) ? SubmissionStatus.LATE : SubmissionStatus.ON_TIME;

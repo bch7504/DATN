@@ -236,6 +236,47 @@ class QuizAttemptServiceTest {
         assertThat(result.score()).isEqualByComparingTo("100.00");
     }
 
+    @Test
+    @DisplayName("Teacher Quiz cannot be scored through the personal submission endpoint")
+    void teacherQuizCannotSubmitOutsideAssignment() {
+        QuizAttempt attempt = QuizAttempt.start(ATTEMPT_ID, QUIZ_ID, STUDENT_ID, 1, Instant.now(fixedClock));
+        Quiz quiz = new Quiz(QUIZ_ID, UUID.randomUUID(), QuizCreatorRole.TEACHER, UUID.randomUUID(),
+                "Quiz lớp", null, null, QuizGenerationType.COURSE_TEACHER, QuizStatus.PUBLISHED,
+                1, null, Instant.now(fixedClock), Instant.now(fixedClock));
+        when(quizAttemptRepository.findById(ATTEMPT_ID)).thenReturn(Optional.of(attempt));
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(quiz));
+
+        assertThatThrownBy(() -> service.submitAttempt(new SubmitQuizAttemptCommand(
+                ATTEMPT_ID, STUDENT_ID, Map.of(Q1_ID, 0))))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code())
+                        .isEqualTo("TEACHER_QUIZ_REQUIRES_ASSIGNMENT"));
+        assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.IN_PROGRESS);
+        verifyNoInteractions(quizQuestionRepository, quizAnswerRepository, learningEventService);
+    }
+
+    @Test
+    @DisplayName("Teacher Quiz can be scored inside the authorized assignment transaction")
+    void teacherQuizSubmitsThroughAssignment() {
+        QuizAttempt attempt = QuizAttempt.start(ATTEMPT_ID, QUIZ_ID, STUDENT_ID, 1, Instant.now(fixedClock));
+        Quiz quiz = new Quiz(QUIZ_ID, UUID.randomUUID(), QuizCreatorRole.TEACHER, UUID.randomUUID(),
+                "Quiz lớp", null, null, QuizGenerationType.COURSE_TEACHER, QuizStatus.PUBLISHED,
+                1, null, Instant.now(fixedClock), Instant.now(fixedClock));
+        when(quizAttemptRepository.findById(ATTEMPT_ID)).thenReturn(Optional.of(attempt));
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(quiz));
+        when(quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(QUIZ_ID)).thenReturn(List.of(
+                new QuizQuestion(Q1_ID, QUIZ_ID, "Câu 1?", "A", "B", "C", "D", 0,
+                        "Giải thích", 1, Instant.now(fixedClock))));
+
+        SubmitQuizAttemptResult result = service.submitAssignmentAttempt(new SubmitQuizAttemptCommand(
+                ATTEMPT_ID, STUDENT_ID, Map.of(Q1_ID, 0)));
+
+        assertThat(result.score()).isEqualByComparingTo("100.00");
+        assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.SCORED);
+        verify(quizAnswerRepository).saveAll(any());
+        verify(learningEventService).recordEvent(any());
+    }
+
     /** Args: synthetic owner/class IDs; class is optional. Output: READY personal fixture. Errors: invalid required owner. */
     private Quiz personalQuiz(UUID ownerId, UUID offeringId) {
         return new Quiz(QUIZ_ID, ownerId, QuizCreatorRole.STUDENT, offeringId, "Quiz cá nhân", null, null,

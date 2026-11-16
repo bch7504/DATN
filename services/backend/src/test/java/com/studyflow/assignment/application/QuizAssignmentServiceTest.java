@@ -100,13 +100,14 @@ class QuizAssignmentServiceTest {
         when(attempt.getStudentId()).thenReturn(STUDENT_ID);
         when(attempt.getQuizId()).thenReturn(QUIZ_ID);
         when(attempt.getStatus()).thenReturn(QuizAttemptStatus.IN_PROGRESS);
-        when(attempts.submitAttempt(any())).thenReturn(result);
+        when(attempts.submitAssignmentAttempt(any())).thenReturn(result);
         when(submissions.findByAssignmentIdAndStudentId(ASSIGNMENT_ID, STUDENT_ID)).thenReturn(Optional.empty());
 
         SubmitQuizAttemptResult actual = service.submit(STUDENT_ID, ASSIGNMENT_ID,
                 new AssignmentRequests.SubmitQuiz(ATTEMPT_ID, Map.of()));
 
         assertThat(actual.score()).isEqualByComparingTo("75.00");
+        verify(attempts).submitAssignmentAttempt(any());
         ArgumentCaptor<AssignmentSubmission> saved = ArgumentCaptor.forClass(AssignmentSubmission.class);
         verify(submissions).save(saved.capture());
         assertThat(saved.getValue().getQuizAttemptId()).isEqualTo(ATTEMPT_ID);
