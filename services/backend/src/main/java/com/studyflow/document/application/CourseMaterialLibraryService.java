@@ -42,8 +42,7 @@ import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
+import com.studyflow.common.pdf.BoundedPdfRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.springframework.beans.factory.ObjectProvider;
@@ -618,8 +617,7 @@ public class CourseMaterialLibraryService {
             if (pageNumber > pdf.getNumberOfPages()) {
                 throw new ValidationException("INVALID_PAGE", "Trang tài liệu không hợp lệ.");
             }
-            BufferedImage image = new PDFRenderer(pdf)
-                    .renderImageWithDPI(pageNumber - 1, 144, ImageType.RGB);
+            BufferedImage image = BoundedPdfRenderer.render(pdf, pageNumber - 1, 144);
             if (!ImageIO.write(image, "png", output)) {
                 throw new IOException("No PNG writer is available");
             }

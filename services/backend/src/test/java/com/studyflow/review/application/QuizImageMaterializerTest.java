@@ -12,16 +12,20 @@ import java.time.Instant;
 import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
-import org.junit.jupiter.api.Test;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import javax.imageio.ImageIO;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 /** Synthetic PDF test for Java-owned private Quiz image materialization. */
 class QuizImageMaterializerTest {
 
     /** A trusted full-page reference produces a PNG without exposing its object key publicly. */
-    @Test
-    void rendersAuthorizedPdfPageToPrivatePng() throws Exception {
-        byte[] pdf = syntheticPdf();
+    @ParameterizedTest
+    @ValueSource(ints = {612, 100_000})
+    void rendersAuthorizedPdfPageToPrivatePng(int side) throws Exception {
+        byte[] pdf = syntheticPdf(side);
         FakeStorage storage = new FakeStorage(pdf);
         StaticListableBeanFactory factory = new StaticListableBeanFactory();
         factory.addBean("storage", storage);
@@ -42,11 +46,15 @@ class QuizImageMaterializerTest {
         assertThat(result.documentId()).isEqualTo(document.getId());
         assertThat(result.pageNumber()).isEqualTo(1);
         assertThat(result.altText()).isEqualTo("Trang PDF tổng hợp");
+        var image = ImageIO.read(new ByteArrayInputStream(storage.stored));
+        assertThat((long) image.getWidth() * image.getHeight()).isLessThanOrEqualTo(4_000_000L);
+        assertThat(image.getWidth()).isLessThanOrEqualTo(4096);
     }
 
-    private static byte[] syntheticPdf() throws Exception {
+    /** Args: positive page side in PDF points. Output: one synthetic square PDF; errors: PDF serialization. */
+    private static byte[] syntheticPdf(int side) throws Exception {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            document.addPage(new PDPage());
+            document.addPage(new PDPage(new PDRectangle(side, side)));
             document.save(output);
             return output.toByteArray();
         }

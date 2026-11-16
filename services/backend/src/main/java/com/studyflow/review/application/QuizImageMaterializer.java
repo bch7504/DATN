@@ -15,8 +15,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
+import com.studyflow.common.pdf.BoundedPdfRenderer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -62,8 +61,7 @@ public class QuizImageMaterializer {
             if (reference.pageNumber() > pdf.getNumberOfPages()) {
                 throw invalidArtifact();
             }
-            BufferedImage page = new PDFRenderer(pdf)
-                    .renderImageWithDPI(reference.pageNumber() - 1, RENDER_DPI, ImageType.RGB);
+            BufferedImage page = BoundedPdfRenderer.render(pdf, reference.pageNumber() - 1, RENDER_DPI);
             AiContracts.NormalizedBoundingBox bbox = reference.bbox();
             int left = clamp((int) Math.floor(bbox.x() * page.getWidth()), 0, page.getWidth() - 1);
             int top = clamp((int) Math.floor(bbox.y() * page.getHeight()), 0, page.getHeight() - 1);
