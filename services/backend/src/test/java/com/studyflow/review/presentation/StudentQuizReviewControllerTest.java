@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.studyflow.common.api.GlobalExceptionHandler;
+import com.studyflow.common.exception.ApiException;
 import com.studyflow.review.application.QuestionOptionDTO;
 import com.studyflow.review.application.QuizAttemptService;
 import com.studyflow.review.application.QuizCitationSourceDTO;
@@ -32,6 +33,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -133,6 +135,34 @@ class StudentQuizReviewControllerTest {
                 .andExpect(jsonPath("$.totalQuestions").value(1))
                 .andExpect(jsonPath("$.questions[0].id").value(QUESTION_ID.toString()))
                 .andExpect(jsonPath("$.questions[0].correctOptionIndex").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Starting another Student's Quiz returns 403 without question data")
+    void startAttemptForbidden() throws Exception {
+        when(quizAttemptService.startAttempt(QUIZ_ID, STUDENT_ID)).thenThrow(
+                new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz cá nhân không thuộc về bạn."));
+
+        mockMvc.perform(post("/api/v1/review/quizzes/{id}/attempts", QUIZ_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN_QUIZ"))
+                .andExpect(jsonPath("$.questions").doesNotExist())
+                .andExpect(jsonPath("$.attemptId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Submitting an unauthorized legacy personal attempt returns no answers or citations")
+    void submitLegacyAttemptForbidden() throws Exception {
+        when(quizAttemptService.submitAttempt(any())).thenThrow(
+                new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz cá nhân không thuộc về bạn."));
+
+        mockMvc.perform(post("/api/v1/review/attempts/{id}/submit", ATTEMPT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SubmitQuizAttemptRequest(Map.of(QUESTION_ID, 0)))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN_QUIZ"))
+                .andExpect(jsonPath("$.questionReviews").doesNotExist())
+                .andExpect(jsonPath("$.score").doesNotExist());
     }
 
     @Test

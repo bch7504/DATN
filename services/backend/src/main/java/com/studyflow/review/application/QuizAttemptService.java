@@ -67,7 +67,8 @@ public class QuizAttemptService {
 
     /**
      * Args: ready personal Quiz UUID and authenticated Student UUID.
-     * Input: a Student-owned personal Quiz; Teacher Quiz is intentionally rejected here.
+     * Input: a Student-owned personal Quiz, including one filed under a Course Offering;
+     * class enrollment never grants access to another Student's Quiz. Teacher Quiz is rejected here.
      * Output: a new IN_PROGRESS attempt with questions but no answer key.
      * Errors: 403 wrong owner/Teacher Quiz, 404 missing Quiz, 422 invalid state or empty Quiz.
      */
@@ -88,8 +89,7 @@ public class QuizAttemptService {
     }
 
     private StartQuizAttemptResult startAttempt(UUID quizId, UUID studentId, boolean assignmentContext) {
-        Quiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUIZ_NOT_FOUND", "KhA'ng tAm thy bAi quiz"));
+        Quiz quiz = requireQuiz(quizId);
 
         if (assignmentContext && quiz.getCreatorRole() != QuizCreatorRole.TEACHER) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ASSIGNMENT_QUIZ_REQUIRED",
@@ -112,6 +112,7 @@ public class QuizAttemptService {
         } else if (!quiz.getCreatedBy().equals(studentId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz cA nhAn khA'ng thuTc v? bn");
         }
+        requirePersonalQuizOwner(quiz, studentId);
 
         if (!quiz.canAttempt()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "QUIZ_NOT_READY", "Quiz cha s_n sAng ` lAm bAi");
@@ -152,7 +153,12 @@ public class QuizAttemptService {
     }
 
     /**
-     * Submits an attempt, evaluates all answers in Java, records completion learning event.
+     * Args: required command with attempt UUID, authenticated Student UUID and selected answers.
+     * Input: an IN_PROGRESS attempt owned by the Student; a personal Quiz must also belong to
+     * that Student, including attempts created before ownership enforcement was introduced.
+     * Output: scored result with answer reviews; saves answers, score and one completion event.
+     * Errors: 404 missing attempt/Quiz, 403 wrong attempt or personal Quiz owner,
+     * 422 already submitted. Caller must not disclose questions or citations after denial.
      */
     @Transactional
     public SubmitQuizAttemptResult submitAttempt(SubmitQuizAttemptCommand command) {
@@ -162,6 +168,7 @@ public class QuizAttemptService {
         if (!attempt.getStudentId().equals(command.studentId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ATTEMPT", "Lt lAm bAi khA'ng thuTc v? bn");
         }
+        requirePersonalQuizOwner(requireQuiz(attempt.getQuizId()), command.studentId());
 
         if (attempt.getStatus() != QuizAttemptStatus.IN_PROGRESS) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ATTEMPT_ALREADY_SUBMITTED", "BAi quiz `A `c nTp tr>c `A3");
@@ -249,8 +256,10 @@ public class QuizAttemptService {
 
     /**
      * Args: scored attemptId and expectedStudentId, both required UUIDs.
-     * Input: persisted attempt owned by that Student. Output: saved score and per-question review.
-     * Errors: 404 missing, 403 different owner, 422 attempt not scored; no side effects.
+     * Input: persisted attempt owned by that Student; a personal Quiz must also belong to them.
+     * Output: saved score and per-question review.
+     * Errors: 404 missing attempt/Quiz, 403 different attempt or personal Quiz owner,
+     * 422 attempt not scored; no side effects.
      */
     @Transactional(readOnly = true)
     public SubmitQuizAttemptResult getScoredAttempt(UUID attemptId, UUID expectedStudentId) {
@@ -259,6 +268,7 @@ public class QuizAttemptService {
         if (!attempt.getStudentId().equals(expectedStudentId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ATTEMPT", "Lượt làm bài không thuộc sinh viên này.");
         }
+        requirePersonalQuizOwner(requireQuiz(attempt.getQuizId()), expectedStudentId);
         if (attempt.getStatus() != QuizAttemptStatus.SCORED) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ATTEMPT_NOT_SCORED", "Lượt làm bài chưa được chấm.");
         }
@@ -285,5 +295,23 @@ public class QuizAttemptService {
         }).toList();
         return new SubmitQuizAttemptResult(attempt.getId(), attempt.getQuizId(), attempt.getScore(),
                 attempt.getCorrectAnswersCount(), attempt.getTotalQuestionsCount(), attempt.getSubmittedAt(), reviews);
+    }
+
+    /** Args: required Quiz UUID. Output: persisted Quiz. Errors: 404 when missing; no side effects. */
+    private Quiz requireQuiz(UUID quizId) {
+        return quizRepository.findById(quizId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUIZ_NOT_FOUND", "Không tìm thấy bài Quiz."));
+    }
+
+    /**
+     * Args: persisted Quiz and authenticated/expected Student UUID, both required.
+     * Input: class filing is organizational metadata, not permission to share a Student Quiz.
+     * Output: void; Teacher Quiz authorization remains with the assignment caller.
+     * Errors: 403 FORBIDDEN_QUIZ for another Student's personal Quiz; no side effects.
+     */
+    private static void requirePersonalQuizOwner(Quiz quiz, UUID studentId) {
+        if (quiz.getCreatorRole() == QuizCreatorRole.STUDENT && !quiz.getCreatedBy().equals(studentId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz cá nhân không thuộc về bạn.");
+        }
     }
 }

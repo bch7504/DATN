@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -153,6 +154,96 @@ class QuizAttemptServiceTest {
     }
 
     @Test
+    @DisplayName("Approved classmates cannot start another Student's personal Quiz")
+    void classmateCannotStartPersonalQuiz() {
+        UUID offeringId = UUID.randomUUID();
+        Quiz quiz = personalQuiz(UUID.randomUUID(), offeringId);
+        CourseEnrollment enrollment = new CourseEnrollment(UUID.randomUUID(), offeringId, STUDENT_ID);
+        enrollment.approve(UUID.randomUUID());
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(quiz));
+        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(offeringId, STUDENT_ID))
+                .thenReturn(Optional.of(enrollment));
+
+        assertThatThrownBy(() -> service.startAttempt(QUIZ_ID, STUDENT_ID))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> {
+                    assertThat(((ApiException) error).status().value()).isEqualTo(403);
+                    assertThat(((ApiException) error).code()).isEqualTo("FORBIDDEN_QUIZ");
+                });
+        verifyNoInteractions(quizQuestionRepository, quizAttemptRepository);
+    }
+
+    @Test
+    @DisplayName("Owner can still start a personal Quiz filed under an approved class")
+    void ownerCanStartPersonalQuizInClass() {
+        UUID offeringId = UUID.randomUUID();
+        CourseEnrollment enrollment = new CourseEnrollment(UUID.randomUUID(), offeringId, STUDENT_ID);
+        enrollment.approve(UUID.randomUUID());
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(personalQuiz(STUDENT_ID, offeringId)));
+        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(offeringId, STUDENT_ID))
+                .thenReturn(Optional.of(enrollment));
+        when(quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(QUIZ_ID)).thenReturn(List.of(
+                new QuizQuestion(Q1_ID, QUIZ_ID, "Câu 1?", "A", "B", "C", "D", 0,
+                        "Giải thích", 1, Instant.now(fixedClock))));
+
+        StartQuizAttemptResult result = service.startAttempt(QUIZ_ID, STUDENT_ID);
+
+        assertThat(result.quizId()).isEqualTo(QUIZ_ID);
+        assertThat(result.questions()).hasSize(1);
+        verify(quizAttemptRepository).save(any(QuizAttempt.class));
+    }
+
+    @Test
+    @DisplayName("Legacy unauthorized personal attempt cannot disclose answers on submit")
+    void cannotSubmitLegacyAttemptForAnotherStudentsQuiz() {
+        QuizAttempt attempt = QuizAttempt.start(ATTEMPT_ID, QUIZ_ID, STUDENT_ID, 1, Instant.now(fixedClock));
+        when(quizAttemptRepository.findById(ATTEMPT_ID)).thenReturn(Optional.of(attempt));
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(personalQuiz(UUID.randomUUID(), UUID.randomUUID())));
+
+        assertThatThrownBy(() -> service.submitAttempt(new SubmitQuizAttemptCommand(
+                ATTEMPT_ID, STUDENT_ID, Map.of(Q1_ID, 0))))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code()).isEqualTo("FORBIDDEN_QUIZ"));
+        verifyNoInteractions(quizQuestionRepository, quizQuestionSourceRepository, quizAnswerRepository, learningEventService);
+        assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.IN_PROGRESS);
+    }
+
+    @Test
+    @DisplayName("Legacy scored attempt cannot disclose another Student's personal Quiz")
+    void cannotReadLegacyScoredAttemptForAnotherStudentsQuiz() {
+        QuizAttempt attempt = QuizAttempt.start(ATTEMPT_ID, QUIZ_ID, STUDENT_ID, 1, Instant.now(fixedClock));
+        attempt.score(1, Instant.now(fixedClock));
+        when(quizAttemptRepository.findById(ATTEMPT_ID)).thenReturn(Optional.of(attempt));
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(personalQuiz(UUID.randomUUID(), UUID.randomUUID())));
+
+        assertThatThrownBy(() -> service.getScoredAttempt(ATTEMPT_ID, STUDENT_ID))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code()).isEqualTo("FORBIDDEN_QUIZ"));
+        verifyNoInteractions(quizQuestionRepository, quizQuestionSourceRepository, quizAnswerRepository);
+    }
+
+    @Test
+    @DisplayName("Personal Quiz owner can still read their saved result")
+    void ownerCanReadScoredPersonalAttempt() {
+        QuizAttempt attempt = QuizAttempt.start(ATTEMPT_ID, QUIZ_ID, STUDENT_ID, 1, Instant.now(fixedClock));
+        attempt.score(1, Instant.now(fixedClock));
+        when(quizAttemptRepository.findById(ATTEMPT_ID)).thenReturn(Optional.of(attempt));
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(personalQuiz(STUDENT_ID, null)));
+
+        SubmitQuizAttemptResult result = service.getScoredAttempt(ATTEMPT_ID, STUDENT_ID);
+
+        assertThat(result.attemptId()).isEqualTo(ATTEMPT_ID);
+        assertThat(result.score()).isEqualByComparingTo("100.00");
+    }
+
+    /** Args: synthetic owner/class IDs; class is optional. Output: READY personal fixture. Errors: invalid required owner. */
+    private Quiz personalQuiz(UUID ownerId, UUID offeringId) {
+        return new Quiz(QUIZ_ID, ownerId, QuizCreatorRole.STUDENT, offeringId, "Quiz cá nhân", null, null,
+                QuizGenerationType.PERSONAL_STUDENT, QuizStatus.READY, 1, null,
+                Instant.now(fixedClock), Instant.now(fixedClock));
+    }
+
+    @Test
     @DisplayName("Teacher Quiz starts through assignment context for approved Student")
     void teacherQuizStartsThroughAssignmentContext() {
         UUID offeringId = UUID.randomUUID();
@@ -183,6 +274,7 @@ class QuizAttemptServiceTest {
         QuizQuestionSource s1 = new QuizQuestionSource(UUID.randomUUID(), Q1_ID, DOC_ID, 5, "Trích đoạn trang 5", Instant.now(fixedClock));
 
         when(quizAttemptRepository.findById(ATTEMPT_ID)).thenReturn(Optional.of(attempt));
+        when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(personalQuiz(STUDENT_ID, null)));
         when(quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(QUIZ_ID)).thenReturn(List.of(q1, q2));
         when(quizQuestionSourceRepository.findByQuestionIdIn(List.of(Q1_ID, Q2_ID))).thenReturn(List.of(s1));
 
