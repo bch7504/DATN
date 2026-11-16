@@ -117,7 +117,7 @@ public class QuizAssignmentService {
 
     /**
      * Args: authenticated Student and published Quiz assignment UUID.
-     * Input: APPROVED enrollment and Teacher Quiz linked to that assignment.
+     * Input: APPROVED enrollment in an ACTIVE class and Teacher Quiz linked to that assignment.
      * Output: a new IN_PROGRESS attempt with questions but no correct answers.
      * Errors: 403 scope, 404 assignment, 409 wrong type/state, Quiz validation errors.
      */
@@ -129,7 +129,7 @@ public class QuizAssignmentService {
 
     /**
      * Args: authenticated Student, assignment UUID, existing attempt UUID and selected option indexes.
-     * Input: APPROVED enrollment; attempt must belong to Student and linked Quiz. Output: scored attempt.
+     * Input: APPROVED enrollment in an ACTIVE class; attempt belongs to Student and linked Quiz. Output: scored attempt.
      * Errors: 403 scope/owner, 404 assignment/attempt, 409 wrong type/state, Quiz validation errors.
      * Side effects: stores Java score and latest assignment submission atomically.
      */
@@ -227,6 +227,11 @@ public class QuizAssignmentService {
         boolean approved = enrollments.findByCourseOfferingIdAndStudentId(assignment.getCourseOfferingId(), studentId)
                 .map(enrollment -> enrollment.getStatus() == EnrollmentStatus.APPROVED).orElse(false);
         if (!approved) throw new ForbiddenException("FORBIDDEN_ASSIGNMENT", "Bạn chưa được duyệt vào lớp này.");
+        CourseOffering offering = offerings.findById(assignment.getCourseOfferingId())
+                .orElseThrow(() -> new ResourceNotFoundException("COURSE_NOT_FOUND", "Không tìm thấy lớp học phần."));
+        if (offering.getStatus() != CourseOfferingStatus.ACTIVE) {
+            throw new ConflictException("COURSE_NOT_ACTIVE", "Lớp học phần đã đóng hoặc không hoạt động.");
+        }
         return assignment;
     }
 }

@@ -30,7 +30,7 @@ public class QuizImageAccessService {
 
     /**
      * Args: authenticated actor ID and opaque image ID.
-     * Input: owner draft, or published Teacher Quiz with APPROVED enrollment.
+     * Input: owner draft, or published Teacher Quiz with APPROVED enrollment in a non-LOCKED class.
      * Output: private PNG stream and safe alt text. Errors: owner-safe 404 or 503 storage unavailable.
      */
     @Transactional(readOnly = true)
@@ -44,6 +44,7 @@ public class QuizImageAccessService {
                     FROM app.ai_quiz_question_images image
                     JOIN app.ai_quiz_questions question ON question.id = image.question_id
                     JOIN app.ai_quiz_drafts quiz ON quiz.id = question.quiz_id
+                    LEFT JOIN app.course_offerings offering ON offering.id = quiz.course_offering_id
                     LEFT JOIN app.course_enrollments enrollment
                       ON enrollment.course_offering_id = quiz.course_offering_id
                      AND enrollment.student_id = ?
@@ -51,7 +52,8 @@ public class QuizImageAccessService {
                     WHERE image.id = ?
                       AND (
                         quiz.owner_id = ?
-                        OR (quiz.mode = 'COURSE_TEACHER' AND quiz.status = 'PUBLISHED' AND enrollment.id IS NOT NULL)
+                        OR (quiz.mode = 'COURSE_TEACHER' AND quiz.status = 'PUBLISHED'
+                            AND enrollment.id IS NOT NULL AND offering.status <> 'LOCKED')
                       )
                     """, (row, index) -> new ImageMetadata(
                     row.getString("object_key"), row.getString("alt_text")), actorId, imageId, actorId);

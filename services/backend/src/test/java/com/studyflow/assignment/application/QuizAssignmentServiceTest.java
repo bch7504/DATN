@@ -9,6 +9,8 @@ import com.studyflow.assignment.domain.CourseAssignment;
 import com.studyflow.assignment.domain.CourseAssignmentRepository;
 import com.studyflow.common.exception.ConflictException;
 import com.studyflow.courseoffering.domain.CourseOfferingRepository;
+import com.studyflow.courseoffering.domain.CourseOffering;
+import com.studyflow.courseoffering.domain.CourseOfferingStatus;
 import com.studyflow.enrollment.domain.CourseEnrollment;
 import com.studyflow.enrollment.domain.CourseEnrollmentRepository;
 import com.studyflow.enrollment.domain.EnrollmentStatus;
@@ -34,6 +36,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,6 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class QuizAssignmentServiceTest {
@@ -71,6 +76,29 @@ class QuizAssignmentServiceTest {
         service = new QuizAssignmentService(assignments, submissions, offerings, enrollments, quizzes,
                 quizAttempts, quizAnswers, quizQuestions, attempts,
                 Clock.fixed(Instant.parse("2026-11-03T08:00:00Z"), ZoneOffset.UTC));
+        lenient().when(offerings.findById(OFFERING_ID)).thenReturn(Optional.of(new CourseOffering(
+                OFFERING_ID, UUID.randomUUID(), UUID.randomUUID(), TEACHER_ID, "TEST", "Lớp test", null, null)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CourseOfferingStatus.class, names = {"LOCKED", "ARCHIVED"})
+    void nonActiveClassCannotStartOrSubmitQuiz(CourseOfferingStatus status) {
+        CourseAssignment assignment = assignment();
+        CourseOffering offering = org.mockito.Mockito.mock(CourseOffering.class);
+        CourseEnrollment enrollment = new CourseEnrollment(UUID.randomUUID(), OFFERING_ID, STUDENT_ID);
+        enrollment.approve(TEACHER_ID);
+        when(assignments.findById(ASSIGNMENT_ID)).thenReturn(Optional.of(assignment));
+        when(enrollments.findByCourseOfferingIdAndStudentId(OFFERING_ID, STUDENT_ID)).thenReturn(Optional.of(enrollment));
+        when(offerings.findById(OFFERING_ID)).thenReturn(Optional.of(offering));
+        when(offering.getStatus()).thenReturn(status);
+
+        assertThatThrownBy(() -> service.start(STUDENT_ID, ASSIGNMENT_ID))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(error -> assertThat(((ConflictException) error).code()).isEqualTo("COURSE_NOT_ACTIVE"));
+        assertThatThrownBy(() -> service.submit(STUDENT_ID, ASSIGNMENT_ID,
+                new AssignmentRequests.SubmitQuiz(ATTEMPT_ID, Map.of())))
+                .isInstanceOf(ConflictException.class);
+        verifyNoInteractions(attempts, quizAttempts, submissions);
     }
 
     @Test
