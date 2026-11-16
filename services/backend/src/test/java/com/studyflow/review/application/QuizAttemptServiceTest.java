@@ -20,6 +20,8 @@ import com.studyflow.review.domain.QuizQuestionSource;
 import com.studyflow.review.domain.QuizQuestionSourceRepository;
 import com.studyflow.review.domain.QuizRepository;
 import com.studyflow.review.domain.QuizStatus;
+import com.studyflow.review.domain.QuizQuestionImage;
+import com.studyflow.review.domain.QuizQuestionImageRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -75,6 +77,9 @@ class QuizAttemptServiceTest {
     @Mock
     private LearningEventService learningEventService;
 
+    @Mock
+    private QuizQuestionImageRepository questionImages;
+
     private Clock fixedClock;
     private QuizAttemptService service;
 
@@ -89,6 +94,7 @@ class QuizAttemptServiceTest {
                 quizAnswerRepository,
                 enrollmentRepository,
                 learningEventService,
+                questionImages,
                 fixedClock
         );
     }
@@ -109,12 +115,18 @@ class QuizAttemptServiceTest {
         when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(quiz));
         when(quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(QUIZ_ID)).thenReturn(List.of(q1, q2));
 
+        UUID imageId = UUID.randomUUID();
+        when(questionImages.findByQuizId(QUIZ_ID)).thenReturn(Map.of(Q1_ID, new QuizQuestionImage(imageId, "Sơ đồ câu 1")));
+
         StartQuizAttemptResult result = service.startAttempt(QUIZ_ID, STUDENT_ID);
 
         assertThat(result.quizId()).isEqualTo(QUIZ_ID);
         assertThat(result.totalQuestions()).isEqualTo(2);
         assertThat(result.questions()).hasSize(2);
         assertThat(result.questions().get(0).questionText()).isEqualTo("Câu 1?");
+        assertThat(result.questions().get(0).image()).isEqualTo(new QuizQuestionImageDTO(
+                imageId, "/api/v1/quiz-images/" + imageId, "Sơ đồ câu 1"));
+        assertThat(result.questions().get(1).image()).isNull();
 
         ArgumentCaptor<QuizAttempt> attemptCaptor = ArgumentCaptor.forClass(QuizAttempt.class);
         verify(quizAttemptRepository).save(attemptCaptor.capture());
@@ -318,6 +330,8 @@ class QuizAttemptServiceTest {
         when(quizRepository.findById(QUIZ_ID)).thenReturn(Optional.of(personalQuiz(STUDENT_ID, null)));
         when(quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(QUIZ_ID)).thenReturn(List.of(q1, q2));
         when(quizQuestionSourceRepository.findByQuestionIdIn(List.of(Q1_ID, Q2_ID))).thenReturn(List.of(s1));
+        UUID imageId = UUID.randomUUID();
+        when(questionImages.findByQuizId(QUIZ_ID)).thenReturn(Map.of(Q1_ID, new QuizQuestionImage(imageId, "Sơ đồ câu 1")));
 
         // Student chooses 0 for Q1 (correct) and 1 for Q2 (wrong: correct is 2)
         SubmitQuizAttemptCommand command = new SubmitQuizAttemptCommand(ATTEMPT_ID, STUDENT_ID, Map.of(Q1_ID, 0, Q2_ID, 1));
@@ -341,8 +355,11 @@ class QuizAttemptServiceTest {
         assertThat(r1.isCorrect()).isTrue();
         assertThat(r1.citations()).hasSize(1);
         assertThat(r1.citations().get(0).pageNumber()).isEqualTo(5);
+        assertThat(r1.image().id()).isEqualTo(imageId);
+        assertThat(r1.image().url()).isEqualTo("/api/v1/quiz-images/" + imageId);
 
         QuizQuestionReviewDTO r2 = result.questionReviews().get(1);
         assertThat(r2.isCorrect()).isFalse();
+        assertThat(r2.image()).isNull();
     }
 }

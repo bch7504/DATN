@@ -11,5 +11,11 @@ public record QuizQuestionTakingDTO(
         UUID id,
         int questionOrder,
         String questionText,
-        List<QuestionOptionDTO> options
-) {}
+        List<QuestionOptionDTO> options,
+        QuizQuestionImageDTO image
+) {
+    /** Args: question ID/order/text/options without an image. Output: text-only question DTO. Errors: none. */
+    public QuizQuestionTakingDTO(UUID id, int questionOrder, String questionText, List<QuestionOptionDTO> options) {
+        this(id, questionOrder, questionText, options, null);
+    }
+}

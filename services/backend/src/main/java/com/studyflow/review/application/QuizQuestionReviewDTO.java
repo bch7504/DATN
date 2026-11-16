@@ -15,5 +15,14 @@ public record QuizQuestionReviewDTO(
         int correctOptionIndex,
         boolean isCorrect,
         String explanation,
-        List<QuizCitationSourceDTO> citations
-) {}
+        List<QuizCitationSourceDTO> citations,
+        QuizQuestionImageDTO image
+) {
+    /** Args: persisted review fields without image metadata. Output: text-only review. Errors: none. */
+    public QuizQuestionReviewDTO(UUID questionId, int questionOrder, String questionText,
+            List<QuestionOptionDTO> options, Integer selectedOptionIndex, int correctOptionIndex,
+            boolean isCorrect, String explanation, List<QuizCitationSourceDTO> citations) {
+        this(questionId, questionOrder, questionText, options, selectedOptionIndex,
+                correctOptionIndex, isCorrect, explanation, citations, null);
+    }
+}

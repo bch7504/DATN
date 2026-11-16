@@ -1,12 +1,15 @@
 import { z } from "zod";
 import type { StartQuizAttemptResponse, SubmitAttemptResponse } from "@/types/quiz";
 
+const imageSchema = z.object({
+  id: z.string(), url: z.string().regex(/^\/api\/v1\/quiz-images\/[a-zA-Z0-9-]+$/), altText: z.string(),
+});
 const sessionSchema = z.object({
   ownerId: z.string(),
   courseId: z.string(),
   attempt: z.object({
     attemptId: z.string(), quizId: z.string(), quizTitle: z.string(), startedAt: z.string(), totalQuestions: z.number(),
-    questions: z.array(z.object({ id: z.string(), questionOrder: z.number(), questionText: z.string(), options: z.array(z.object({ index: z.number().int().min(0).max(3), text: z.string() })) })),
+    questions: z.array(z.object({ id: z.string(), questionOrder: z.number(), questionText: z.string(), options: z.array(z.object({ index: z.number().int().min(0).max(3), text: z.string() })), image: imageSchema.nullish() })),
   }),
   answers: z.record(z.string(), z.number().int().min(0).max(3)),
 });

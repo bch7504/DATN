@@ -53,6 +53,7 @@ test("quiz taking recovery preserves selections and rejects another account or c
   const storage = { getItem: (key) => records.get(key) ?? null, setItem: (key, value) => records.set(key, value), removeItem: (key) => records.delete(key) };
   const api = loadModule("quiz-attempt-session.ts", { sessionStorage: storage });
   const attempt = { attemptId: "a1", quizId: "q1", quizTitle: "Synthetic Quiz", startedAt: "2030-01-01T00:00:00Z", totalQuestions: 1, questions: [{ id: "question1", questionOrder: 1, questionText: "Synthetic question", options: [0, 1, 2, 3].map((index) => ({ index, text: String(index) })) }] };
+  attempt.questions[0].image = { id: "image-1", url: "/api/v1/quiz-images/image-1", altText: "Synthetic circuit" };
   api.saveQuizAttemptSession("student1", "PERSONAL", attempt);
   const owned = api.readQuizAttemptSession("student1", "PERSONAL", "a1");
   assert.equal(owned.attempt.attemptId, "a1");
@@ -60,6 +61,7 @@ test("quiz taking recovery preserves selections and rejects another account or c
   // A new module instance represents a page reload with the same tab storage.
   const reloaded = loadModule("quiz-attempt-session.ts", { sessionStorage: storage });
   assert.equal(reloaded.readQuizAttemptSession("student1", "PERSONAL", "a1").answers.question1, 2);
+  assert.equal(reloaded.readQuizAttemptSession("student1", "PERSONAL", "a1").attempt.questions[0].image.url, "/api/v1/quiz-images/image-1");
   assert.equal(reloaded.readQuizAttemptSession("student2", "PERSONAL", "a1"), null);
   records.set("studyflow.attempt.a1", '{"ownerId":"student1","attempt":{}}');
   assert.equal(reloaded.readQuizAttemptSession("student1", "PERSONAL", "a1"), null);

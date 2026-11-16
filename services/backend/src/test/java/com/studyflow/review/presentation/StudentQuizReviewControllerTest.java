@@ -10,6 +10,7 @@ import com.studyflow.review.application.QuizAttemptService;
 import com.studyflow.review.application.QuizCitationSourceDTO;
 import com.studyflow.review.application.QuizQuestionReviewDTO;
 import com.studyflow.review.application.QuizQuestionTakingDTO;
+import com.studyflow.review.application.QuizQuestionImageDTO;
 import com.studyflow.review.application.QuizReviewService;
 import com.studyflow.review.application.QuizSummaryDTO;
 import com.studyflow.review.application.StartQuizAttemptResult;
@@ -120,7 +121,8 @@ class StudentQuizReviewControllerTest {
                 QUESTION_ID,
                 1,
                 "Khái niệm khóa chính?",
-                List.of(new QuestionOptionDTO(0, "Tùy chọn A"), new QuestionOptionDTO(1, "Tùy chọn B"))
+                List.of(new QuestionOptionDTO(0, "Tùy chọn A"), new QuestionOptionDTO(1, "Tùy chọn B")),
+                new QuizQuestionImageDTO(QUESTION_ID, "/api/v1/quiz-images/" + QUESTION_ID, "Sơ đồ minh họa")
         );
         StartQuizAttemptResult result = new StartQuizAttemptResult(
                 ATTEMPT_ID, QUIZ_ID, "Quiz CSDL", Instant.now(), 1, List.of(q)
@@ -134,6 +136,10 @@ class StudentQuizReviewControllerTest {
                 .andExpect(jsonPath("$.quizId").value(QUIZ_ID.toString()))
                 .andExpect(jsonPath("$.totalQuestions").value(1))
                 .andExpect(jsonPath("$.questions[0].id").value(QUESTION_ID.toString()))
+                .andExpect(jsonPath("$.questions[0].image.id").value(QUESTION_ID.toString()))
+                .andExpect(jsonPath("$.questions[0].image.url").value("/api/v1/quiz-images/" + QUESTION_ID))
+                .andExpect(jsonPath("$.questions[0].image.altText").value("Sơ đồ minh họa"))
+                .andExpect(jsonPath("$.questions[0].image.objectKey").doesNotExist())
                 .andExpect(jsonPath("$.questions[0].correctOptionIndex").doesNotExist());
     }
 

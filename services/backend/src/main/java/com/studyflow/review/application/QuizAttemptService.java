@@ -18,6 +18,8 @@ import com.studyflow.review.domain.QuizQuestionRepository;
 import com.studyflow.review.domain.QuizQuestionSource;
 import com.studyflow.review.domain.QuizQuestionSourceRepository;
 import com.studyflow.review.domain.QuizRepository;
+import com.studyflow.review.domain.QuizQuestionImage;
+import com.studyflow.review.domain.QuizQuestionImageRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -44,7 +46,9 @@ public class QuizAttemptService {
     private final CourseEnrollmentRepository enrollmentRepository;
     private final LearningEventService learningEventService;
     private final Clock clock;
+    private final QuizQuestionImageRepository questionImages;
 
+    /** Args: required repositories, learning-event service, safe image reader and clock. Output: attempt service; no side effects. */
     public QuizAttemptService(
             QuizRepository quizRepository,
             QuizQuestionRepository quizQuestionRepository,
@@ -53,6 +57,7 @@ public class QuizAttemptService {
             QuizAnswerRepository quizAnswerRepository,
             CourseEnrollmentRepository enrollmentRepository,
             LearningEventService learningEventService,
+            QuizQuestionImageRepository questionImages,
             Clock clock
     ) {
         this.quizRepository = quizRepository;
@@ -63,6 +68,7 @@ public class QuizAttemptService {
         this.enrollmentRepository = enrollmentRepository;
         this.learningEventService = learningEventService;
         this.clock = clock;
+        this.questionImages = questionImages;
     }
 
     /**
@@ -128,6 +134,7 @@ public class QuizAttemptService {
         QuizAttempt attempt = QuizAttempt.start(attemptId, quizId, studentId, questions.size(), now);
         quizAttemptRepository.save(attempt);
 
+        Map<UUID, QuizQuestionImage> images = questionImages.findByQuizId(quizId);
         List<QuizQuestionTakingDTO> takingQuestions = questions.stream()
                 .map(q -> new QuizQuestionTakingDTO(
                         q.getId(),
@@ -138,7 +145,7 @@ public class QuizAttemptService {
                                 new QuestionOptionDTO(1, q.getOptionB()),
                                 new QuestionOptionDTO(2, q.getOptionC()),
                                 new QuestionOptionDTO(3, q.getOptionD())
-                        )
+                        ), imageDescriptor(images.get(q.getId()))
                 ))
                 .toList();
 
@@ -200,6 +207,7 @@ public class QuizAttemptService {
         }
 
         List<QuizQuestion> questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(attempt.getQuizId());
+        Map<UUID, QuizQuestionImage> images = questionImages.findByQuizId(attempt.getQuizId());
         List<UUID> questionIds = questions.stream().map(QuizQuestion::getId).toList();
         List<QuizQuestionSource> sources = quizQuestionSourceRepository.findByQuestionIdIn(questionIds);
         Map<UUID, List<QuizQuestionSource>> sourcesByQuestion = sources.stream()
@@ -249,7 +257,7 @@ public class QuizAttemptService {
                     q.getCorrectOptionIndex(),
                     isCorrect,
                     q.getExplanation(),
-                    citations
+                    citations, imageDescriptor(images.get(q.getId()))
             ));
         }
 
@@ -298,6 +306,7 @@ public class QuizAttemptService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ATTEMPT_NOT_SCORED", "Lượt làm bài chưa được chấm.");
         }
         List<QuizQuestion> questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(attempt.getQuizId());
+        Map<UUID, QuizQuestionImage> images = questionImages.findByQuizId(attempt.getQuizId());
         Map<UUID, QuizAnswer> answers = quizAnswerRepository.findByAttemptId(attemptId).stream()
                 .collect(Collectors.toMap(QuizAnswer::getQuestionId, answer -> answer));
         List<QuizQuestionSource> sources = quizQuestionSourceRepository.findByQuestionIdIn(
@@ -316,10 +325,16 @@ public class QuizAttemptService {
                     question.getCorrectOptionIndex(), question.isCorrect(selected), question.getExplanation(),
                     sourcesByQuestion.getOrDefault(question.getId(), List.of()).stream()
                             .map(source -> new QuizCitationSourceDTO(source.getDocumentId(), source.getPageNumber(), source.getExcerpt()))
-                            .toList());
+                            .toList(), imageDescriptor(images.get(question.getId())));
         }).toList();
         return new SubmitQuizAttemptResult(attempt.getId(), attempt.getQuizId(), attempt.getScore(),
                 attempt.getCorrectAnswersCount(), attempt.getTotalQuestionsCount(), attempt.getSubmittedAt(), reviews);
+    }
+
+    /** Args: optional trusted metadata. Output: safe Java descriptor or null. Errors: none; no storage access. */
+    private static QuizQuestionImageDTO imageDescriptor(QuizQuestionImage image) {
+        return image == null ? null : new QuizQuestionImageDTO(
+                image.id(), "/api/v1/quiz-images/" + image.id(), image.altText());
     }
 
     /** Args: required Quiz UUID. Output: persisted Quiz. Errors: 404 when missing; no side effects. */

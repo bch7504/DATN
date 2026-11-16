@@ -103,6 +103,7 @@ export interface TakingQuestionDTO {
   questionOrder: number;
   questionText: string;
   options: TakingOptionDTO[];
+  image?: QuizQuestionImage | null;
 }
 
 export interface StartQuizAttemptResponse {
@@ -134,4 +135,5 @@ export interface QuizQuestionReviewDTO {
   isCorrect: boolean;
   explanation: string;
   citations: Array<{ documentId: string; pageNumber: number; excerpt: string }>;
+  image?: QuizQuestionImage | null;
 }

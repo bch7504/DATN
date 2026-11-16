@@ -10,6 +10,7 @@ import { CourseOffering } from "@/types/course-offering";
 import type { TeacherResourceLibrary } from "@/types/material";
 import type { SubmitAttemptResponse } from "@/types/quiz";
 import { MathText } from "@/components/quiz/math-text";
+import { QuizQuestionImage } from "@/components/quiz/quiz-question-image";
 
 interface AssignmentPreview {
   url: string;
@@ -254,7 +255,7 @@ export default function TeacherAssignmentDetailPage(): ReactElement {
           </section>
         </div>
       )}
-      {quizDetail && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setQuizDetail(null)}><section role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold">Chi tiết Quiz · {quizDetail.studentName}</h2><p className="mt-1 font-extrabold text-red-700">{(quizDetail.result.score / 10).toFixed(1)}/10 · đúng {quizDetail.result.correctAnswersCount}/{quizDetail.result.totalQuestionsCount} câu</p></div><button type="button" onClick={() => setQuizDetail(null)} aria-label="Đóng"><X className="h-5 w-5" /></button></div><div className="mt-4 space-y-3">{quizDetail.result.questionReviews.map((review) => <article key={review.questionId} className="rounded-xl border border-slate-200 p-4"><p className="font-bold">Câu {review.questionOrder}. <MathText text={review.questionText} /></p><p className={`mt-2 text-sm font-semibold ${review.isCorrect ? "text-emerald-700" : "text-red-700"}`}>{review.isCorrect ? "Trả lời đúng" : `Trả lời sai · đáp án đúng ${String.fromCharCode(65 + review.correctOptionIndex)}`}</p><MathText text={review.explanation} className="mt-1 text-sm text-slate-600" /></article>)}</div></section></div>}
+      {quizDetail && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setQuizDetail(null)}><section role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold">Chi tiết Quiz · {quizDetail.studentName}</h2><p className="mt-1 font-extrabold text-red-700">{(quizDetail.result.score / 10).toFixed(1)}/10 · đúng {quizDetail.result.correctAnswersCount}/{quizDetail.result.totalQuestionsCount} câu</p></div><button type="button" onClick={() => setQuizDetail(null)} aria-label="Đóng"><X className="h-5 w-5" /></button></div><div className="mt-4 space-y-3">{quizDetail.result.questionReviews.map((review) => <article key={review.questionId} className="rounded-xl border border-slate-200 p-4"><p className="font-bold">Câu {review.questionOrder}. <MathText text={review.questionText} /></p><p className={`mt-2 text-sm font-semibold ${review.isCorrect ? "text-emerald-700" : "text-red-700"}`}>{review.isCorrect ? "Trả lời đúng" : `Trả lời sai · đáp án đúng ${String.fromCharCode(65 + review.correctOptionIndex)}`}</p>{review.image && <QuizQuestionImage image={review.image} />}<MathText text={review.explanation} className="mt-1 text-sm text-slate-600" /></article>)}</div></section></div>}
     </main>
   );
 }
