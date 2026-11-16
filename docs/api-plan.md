@@ -379,6 +379,8 @@ Kiểu item là `STUDY_SESSION|TASK|QUIZ`. Item phải có ít nhất một tron
 
 Response kế hoạch: `{id,title,description,startDate,endDate,status,createdAt,updatedAt}`. Response item/lịch: `{id,planId,title,description,type,scheduledStart,scheduledEnd,dueAt,reminderAt,status,completedAt,lateCompleted,createdAt,updatedAt,courseOfferingId}`; `lateCompleted=true` chỉ khi `status=COMPLETED` và `completedAt > dueAt`. Các endpoint chỉ cho `ROLE_STUDENT`; lỗi dùng envelope chung với `401 UNAUTHENTICATED`, `403 ACCOUNT_UNAVAILABLE`, `404 STUDY_PLAN_NOT_FOUND|STUDY_PLAN_ITEM_NOT_FOUND`, `409 STUDY_PLAN_ARCHIVED|STUDY_SCHEDULE_CONFLICT|STUDY_PLAN_ITEM_LATE_COMPLETED_LOCKED`, `422 VALIDATION_FAILED|INVALID_STUDY_PLAN_RANGE|INVALID_STUDY_PLAN_ITEM_TIME|INVALID_REMINDER|IDEMPOTENCY_KEY_REQUIRED`.
 
+Web nhập/hiển thị lịch theo `timeZone` IANA của tài khoản, không dùng múi giờ thiết bị để diễn giải `datetime-local`. Web đổi giờ tài khoản thành UTC trước khi gửi và đổi UTC về cùng múi giờ khi sửa/xem. Khoảng `from/to` lịch tuần là hai mốc nửa đêm trong múi giờ tài khoản (không giả định tuần luôn dài 168 giờ); `startDate/endDate` vẫn là ngày lịch không kèm timezone. Giờ mới không tồn tại hoặc bị trùng do đổi giờ mùa được báo lỗi tại form, không tự dịch giờ; sửa nội dung mà không đổi giờ giữ nguyên instant cũ. Không đổi schema API, dữ liệu đã lưu hay triển khai Google Calendar.
+
 #### Thông báo hạn nhiệm vụ
 
 - Background job mỗi phút lấy tối đa 200 item `TODO` thuộc kế hoạch chưa archive, có `reminderAt <= now < dueAt` và chưa gửi nhắc; job retry an toàn vì database chỉ cho một thông báo `STUDY_PLAN_DEADLINE` trên mỗi item.

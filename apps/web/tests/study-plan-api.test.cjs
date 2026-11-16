@@ -31,7 +31,7 @@ test("Personal study plan and calendar use persisted Java API data", async (t) =
   });
 
   await t.test("Plan forms retain independent start/end dates instead of collapsing the range", () => {
-    assert.match(planEditor, /const today = new Date\(\)/);
+    assert.match(planEditor, /planDateTimeInput\(new Date\(\), timeZone\)/);
     assert.match(planEditor, /setStartDate\(item\.startDate\); setEndDate\(item\.endDate\)/);
     assert.match(planEditor, /createPlan\(\{[^}]*startDate, endDate/);
     assert.match(planEditor, /updatePlan\(plan\.id, \{[^}]*startDate, endDate/);
@@ -45,7 +45,8 @@ test("Personal study plan and calendar use persisted Java API data", async (t) =
     assert.match(planPage, /dayItems\.map\(\(item\) => <article/);
     assert.match(itemEditor, /type="datetime-local" required value=\{start\}/);
     assert.match(itemEditor, /type="datetime-local" required min=\{start\} value=\{end\}/);
-    assert.match(itemEditor, /scheduledStart: scheduled \? new Date\(start\)\.toISOString/);
+    assert.match(itemEditor, /const scheduledStart = scheduled \? planInputToInstant\(start, timeZone/);
+    assert.doesNotMatch(itemEditor, /new Date\(start\)\.toISOString/);
     assert.match(itemEditor, /router\.replace\(`\/plan\?planId=/);
   });
 
@@ -95,7 +96,7 @@ test("Personal study plan and calendar use persisted Java API data", async (t) =
     assert.match(client, /listForStudent: \(\): Promise<CourseAssignment\[]> => apiFetch\("\/student\/assignments"\)/);
     assert.match(planPage, /assignmentApi\.listForStudent\(\)/);
     assert.match(planPage, /assignment\.status !== "PUBLISHED" \|\| !assignment\.publishedAt/);
-    assert.match(planPage, /created < weekEnd\.getTime\(\) && due >= weekStart\.getTime\(\)/);
+    assert.match(planPage, /created < Date\.parse\(weekWindow\.to\) && due >= Date\.parse\(weekWindow\.from\)/);
     assert.match(planPage, /dayAssignments\.map\(\(assignment\) => <article/);
     assert.match(planPage, /weekAssignments\.map\(\(assignment\) => <article/);
     assert.match(planPage, /assignment\.submission\.status === "LATE"/);

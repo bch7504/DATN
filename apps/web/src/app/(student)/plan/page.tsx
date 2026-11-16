@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { useAuth } from "@/context/auth-context";
+import { planDateLabel, planDateTimeInput, planInputToInstant } from "@/lib/study-plan-dates";
 import {
   ApiClientError,
   StudyPlanItemRecord,
@@ -31,32 +33,38 @@ type PlanConfirmation =
   | { kind: "ARCHIVE_PLAN"; planId: string; planTitle: string }
   | { kind: "DELETE_ITEM"; item: StudyPlanItemRecord };
 
+/** Args: UTC calendar carrier, not an instant. Output: Monday carrier. Errors: none for valid input. */
 function startOfWeek(date: Date): Date {
-  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const mondayOffset = (result.getDay() + 6) % 7;
-  result.setDate(result.getDate() - mondayOffset);
+  const result = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const mondayOffset = (result.getUTCDay() + 6) % 7;
+  result.setUTCDate(result.getUTCDate() - mondayOffset);
   return result;
 }
 
+/** Args: calendar carrier and whole-day offset. Output: new carrier without device-zone/DST arithmetic. Errors: none for valid input. */
 function addDays(date: Date, days: number): Date {
   const result = new Date(date);
-  result.setDate(result.getDate() + days);
+  result.setUTCDate(result.getUTCDate() + days);
   return result;
 }
 
+/** Args: calendar carrier. Output: YYYY-MM-DD for links/grid. Errors: none for valid input. */
 function dateInputValue(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
+/** Args: calendar carrier. Output: Vietnamese day/month. Errors: none for valid input. */
 function formatDate(date: Date): string {
-  return date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  return date.toLocaleDateString("vi-VN", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
 }
 
-function formatDateTime(value: string): string {
+/** Args: valid Java instant and account zone. Output: account-local timestamp label. Errors: RangeError for invalid input. */
+function formatDateTime(value: string, timeZone: string): string {
   return new Date(value).toLocaleString("vi-VN", {
+    timeZone,
     weekday: "short",
     day: "2-digit",
     month: "2-digit",
@@ -65,34 +73,39 @@ function formatDateTime(value: string): string {
   });
 }
 
-function localTime(value: string | null): string {
+/** Args: optional Java instant and account zone. Output: HH:mm or empty. Errors: invalid nonempty instant/zone. */
+function localTime(value: string | null, timeZone: string): string {
   if (!value) return "";
-  const date = new Date(value);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return planDateTimeInput(value, timeZone).slice(11);
 }
 
-/** Args: one Java calendar item and the selected week's Monday. Input: an item returned for this week.
- * Output: its scheduled day, deadline day, or Monday for a session spanning into this week.
+/** Args: Java instant/Date and account zone. Output: account civil date/time represented as a UTC grid carrier. Errors: invalid instant/zone. */
+function calendarDate(value: string | Date, timeZone: string): Date {
+  return new Date(`${planDateTimeInput(value, timeZone)}:00Z`);
+}
+
+/** Args: Java calendar item, selected Monday carrier and required IANA account zone. Input: item returned for this week.
+ * Output: account-local scheduled/deadline carrier, or Monday for a session spanning into this week.
  * Errors: none; Java validates saved timestamps and calendar overlap before returning them.
  */
-function displayDateInWeek(item: StudyPlanItemRecord, weekStart: Date): Date {
+function displayDateInWeek(item: StudyPlanItemRecord, weekStart: Date, timeZone: string): Date {
   const weekEnd = addDays(weekStart, 7);
-  const scheduledStart = item.scheduledStart ? new Date(item.scheduledStart) : null;
+  const scheduledStart = item.scheduledStart ? calendarDate(item.scheduledStart, timeZone) : null;
   if (scheduledStart && scheduledStart >= weekStart && scheduledStart < weekEnd) return scheduledStart;
-  const dueAt = item.dueAt ? new Date(item.dueAt) : null;
+  const dueAt = item.dueAt ? calendarDate(item.dueAt, timeZone) : null;
   if (dueAt && dueAt >= weekStart && dueAt < weekEnd) return dueAt;
   return weekStart;
 }
 
-/** Args: published, approved-class assignment and week's local Monday. Input: Java-owned creation/deadline.
+/** Args: published approved-class assignment, Monday carrier and IANA account zone. Input: Java-owned creation/deadline.
  * Output: deadline day when due this week, otherwise creation day or Monday for a spanning assignment.
  * Errors: none; assignments with invalid timestamps are filtered before this function is called.
  */
-function assignmentDisplayDate(assignment: CourseAssignment, weekStart: Date): Date {
+function assignmentDisplayDate(assignment: CourseAssignment, weekStart: Date, timeZone: string): Date {
   const weekEnd = addDays(weekStart, 7);
-  const due = new Date(assignment.dueAt);
+  const due = calendarDate(assignment.dueAt, timeZone);
   if (due >= weekStart && due < weekEnd) return due;
-  const created = new Date(assignment.createdAt);
+  const created = calendarDate(assignment.createdAt, timeZone);
   if (created >= weekStart && created < weekEnd) return created;
   return weekStart;
 }
@@ -106,8 +119,10 @@ function assignmentStateLabel(assignment: CourseAssignment, now: number): string
 }
 
 /** Args: none. Input: authenticated Student and Java plan/calendar DTOs. Output: personal planning page. Errors: API errors are shown without local fixture fallback. */
-export default function StudentPlanPage() {
+export default function StudentPlanPage(): ReactElement {
   const router = useRouter();
+  const { user } = useAuth();
+  const timeZone = user?.timeZone || "Asia/Ho_Chi_Minh";
 
   const [activePlan, setActivePlan] = useState<StudyPlanRecord | null>(null);
   const [plans, setPlans] = useState<StudyPlanRecord[]>([]);
@@ -121,6 +136,7 @@ export default function StudentPlanPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<PlanConfirmation | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const today = planDateTimeInput(new Date(now), timeZone).slice(0, 10);
 
 
   useEffect(() => {
@@ -129,19 +145,23 @@ export default function StudentPlanPage() {
     if (planId) setSelectedPlanId(planId);
     const focusDate = query.get("date");
     if (focusDate) {
-      const focus = new Date(`${focusDate}T12:00:00`);
-      if (Number.isFinite(focus.getTime())) setWeekOffset(Math.round((startOfWeek(focus).getTime() - startOfWeek(new Date()).getTime()) / 604800000));
+      const focus = new Date(`${focusDate}T12:00:00Z`);
+      if (Number.isFinite(focus.getTime())) setWeekOffset(Math.round((startOfWeek(focus).getTime() - startOfWeek(new Date(`${today}T12:00:00Z`)).getTime()) / 604800000));
     }
-  }, []);
+  }, [today]);
 
   const weekStart = useMemo(
-    () => addDays(startOfWeek(new Date()), weekOffset * 7),
-    [weekOffset]
+    () => addDays(startOfWeek(new Date(`${today}T00:00:00Z`)), weekOffset * 7),
+    [weekOffset, today]
   );
   const weekDays = useMemo(
     () => WEEKDAY_NAMES.map((name, index) => ({ date: addDays(weekStart, index), name })),
     [weekStart]
   );
+  const weekWindow = useMemo(() => ({
+    from: planInputToInstant(`${dateInputValue(weekStart)}T00:00`, timeZone),
+    to: planInputToInstant(`${dateInputValue(addDays(weekStart, 7))}T00:00`, timeZone),
+  }), [weekStart, timeZone]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -170,11 +190,9 @@ export default function StudentPlanPage() {
       setLoading(true);
       setError(null);
       try {
-        const from = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
-        const to = addDays(from, 7);
         const [plansResult, calendarResult, assignmentsResult] = await Promise.allSettled([
           studyPlanApi.listPlans("ACTIVE"),
-          studyPlanApi.getCalendar(from.toISOString(), to.toISOString()),
+          studyPlanApi.getCalendar(weekWindow.from, weekWindow.to),
           assignmentApi.listForStudent(),
         ]);
         if (plansResult.status === "rejected") throw plansResult.reason;
@@ -197,23 +215,21 @@ export default function StudentPlanPage() {
     }
     void load();
     return () => { cancelled = true; };
-  }, [weekStart, reloadKey, selectedPlanId]);
+  }, [weekWindow, reloadKey, selectedPlanId]);
 
   const weekItems = items
     .filter((item) => item.status !== "CANCELLED" && (item.scheduledStart || item.dueAt))
     .sort((left, right) => Date.parse(left.scheduledStart ?? left.dueAt ?? "") - Date.parse(right.scheduledStart ?? right.dueAt ?? ""));
-  const weekEnd = addDays(weekStart, 7);
   const weekAssignments = assignments.filter((assignment) => {
     if (assignment.status !== "PUBLISHED" || !assignment.publishedAt) return false;
     const created = Date.parse(assignment.createdAt);
     const due = Date.parse(assignment.dueAt);
-    return Number.isFinite(created) && Number.isFinite(due) && created < weekEnd.getTime() && due >= weekStart.getTime();
+    return Number.isFinite(created) && Number.isFinite(due) && created < Date.parse(weekWindow.to) && due >= Date.parse(weekWindow.from);
   });
 
+  /** Args: none. Input: account-zone week window. Output: refreshed Java calendar state. Errors: API failure propagated to the action caller. */
   async function refreshCurrentWeek(): Promise<void> {
-    const from = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
-    const to = addDays(from, 7);
-    const calendar = await studyPlanApi.getCalendar(from.toISOString(), to.toISOString());
+    const calendar = await studyPlanApi.getCalendar(weekWindow.from, weekWindow.to);
     setItems(calendar.items);
   }
 
@@ -233,7 +249,7 @@ export default function StudentPlanPage() {
 
   /** Args: none. Input: active plan and visible week. Output: void; opens dedicated task creation route. Errors: ignored without an active plan. */
   function openTask(): void {
-    if (activePlan) router.push(`/plan/${encodeURIComponent(activePlan.id)}/items/new?type=TASK&date=${dateInputValue(weekOffset === 0 ? new Date() : weekStart)}`);
+    if (activePlan) router.push(`/plan/${encodeURIComponent(activePlan.id)}/items/new?type=TASK&date=${dateInputValue(weekOffset === 0 ? new Date(`${today}T12:00:00Z`) : weekStart)}`);
   }
 
   /** Args: one active Student-owned plan ID. Input: the visible plan selector.
@@ -311,7 +327,7 @@ export default function StudentPlanPage() {
     if (!item.lateCompleted) router.push(`/plan/${encodeURIComponent(item.planId)}/items/${encodeURIComponent(item.id)}/edit`);
   }
 
-  const weekLabel = `${formatDate(weekStart)} – ${formatDate(addDays(weekStart, 6))}/${addDays(weekStart, 6).getFullYear()}`;
+  const weekLabel = `${formatDate(weekStart)} – ${formatDate(addDays(weekStart, 6))}/${addDays(weekStart, 6).getUTCFullYear()}`;
 
   return (
     <main className="space-y-6 pb-12">
@@ -323,7 +339,7 @@ export default function StudentPlanPage() {
             <p className="mt-1 text-sm text-slate-500">Lịch và nhiệm vụ được lưu trong tài khoản của bạn.</p>
           </div>
         </div>
-        {activePlan && <button type="button" onClick={() => openSchedule(weekOffset === 0 ? new Date() : weekDays[0].date)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-800"><Plus className="h-4 w-4" />Thêm lịch học</button>}
+        {activePlan && <button type="button" onClick={() => openSchedule(weekOffset === 0 ? new Date(`${today}T12:00:00Z`) : weekDays[0].date)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-800"><Plus className="h-4 w-4" />Thêm lịch học</button>}
       </header>
 
       {error && <ErrorAlert message={error} onRetry={() => setReloadKey((value) => value + 1)} />}
@@ -344,11 +360,11 @@ export default function StudentPlanPage() {
               </nav>
             </div>
 
-            <p className="px-4 pt-3 text-xs text-slate-500">Chọn ngày và giờ bất kỳ khi thêm lịch. Lịch hiển thị theo múi giờ thiết bị.</p>
+            <p className="px-4 pt-3 text-xs text-slate-500">Chọn ngày và giờ bất kỳ khi thêm lịch. Múi giờ tài khoản: {timeZone}.</p>
             <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
               {weekDays.map(({ date, name }) => {
-                const dayItems = weekItems.filter((item) => dateInputValue(displayDateInWeek(item, weekStart)) === dateInputValue(date));
-                const dayAssignments = weekAssignments.filter((assignment) => dateInputValue(assignmentDisplayDate(assignment, weekStart)) === dateInputValue(date));
+                const dayItems = weekItems.filter((item) => dateInputValue(displayDateInWeek(item, weekStart, timeZone)) === dateInputValue(date));
+                const dayAssignments = weekAssignments.filter((assignment) => dateInputValue(assignmentDisplayDate(assignment, weekStart, timeZone)) === dateInputValue(date));
                 return <section key={name} className="flex min-h-48 flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
                   <h3 className="font-bold text-slate-800">{name} <span className="font-normal text-slate-500">{formatDate(date)}</span></h3>
                   <div className="mt-3 flex flex-1 flex-col gap-2">
@@ -356,14 +372,14 @@ export default function StudentPlanPage() {
                     {dayItems.map((item) => <article key={item.id} className={`rounded-xl border p-2.5 text-xs ${item.type === "QUIZ" ? "border-emerald-200 bg-emerald-50" : item.type === "TASK" ? "border-sky-200 bg-sky-50" : "border-amber-200 bg-amber-50"}`}>
                       <p className="font-bold text-slate-800">{item.title}</p>
                       {item.description && <p className="mt-1 text-slate-600">{item.description}</p>}
-                      <p className="mt-1 text-slate-600">{item.type === "TASK" ? `Hạn ${localTime(item.dueAt)} · Nhiệm vụ` : `${localTime(item.scheduledStart)}–${localTime(item.scheduledEnd)} · ${item.type === "QUIZ" ? "Ôn Quiz" : "Tự học"}`}</p>
+                      <p className="mt-1 text-slate-600">{item.type === "TASK" ? `Hạn ${localTime(item.dueAt, timeZone)} · Nhiệm vụ` : `${localTime(item.scheduledStart, timeZone)}–${localTime(item.scheduledEnd, timeZone)} · ${item.type === "QUIZ" ? "Ôn Quiz" : "Tự học"}`}</p>
                       <p className="mt-1 text-slate-500">{item.lateCompleted ? "Hoàn thành muộn" : item.status === "COMPLETED" ? "Đã hoàn thành" : item.status === "OVERDUE" ? "Quá hạn · Chưa hoàn thành" : "Chưa hoàn thành"}</p>
                     </article>)}
                     {dayAssignments.map((assignment) => <article key={`assignment-${assignment.id}`} className="rounded-xl border border-violet-200 bg-violet-50 p-2.5 text-xs">
                       <p className="font-bold text-slate-800">{assignment.title}</p>
                       <p className="mt-1 text-violet-700">Bài tập giáo viên giao</p>
-                      <p className="mt-1 text-slate-600">Bắt đầu {formatDateTime(assignment.createdAt)}</p>
-                      <p className="mt-1 text-slate-600">Hạn nộp {formatDateTime(assignment.dueAt)}</p>
+                      <p className="mt-1 text-slate-600">Bắt đầu {formatDateTime(assignment.createdAt, timeZone)}</p>
+                      <p className="mt-1 text-slate-600">Hạn nộp {formatDateTime(assignment.dueAt, timeZone)}</p>
                       <p className="mt-1 font-semibold text-slate-700">{assignmentStateLabel(assignment, now)}</p>
                       <Link href={`/assignments/${encodeURIComponent(assignment.id)}`} className="mt-1 inline-block font-semibold text-violet-700 underline">Xem và nộp bài</Link>
                     </article>)}
@@ -389,7 +405,7 @@ export default function StudentPlanPage() {
                 return <button key={plan.id} type="button" role="radio" aria-checked={selected} disabled={saving} onClick={() => selectPlan(plan.id)} className={`rounded-2xl border p-4 text-left ${selected ? "border-red-700 bg-red-50 ring-1 ring-red-700" : "border-slate-200 bg-white"}`}>
                   <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${selected ? "bg-red-700 text-white" : "bg-slate-100 text-slate-600"}`}>{selected ? "Đang chọn" : "Chọn kế hoạch"}</span>
                   <span className="mt-2 block text-sm font-bold text-slate-900">{plan.title}</span>
-                  <span className="mt-1 block text-xs text-slate-500">Ngày kế hoạch: {new Date(`${plan.startDate}T00:00:00`).toLocaleDateString("vi-VN")}</span>
+                  <span className="mt-1 block text-xs text-slate-500">Ngày kế hoạch: {planDateLabel(plan.startDate)}</span>
                 </button>;
               })}
             </div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
@@ -414,7 +430,7 @@ export default function StudentPlanPage() {
             {weekItems.length === 0 && weekAssignments.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">Tuần này chưa có lịch học hoặc nhiệm vụ.</p> : <div className="grid gap-3 md:grid-cols-2">
               {weekItems.map((item) => <article key={item.id} className={`flex items-start gap-3 rounded-2xl border p-3.5 ${item.status === "COMPLETED" ? "border-slate-200 bg-slate-50" : "border-slate-200 bg-white"}`}>
                 <input type="checkbox" disabled={saving || item.lateCompleted} checked={item.status === "COMPLETED"} onChange={() => void toggleTask(item)} className="mt-1 h-4 w-4 accent-red-700" aria-label={`Đánh dấu ${item.title} ${item.status === "COMPLETED" ? "chưa hoàn thành" : "hoàn thành"}`} />
-                <div className="min-w-0 flex-1"><p className={`text-sm font-semibold ${item.status === "COMPLETED" ? "text-slate-400 line-through" : "text-slate-800"}`}>{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.type === "QUIZ" ? "Ôn Quiz" : item.type === "STUDY_SESSION" ? "Tự học" : "Nhiệm vụ"}{item.description ? ` · ${item.description}` : ""}</p><p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500"><Clock className="h-3 w-3" />{item.scheduledStart ? "Bắt đầu" : "Hạn"}: {formatDateTime(item.scheduledStart ?? item.dueAt ?? "")}</p>{item.lateCompleted && <p className="mt-1 text-xs font-semibold text-amber-700">Hoàn thành muộn · chỉ có thể xóa</p>}{item.status === "OVERDUE" && <p className="mt-1 text-xs font-semibold text-red-700">Quá hạn · chưa hoàn thành</p>}</div>
+                <div className="min-w-0 flex-1"><p className={`text-sm font-semibold ${item.status === "COMPLETED" ? "text-slate-400 line-through" : "text-slate-800"}`}>{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.type === "QUIZ" ? "Ôn Quiz" : item.type === "STUDY_SESSION" ? "Tự học" : "Nhiệm vụ"}{item.description ? ` · ${item.description}` : ""}</p><p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500"><Clock className="h-3 w-3" />{item.scheduledStart ? "Bắt đầu" : "Hạn"}: {formatDateTime(item.scheduledStart ?? item.dueAt ?? "", timeZone)}</p>{item.lateCompleted && <p className="mt-1 text-xs font-semibold text-amber-700">Hoàn thành muộn · chỉ có thể xóa</p>}{item.status === "OVERDUE" && <p className="mt-1 text-xs font-semibold text-red-700">Quá hạn · chưa hoàn thành</p>}</div>
                 {!item.lateCompleted && <button type="button" disabled={saving} onClick={() => openEdit(item)} className="rounded p-1 text-slate-400 hover:text-red-700" aria-label={`Sửa nhiệm vụ ${item.title}`}><Pencil className="h-4 w-4" /></button>}
                 <button type="button" disabled={saving} onClick={() => requestDeleteItem(item)} className="rounded p-1 text-slate-400 hover:text-red-700" aria-label={`Xóa nhiệm vụ ${item.title}`}><Trash2 className="h-4 w-4" /></button>
               </article>)}
@@ -422,8 +438,8 @@ export default function StudentPlanPage() {
                 <p className="text-sm font-semibold text-slate-800">{assignment.title}</p>
                 <p className="mt-1 text-xs font-semibold text-violet-700">Bài tập giáo viên giao · Chỉ xem</p>
                 {assignment.description && <p className="mt-1 text-xs text-slate-600">{assignment.description}</p>}
-                <p className="mt-1 text-xs text-slate-600">Bắt đầu: {formatDateTime(assignment.createdAt)}</p>
-                <p className="mt-1 text-xs text-slate-600">Hạn nộp: {formatDateTime(assignment.dueAt)}</p>
+                <p className="mt-1 text-xs text-slate-600">Bắt đầu: {formatDateTime(assignment.createdAt, timeZone)}</p>
+                <p className="mt-1 text-xs text-slate-600">Hạn nộp: {formatDateTime(assignment.dueAt, timeZone)}</p>
                 <p className="mt-1 text-xs font-semibold text-slate-700">{assignmentStateLabel(assignment, now)}</p>
                 <Link href={`/assignments/${encodeURIComponent(assignment.id)}`} className="mt-2 inline-block text-xs font-semibold text-violet-700 underline">Xem và nộp bài</Link>
               </article>)}

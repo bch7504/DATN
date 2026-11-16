@@ -6,10 +6,14 @@ import Link from "next/link";
 import { studyPlanApi, type StudyPlanRecord } from "@/lib/api-client";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { useAuth } from "@/context/auth-context";
+import { planDateTimeInput } from "@/lib/study-plan-dates";
 
 /** Args: optional planId, omitted for creation. Input: Student-owned plan, title and inclusive start/end dates. Output: standalone date-range form. Errors: displayed inline; Java validates ownership and existing item containment. */
 export function PlanEditor({ planId }: { planId?: string }): ReactElement {
   const router = useRouter();
+  const { user } = useAuth();
+  const timeZone = user?.timeZone || "Asia/Ho_Chi_Minh";
   const [plan, setPlan] = useState<StudyPlanRecord | null>(null);
   const [title, setTitle] = useState("Kế hoạch học tập cá nhân");
   const [startDate, setStartDate] = useState("");
@@ -18,8 +22,7 @@ export function PlanEditor({ planId }: { planId?: string }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    const today = new Date();
-    const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const date = planDateTimeInput(new Date(), timeZone).slice(0, 10);
     setStartDate(date); setEndDate(date);
     if (!planId) return;
     let active = true;
@@ -27,7 +30,7 @@ export function PlanEditor({ planId }: { planId?: string }): ReactElement {
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được kế hoạch."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [planId]);
+  }, [planId, timeZone]);
   /** Args: form event. Input: nonempty title and inclusive date range, owned active plan when editing. Output: Promise<void>; persists both dates through Java and returns to the first week. Errors: reversed range or API rejection retains inputs. */
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();

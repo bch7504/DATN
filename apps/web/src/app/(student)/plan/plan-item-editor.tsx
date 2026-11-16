@@ -8,13 +8,7 @@ import type { CourseOffering } from "@/types/course-offering";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { useAuth } from "@/context/auth-context";
-import { planDateLabel, requiredPlanRange, type PlanDateRange } from "@/lib/study-plan-dates";
-
-/** Args: ISO instant or Date. Input: valid date. Output: local datetime input value. Errors: invalid date returns empty string. */
-function localInput(value: string | Date): string {
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
-}
+import { planDateLabel, planDateTimeInput as localInput, planInputToInstant, requiredPlanRange, type PlanDateRange } from "@/lib/study-plan-dates";
 
 /** Args: required planId and optional itemId. Input: Student-owned active plan, account time zone, item metadata and form fields. Output: schedule/task editor with an explicit plan-range expansion action. Errors: inline; Java remains business-rule authority and failed saves retain inputs. */
 export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: string }): ReactElement {
@@ -36,10 +30,15 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
   const [error, setError] = useState<string | null>(null);
   const [backHref, setBackHref] = useState(`/plan?planId=${encodeURIComponent(planId)}`);
   const scheduled = type !== "TASK" || !!item?.scheduledStart || !!item?.scheduledEnd;
-  const timeZone = user?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const times = [scheduled ? start : undefined, scheduled ? end : undefined, due];
+  const timeZone = user?.timeZone || "Asia/Ho_Chi_Minh";
+  const times = [
+    { value: scheduled ? start : undefined, original: item?.scheduledStart },
+    { value: scheduled ? end : undefined, original: item?.scheduledEnd },
+    { value: due, original: item?.dueAt },
+  ];
   let suggestedRange: PlanDateRange | null = null;
-  try { if (plan) suggestedRange = requiredPlanRange(plan, times, timeZone); }
+  try { if (plan) suggestedRange = requiredPlanRange(plan,
+    times.map(({ value, original }) => value ? planInputToInstant(value, timeZone, original) : undefined), timeZone); }
   catch { /* Incomplete/invalid input is validated by the form before saving. */ }
   const outsidePlan = !!plan && !!suggestedRange && (suggestedRange.startDate !== plan.startDate || suggestedRange.endDate !== plan.endDate);
   useEffect(() => {
@@ -48,7 +47,7 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
     async function load(): Promise<void> {
       try {
         const query = new URLSearchParams(window.location.search);
-        const day = query.get("date") || localInput(new Date()).slice(0, 10);
+        const day = query.get("date") || localInput(new Date(), timeZone).slice(0, 10);
         const requestedType = query.get("type");
         const kind = requestedType === "STUDY_SESSION" || requestedType === "QUIZ" ? requestedType : "TASK";
         const ownedPlan = await studyPlanApi.getPlan(planId);
@@ -62,12 +61,12 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
         if (!active) return;
         setPlan(ownedPlan); setItem(record ?? null);
         setTitle(record?.title ?? ""); setType(record?.type ?? kind);
-        setStart(record?.scheduledStart ? localInput(record.scheduledStart) : `${day}T09:00`);
-        setEnd(record?.scheduledEnd ? localInput(record.scheduledEnd) : `${day}T10:00`);
-        setDue(record ? record.dueAt ? localInput(record.dueAt) : "" : `${day}T${kind === "TASK" ? "21" : "10"}:00`);
+        setStart(record?.scheduledStart ? localInput(record.scheduledStart, timeZone) : `${day}T09:00`);
+        setEnd(record?.scheduledEnd ? localInput(record.scheduledEnd, timeZone) : `${day}T10:00`);
+        setDue(record ? record.dueAt ? localInput(record.dueAt, timeZone) : "" : `${day}T${kind === "TASK" ? "21" : "10"}:00`);
         setReminder(record?.dueAt && record.reminderAt ? Math.round((Date.parse(record.dueAt) - Date.parse(record.reminderAt)) / 60000) : kind === "TASK" ? 1440 : 60);
         const focusDate = record?.scheduledStart || record?.dueAt;
-        setBackHref(`/plan?planId=${encodeURIComponent(planId)}&date=${encodeURIComponent(focusDate ? localInput(focusDate).slice(0, 10) : day)}`);
+        setBackHref(`/plan?planId=${encodeURIComponent(planId)}&date=${encodeURIComponent(focusDate ? localInput(focusDate, timeZone).slice(0, 10) : day)}`);
         if (ownedPlan.status !== "ACTIVE") setError("Kế hoạch đã lưu trữ, không thể chỉnh sửa.");
         else if (record?.lateCompleted) setError("Nhiệm vụ đã hoàn thành muộn, chỉ có thể xóa.");
       } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Không tải được thông tin lịch."); }
@@ -76,7 +75,7 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
     void load();
     studentApi.getOfferings().then((records) => { if (active) setClasses(records); }).catch(() => { /* Optional class labels do not block personal planning. */ });
     return () => { active = false; };
-  }, [planId, itemId]);
+  }, [planId, itemId, timeZone]);
 
   /** Args: none. Input: current form timestamps and an owned ACTIVE plan reloaded from Java. Output: Promise<void>; explicitly widens the plan through PUT without creating an item or changing form values. Errors: Java denial/network failure leaves the form and current range intact. */
   async function expandPlanRange(): Promise<void> {
@@ -85,7 +84,8 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
     try {
       const current = await studyPlanApi.getPlan(planId);
       if (current.status !== "ACTIVE") throw new Error("Kế hoạch đã lưu trữ, không thể mở rộng khoảng ngày.");
-      const range = requiredPlanRange(current, times, timeZone);
+      const range = requiredPlanRange(current,
+        times.map(({ value, original }) => value ? planInputToInstant(value, timeZone, original) : undefined), timeZone);
       const updated = await studyPlanApi.updatePlan(planId, { title: current.title, description: current.description ?? undefined, startDate: range.startDate, endDate: range.endDate, status: "ACTIVE" });
       setPlan(updated);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Không mở rộng được khoảng ngày của kế hoạch."); }
@@ -96,16 +96,22 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!plan || plan.status !== "ACTIVE" || item?.lateCompleted || expanding || busy) return;
-    if (scheduled && (!start || !end || new Date(end) <= new Date(start))) { setError("Giờ kết thúc phải sau giờ bắt đầu."); return; }
+    if (scheduled && (!start || !end)) { setError("Hãy chọn giờ bắt đầu và kết thúc."); return; }
     if (!due && (!itemId || type === "TASK")) { setError("Hãy chọn hạn hoàn thành."); return; }
     if (outsidePlan) { setError("Thời gian đã chọn nằm ngoài kế hoạch. Hãy mở rộng khoảng ngày của kế hoạch trước khi lưu."); return; }
     setBusy(true); setError(null);
     try {
       const label = classes.find((entry) => entry.id === classId);
-      const input = { title: title.trim(), description: item?.description ?? (label ? `Nhãn lớp: ${label.code} · ${label.name}` : undefined), type, scheduledStart: scheduled ? new Date(start).toISOString() : undefined, scheduledEnd: scheduled ? new Date(end).toISOString() : undefined, dueAt: due ? new Date(due).toISOString() : undefined, reminderMinutesBefore: due ? reminder : undefined };
+      const scheduledStart = scheduled ? planInputToInstant(start, timeZone, item?.scheduledStart) : undefined;
+      const scheduledEnd = scheduled ? planInputToInstant(end, timeZone, item?.scheduledEnd) : undefined;
+      const dueAt = due ? planInputToInstant(due, timeZone, item?.dueAt) : undefined;
+      if (scheduledStart && scheduledEnd && scheduledEnd <= scheduledStart) throw new Error("Giờ kết thúc phải sau giờ bắt đầu.");
+      const range = requiredPlanRange(plan, [scheduledStart, scheduledEnd, dueAt], timeZone);
+      if (range.startDate !== plan.startDate || range.endDate !== plan.endDate) throw new Error("Hãy mở rộng khoảng ngày của kế hoạch trước khi lưu.");
+      const input = { title: title.trim(), description: item?.description ?? (label ? `Nhãn lớp: ${label.code} · ${label.name}` : undefined), type, scheduledStart, scheduledEnd, dueAt, reminderMinutesBefore: due ? reminder : undefined };
       const saved = itemId ? await studyPlanApi.updateItem(planId, itemId, input) : await studyPlanApi.createItem(planId, input);
       window.dispatchEvent(new Event("studyflow:notifications-updated"));
-      router.replace(`/plan?planId=${encodeURIComponent(planId)}&date=${encodeURIComponent(localInput(saved.scheduledStart || saved.dueAt || new Date()).slice(0, 10))}`);
+      router.replace(`/plan?planId=${encodeURIComponent(planId)}&date=${encodeURIComponent(localInput(saved.scheduledStart || saved.dueAt || new Date(), timeZone).slice(0, 10))}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Không lưu được lịch hoặc nhiệm vụ."); }
     finally { setBusy(false); }
   }
@@ -117,6 +123,7 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
     {loading ? <LoadingSpinner text="Đang tải kế hoạch..." /> : plan && (!itemId || item) && <form onSubmit={(event) => void save(event)} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
         <p>Khoảng ngày kế hoạch: <strong>{planDateLabel(plan.startDate)} – {planDateLabel(plan.endDate)}</strong></p>
+        <p>Múi giờ tài khoản: {timeZone}</p>
         <Link href={`/plan/${encodeURIComponent(planId)}/edit`} className="mt-1 inline-block text-xs font-semibold text-red-700 underline">Chỉnh ngày kế hoạch</Link>
       </div>
       {outsidePlan && suggestedRange && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

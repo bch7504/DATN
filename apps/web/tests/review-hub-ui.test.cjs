@@ -223,7 +223,7 @@ test("FE-M5: Quiz, 2-Level Review Hub & Assessment Rules", async (t) => {
     assert.equal(source.includes("studyPlanApi.changeItemStatus"), true);
     assert.equal(source.includes("getDailyGoalProgress"), false);
     assert.equal(source.includes('studyPlanApi.listPlans("ACTIVE")'), true);
-    assert.equal(source.includes("studyPlanApi.getCalendar(from.toISOString(), to.toISOString())"), true);
+    assert.equal(source.includes("studyPlanApi.getCalendar(weekWindow.from, weekWindow.to)"), true);
     assert.equal(editor.includes("studyPlanApi.createItem"), true);
     assert.equal(editor.includes("studyPlanApi.updateItem"), true);
     assert.equal(source.includes("studyPlanApi.permanentlyDeleteItem"), true);

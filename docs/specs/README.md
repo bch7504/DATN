@@ -23,6 +23,7 @@ Thư mục này chứa specification có thể dùng trực tiếp cho implement
 17. [`16-full-email-account-usernames.md`](16-full-email-account-usernames.md) — Student/Teacher dùng email đầy đủ làm username, V33 và kiểm tra xác thực Backend
 18. [`17-cleanup-unused-demo-accounts.md`](17-cleanup-unused-demo-accounts.md) — xóa 11 tài khoản cũ/kiểm thử không cần, giữ 17 demo mới, sinh viên Local có dữ liệu và Admin hiện dùng
 19. [`18-google-calendar-integration-plan.md`](18-google-calendar-integration-plan.md) — phương án Student kết nối Google Calendar và đồng bộ lịch một chiều; chưa triển khai
+20. [`19-review-fixes-quiz-pdf-and-plan-timezone.md`](19-review-fixes-quiz-pdf-and-plan-timezone.md) — sửa sáu lỗi sau review, commit riêng từng lỗi; quyền Quiz, ảnh, khóa lớp, giới hạn raster PDF và múi giờ lịch; ghi rõ test SQL còn chờ Docker
 
 ## Quy ước sử dụng
 
