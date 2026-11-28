@@ -96,3 +96,150 @@ export function validateSequenceContract(source) {
   if (frames.length || calls.length || activations.size || inNote) fail(source.split(/\r?\n/).length, "unclosed fragment, call, activation or note");
   return counts;
 }
+
+/**
+ * Validate the report's DAO/Entity responsibility convention, not application code.
+ * @param {string} source Complete sequence PUML with declared class-role lifelines.
+ * @param {string} classSource Corresponding View/DAO/Entity class PUML.
+ * @returns {{constructors: number, daoCalls: number}} Checked constructor and DAO call counts.
+ * @throws {Error} Unknown class/operation, entity business method, construction by
+ * a non-DAO, wrong response assembler, missing typed data or missing dependency.
+ * Input is local diagram text only; this function has no side effects.
+ */
+export function validateDaoEntityResponsibilities(source, classSource) {
+  const classes = new Map([...classSource.matchAll(/^class (\w+) <<([^>]+)>> \{\r?\n([\s\S]*?)^}/gm)]
+    .map(match => [match[1], { stereotype: match[2], body: match[3] }]));
+  const participants = new Map([...source.matchAll(/^(boundary|control|entity)\s+"(.*?)"\s+as\s+(\w+)$/gm)]
+    .map(match => [match[3], { kind: match[1], name: match[2].replace(/^«.*?»\\n/, "").replace(/^:/, "") }]));
+  for (const [name, definition] of classes) {
+    if (definition.stereotype !== "entity") continue;
+    const methods = [...definition.body.matchAll(/^\s*[+\-#~](\w+)\(([^)]*)\)(?::\s*([^\n]+))?/gm)];
+    if (methods.length !== 1 || methods[0][1] !== name) {
+      throw new Error(`${name}: entity must declare only its constructor, not business methods`);
+    }
+    if (methods[0][2] !== `data: ${name}Data` || methods[0][3]) {
+      throw new Error(`${name}: constructor must receive typed ${name}Data and have no return declaration`);
+    }
+  }
+  const responseNames = new Set(["AssistantResponse", "AnswerResponse", "QuizDraft", "QuizSummary"]);
+  let constructors = 0;
+  let daoCalls = 0;
+  let inNote = false;
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("note ")) { inNote = true; continue; }
+    if (inNote) { if (line === "end note") inNote = false; continue; }
+    const match = line.match(/^(\w+)\s*(->>|-->|->)\s*(\w+)\s*(?:\+\+|--)?\s*:\s*(.+)$/);
+    if (!match) continue;
+    const [, from, arrow, to, label] = match;
+    const sender = participants.get(from);
+    const receiver = participants.get(to);
+    if (sender?.kind === "entity" && arrow !== "-->") {
+      throw new Error(`${sender.name}: entity cannot perform outgoing business calls`);
+    }
+    if (arrow === "-->" || !receiver || to === "Model") continue;
+    const definition = classes.get(receiver.name);
+    if (!definition) throw new Error(`Missing class: ${receiver.name}`);
+    const operation = label.match(/^(\w+)\((.*)\)$/);
+    if (receiver.kind === "entity") {
+      if (sender?.kind !== "control" || !sender.name.endsWith("DAO")) {
+        throw new Error(`${receiver.name}: only a DAO may construct an entity in this report`);
+      }
+      if (arrow !== "->" || !operation || operation[1] !== receiver.name) {
+        throw new Error(`${receiver.name}: DAO-to-entity message must be its constructor`);
+      }
+      if (responseNames.has(receiver.name) && sender.name !== `${receiver.name}DAO`) {
+        throw new Error(`${receiver.name}: construction belongs to ${receiver.name}DAO`);
+      }
+      if (!operation[2].trim() || operation[2].includes(",")) {
+        throw new Error(`${receiver.name}: constructor expects one typed data record`);
+      }
+      constructors++;
+    } else if (receiver.kind === "control") {
+      if (!operation || !new RegExp(`[+\\-#~]${operation[1]}\\(`).test(definition.body)) {
+        throw new Error(`${receiver.name}: called DAO method is absent from the class`);
+      }
+      daoCalls++;
+    }
+    if (sender && sender.name !== receiver.name && classes.has(sender.name)) {
+      const dependency = new RegExp(`^${sender.name} (?:\\.\\.>|-->) ${receiver.name}(?:\\s|$)`, "m");
+      if (!dependency.test(classSource)) {
+        throw new Error(`${sender.name} -> ${receiver.name}: missing class dependency`);
+      }
+    }
+  }
+  return { constructors, daoCalls };
+}
+
+/**
+ * Require DAO coverage using the class as the reference. Default scope covers
+ * every class DAO/method; `DaoScope: quiz-generation` covers the explicit Quiz
+ * generation contract only, while preserving the broader class diagram.
+ * @param {string} source Local sequence PUML; notes are not method invocations.
+ * @param {string} classSource Matching class PUML with typed DAO signatures.
+ * @returns {{daos: number, methods: number}} DAO and distinct method counts.
+ * @throws {Error} A class DAO/method is omitted, a sequence DAO/method is unknown,
+ * or an invocation supplies a different number of arguments from its signature.
+ * No files, network calls or application state are read or modified.
+ */
+export function validateDaoSequenceCoverage(source, classSource) {
+  let classes = new Map([...classSource.matchAll(/^class (\w+) <<DAO>> \{\r?\n([\s\S]*?)^}/gm)]
+    .map(match => [match[1], new Map([...match[2].matchAll(/^\s*[+\-#~](\w+)\(([^)]*)\):\s*([^\r\n]+)/gm)]
+      .map(operation => [operation[1], operation[2].trim() ? operation[2].split(",").length : 0]))]));
+  const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim() ?? "full";
+  if (scope === "quiz-generation") {
+    const required = new Map([
+      ["QuizDAO", ["generate"]],
+      ["QuizLifecycleDAO", ["create", "validateQuizOutput", "saveQuiz", "saveSource", "saveQuestion", "saveQuestionSource"]],
+      ["QuizAccessDAO", ["authorizeGeneration", "loadDocument"]],
+      ["AiGatewayDAO", ["generate"]],
+      ["QuizGeneratorDAO", ["generate"]],
+      ["DocumentIndexDAO", ["search"]],
+      ["QuizValidationDAO", ["validate"]],
+      ["QuizDraftDAO", ["createDraft"]],
+    ]);
+    const scoped = new Map();
+    for (const [name, methods] of required) {
+      const declared = classes.get(name);
+      if (!declared) throw new Error(`Generation DAO missing from class: ${name}`);
+      for (const method of methods) {
+        if (!declared.has(method)) throw new Error(`Generation method missing from class: ${name}.${method}`);
+      }
+      scoped.set(name, new Map(methods.map(method => [method, declared.get(method)])));
+    }
+    classes = scoped;
+  } else if (scope !== "full") {
+    throw new Error(`Unsupported DAO scope: ${scope}`);
+  }
+  const participants = new Map([...source.matchAll(/^control "([^"]+)" as (\w+)$/gm)]
+    .map(match => [match[2], match[1]]));
+  const sequenceDaos = new Set(participants.values());
+  for (const name of classes.keys()) {
+    if (!sequenceDaos.has(name)) throw new Error(`Class DAO missing from sequence: ${name}`);
+  }
+  for (const name of sequenceDaos) {
+    if (!classes.has(name)) throw new Error(`Sequence DAO outside the declared class scope: ${name}`);
+  }
+  const called = new Set();
+  let inNote = false;
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("note ")) { inNote = true; continue; }
+    if (inNote) { if (line === "end note") inNote = false; continue; }
+    const match = line.match(/^\w+\s*(?:->>|->)\s*(\w+)\s*(?:\+\+)?\s*:\s*(\w+)\((.*)\)$/);
+    if (!match || !participants.has(match[1])) continue;
+    const [, target, method, args] = match;
+    const name = participants.get(target);
+    const expected = classes.get(name).get(method);
+    if (expected === undefined) throw new Error(`Unknown class DAO method: ${name}.${method}`);
+    const actual = args.trim() ? args.split(",").length : 0;
+    if (actual !== expected) throw new Error(`DAO argument count mismatch: ${name}.${method}: ${actual}/${expected}`);
+    called.add(`${name}.${method}`);
+  }
+  for (const [name, methods] of classes) {
+    for (const method of methods.keys()) {
+      if (!called.has(`${name}.${method}`)) throw new Error(`Class DAO method missing from sequence: ${name}.${method}`);
+    }
+  }
+  return { daos: classes.size, methods: called.size };
+}

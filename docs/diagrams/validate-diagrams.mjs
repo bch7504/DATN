@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateSequenceContract } from "./sequence-contract.mjs";
+import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage } from "./sequence-contract.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const chapters = ["chuong-1", "chuong-2", "chuong-3"];
@@ -112,6 +112,14 @@ for (const name of [
   assert(content.includes('href="urn:studyflow:types#UUID"'), `${name} is missing UUID references`);
   assert(!content.includes('<packagedElement xmi:type="uml:DataType"'), `${name} must not add supporting data types as top-level elements`);
   assert(!content.includes('<packagedElement xmi:type="uml:PrimitiveType"'), `${name} must not add primitive types as top-level elements`);
+  for (const match of content.matchAll(/<packagedElement xmi:type="uml:Class"[^>]* name="([^"]+)">([\s\S]*?)<\/packagedElement>/g)) {
+    const [, className, body] = match;
+    if (!body.includes('body="stereotype: entity"')) continue;
+    const methods = [...body.matchAll(/<ownedOperation\b[^>]* name="([^"]+)"/g)].map(operation => operation[1]);
+    assert.deepEqual(methods, [className], `${name}: ${className} XMI must contain only its constructor`);
+    assert(body.includes(`constructor: packages typed ${className}Data`), `${name}: constructor semantics missing from XMI`);
+    assert(!body.includes('direction="return"'), `${name}: constructor must not declare an ordinary method return`);
+  }
 }
 
 for (const [name, minimumMessages] of [
@@ -133,6 +141,10 @@ for (const [stem, classStem, xmiName, figure] of [
   const source = await fs.readFile(path.join(root, "chuong-3", `${stem}.puml`), "utf8");
   const contract = validateSequenceContract(source);
   const xmi = xmiByName.get(xmiName);
+  const labels = [...source.matchAll(/^\w+\s*(?:->>|-->|->)\s*\w+\s*(?:\+\+|--)?\s*:\s*(.+)$/gm)].map(match => match[1]);
+  const xmiLabels = [...xmi.matchAll(/<message\b[^>]*\bname="([^"]*)"[^>]*>/g)].map(match =>
+    match[1].replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+  assert.deepEqual(xmiLabels, labels, `${stem}: XMI message order or labels differ from PUML`);
   assert(source.includes("' ActivationPolicy: full"), `${stem}: missing full endpoint activation policy`);
   for (const [message] of xmi.matchAll(/<message\b[\s\S]*?<\/message>/g)) {
     assert(message.includes("<fromActivation>") && message.includes("<toActivation>"), `${stem}: message endpoint has no execution in XMI`);
@@ -141,6 +153,8 @@ for (const [stem, classStem, xmiName, figure] of [
   assert.equal(count(xmi, /<message [^>]*messageSort="reply"/g), contract.replies, `${stem}: replies lost in XMI`);
   assert.equal(count(xmi, /<message [^>]*messageSort="asynchCall"/g), contract.events, `${stem}: asynchronous messages lost in XMI`);
   const classSource = await fs.readFile(path.join(root, "chuong-3", `${classStem}.puml`), "utf8");
+  const responsibility = validateDaoEntityResponsibilities(source, classSource);
+  const coverage = validateDaoSequenceCoverage(source, classSource);
   const classes = new Map([...classSource.matchAll(/^class (\w+)[^\n]*\{\r?\n([\s\S]*?)^}/gm)].map(match => [match[1], match[2]]));
   const participants = new Map([...source.matchAll(/^(boundary|control|entity)\s+"(.*?)"\s+as\s+(\w+)$/gm)].map(match => [match[3], match[2].replace(/^«.*?»\\n/, "").replace(/^:/, "")]));
   for (const [alias, name] of participants) {
@@ -157,7 +171,10 @@ for (const [stem, classStem, xmiName, figure] of [
   const numbers = [...narrative.matchAll(/^(\d+)\. /gm)].map(match => Number(match[1]));
   assert.equal(numbers.length, contract.calls + contract.replies + contract.events, `${stem}: report message count differs`);
   assert(numbers.every((number, index) => number === index + 1), `${stem}: report numbering is not continuous`);
-  console.log(`PASS ${stem}: ${contract.calls} paired calls/returns, ${contract.events} events; class/XMI/report aligned.`);
+  const reportLabels = [...narrative.matchAll(/^\d+\. `([^`]+)`(?: — .+)?$/gm)].map(match => match[1]);
+  assert.deepEqual(reportLabels, labels, `${stem}: report labels or message order differ from the diagram`);
+  const daoScope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim() ?? "full";
+  console.log(`PASS ${stem}: ${contract.calls} paired calls/returns, ${contract.events} events, ${responsibility.constructors} entity constructors; ${coverage.daos} DAOs/${coverage.methods} methods covered (${daoScope}); class/XMI/report aligned.`);
 }
 
 console.log(`PASS: ${pairs} PUML/PNG pairs and ${xmiFiles.length} XMI exchange files; no SVG, MMD or PDF artifacts.`);

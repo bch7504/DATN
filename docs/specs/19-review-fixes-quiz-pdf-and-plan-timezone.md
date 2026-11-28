@@ -1,6 +1,6 @@
 # SPEC-19 — Sửa lỗi sau review: Quiz, PDF và múi giờ lịch
 
-Ngày chốt: 17/11/2026. Sếp yêu cầu sửa từng lỗi, kiểm thử rồi commit riêng trước khi chuyển lỗi tiếp theo. Không review/sửa diagram hoặc `bao_cao`.
+Ngày chốt: 17/11/2026. Sếp yêu cầu sửa từng lỗi, kiểm thử rồi commit riêng trước khi chuyển lỗi tiếp theo.
 
 ## 1. Phạm vi và hiện trạng ban đầu
 

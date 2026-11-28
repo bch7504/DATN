@@ -126,7 +126,7 @@ Mục tiêu mỗi ngày cho phép đặt từ 0 đến 100 trang, 0 đến 200 c
 
 ## 3.4. Thiết kế chi tiết ba chức năng AI
 
-Các sơ đồ lớp trong mục này sử dụng mô hình View–DAO–Entity theo form thống nhất của báo cáo. Các lớp được trình bày trên một mặt phẳng, không chia thành các khung riêng: View nằm ở phía trên, DAO ở giữa và Entity ở phía dưới. Nhóm View thể hiện màn hình người dùng thao tác. Nhóm DAO đại diện cho các điểm truy cập, kiểm tra phạm vi và trao đổi dữ liệu với phần nghiệp vụ hoặc phần AI; ký hiệu này không có nghĩa Frontend được phép gọi cơ sở dữ liệu trực tiếp, vì mọi yêu cầu vẫn phải đi qua API Java. Nhóm Entity thể hiện dữ liệu được lưu hoặc truyền giữa các bước. Đường phụ thuộc, liên kết, kết tập và hợp thành dùng ký hiệu UML tương ứng. Tên trong sơ đồ là tên thiết kế phục vụ báo cáo, không khẳng định toàn bộ các lớp đã được triển khai đầy đủ.
+Các sơ đồ lớp trong mục này sử dụng mô hình View–DAO–Entity theo form thống nhất của báo cáo. Các lớp được trình bày trên một mặt phẳng, không chia thành các khung riêng: View nằm ở phía trên, DAO ở giữa và Entity ở phía dưới. Nhóm View thể hiện màn hình người dùng thao tác. Nhóm DAO đại diện cho các điểm truy cập, kiểm tra phạm vi và trao đổi dữ liệu với phần nghiệp vụ hoặc phần AI; ký hiệu này không có nghĩa Frontend được phép gọi cơ sở dữ liệu trực tiếp, vì mọi yêu cầu vẫn phải đi qua API Java. Nhóm Entity chứa thuộc tính và constructor dùng để đóng gói dữ liệu thành đối tượng. Hàm đọc, tìm kiếm, kiểm tra, lưu và cập nhật thuộc DAO; không gọi các hàm này vào Entity. Bản ghi có kiểu XxxData chứa đúng các trường của lớp Xxx đang vẽ; DAO chuẩn bị/kiểm tra dữ liệu trước khi gọi constructor. Các lớp DAO đóng gói phản hồi không phải bảng dữ liệu mới. Đường phụ thuộc, liên kết, kết tập và hợp thành dùng ký hiệu UML tương ứng. Tên trong sơ đồ là tên thiết kế phục vụ báo cáo, không khẳng định toàn bộ các lớp đã được triển khai đầy đủ.
 
 ### 3.4.1. Hỏi đáp và tóm tắt tài liệu cá nhân — AI-F01
 
@@ -136,7 +136,7 @@ Hình 3.4 cho thấy đầy đủ đường đi từ trang Tài liệu cá nhân
 
 *Hình 3.4. Biểu đồ lớp View–DAO–Entity của chức năng hỏi đáp, tóm tắt và tạo Quiz từ tài liệu cá nhân.*
 
-Sinh viên chọn PDF và nhập yêu cầu ngay trên trang Tài liệu cá nhân. Lớp View gửi yêu cầu qua DAO của hệ thống chính. Các DAO kiểm tra tài liệu có thuộc Sinh viên hay không, cố định phiên bản và phạm vi hội thoại, sau đó điểm truy cập AI chọn đúng một khả năng hỏi đáp, tóm tắt hoặc tạo Quiz. Các Entity lưu quan hệ giữa Sinh viên, tài liệu, hội thoại, tin nhắn, chỉ mục và lần chạy; kết quả phải có trạng thái và trang nguồn trước khi giao diện hiển thị.
+Sinh viên chọn PDF và nhập yêu cầu ngay trên trang Tài liệu cá nhân. Lớp View gửi yêu cầu qua DAO của hệ thống chính. Các DAO kiểm tra tài liệu có thuộc Sinh viên hay không, cố định phiên bản và phạm vi hội thoại, sau đó điểm truy cập AI chọn đúng một khả năng hỏi đáp, tóm tắt hoặc tạo Quiz. Các Entity biểu diễn dữ liệu Sinh viên, tài liệu, hội thoại, tin nhắn, chỉ mục và lần chạy; DAO mới thực hiện lưu dữ liệu. AssistantResponseDAO gọi constructor AssistantResponse để đóng gói trạng thái, khả năng, nội dung, Quiz nháp và citation. ConversationDAO, AiGatewayDAO và PersonalAssistantDAO nhận/chuyển tiếp đối tượng phản hồi theo trách nhiệm của từng tầng. Kết quả phải có trạng thái và trang nguồn trước khi giao diện hiển thị.
 
 ### 3.4.2. Hỏi đáp tài liệu bài giảng — AI-F02
 
@@ -146,17 +146,17 @@ Hình 3.5 thể hiện từ thư viện học liệu, trình xem từng trang PD
 
 *Hình 3.5. Biểu đồ lớp View–DAO–Entity của Viewer, ghi chú và Course Material AI Tutor.*
 
-Giao diện phân biệt SLIDE_PDF để mở Viewer/Tutor và REFERENCE_PDF chỉ để tải xuống. Hệ thống chính xác định enrollment, publication, phiên bản tài liệu, trang đang xem và những trang Sinh viên được phép sử dụng. Phần AI chỉ tìm trong phạm vi này; sau khi AI trả kết quả, hệ thống chính kiểm tra lại quyền và citation trước khi hiển thị. Ghi chú và tiến độ là dữ liệu riêng do hệ thống chính quản lý, không phải kết quả do AI tự cập nhật.
+Giao diện phân biệt SLIDE_PDF để mở Viewer/Tutor và REFERENCE_PDF chỉ để tải xuống. Hệ thống chính xác định enrollment, publication, phiên bản tài liệu, trang đang xem và những trang Sinh viên được phép sử dụng. Phần AI chỉ tìm trong phạm vi này; sau khi AI trả kết quả, hệ thống chính kiểm tra lại quyền và citation trước khi hiển thị. AnswerResponseDAO gọi constructor AnswerResponse để đóng gói trạng thái, câu trả lời và citation. Entity không tự kiểm quyền hoặc truy vấn chỉ mục; các hàm đó thuộc MaterialAccessDAO và DocumentIndexDAO. Ghi chú và tiến độ là dữ liệu riêng do hệ thống chính quản lý, không phải kết quả do AI tự cập nhật.
 
 ### 3.4.3. Sinh bộ câu hỏi trắc nghiệm — AI-F03
 
-Hình 3.6 thể hiện đầy đủ các màn hình tạo, theo dõi, duyệt, làm và xem kết quả Quiz; đồng thời tách lớp sinh bản nháp AI khỏi lớp chấm điểm của hệ thống chính.
+Hình 3.6 thể hiện các màn hình tạo, duyệt, làm và xem kết quả Quiz; đồng thời tách lớp sinh bản nháp AI khỏi lớp chấm điểm của hệ thống chính.
 
 ![Lớp sinh Quiz](../diagrams/chuong-3/class-06-quiz.png)
 
 *Hình 3.6. Biểu đồ lớp View–DAO–Entity của quá trình sinh, duyệt, làm và chấm Quiz.*
 
-Lớp View gửi cấu hình tạo Quiz và theo dõi trạng thái qua các DAO. DAO kiểm tra vai trò, tài liệu và lớp học phần trước khi giao công việc sinh bản nháp cho AI. Mỗi câu trong bản nháp phải có bốn phương án, một đáp án đúng, lời giải thích và trang nguồn. Các Entity lưu Quiz, nguồn, câu hỏi, lượt làm và câu trả lời. Hệ thống Java vẫn quản lý duyệt/công bố, tạo lượt làm và chấm điểm; phần AI không thực hiện các công việc này.
+Lớp View gửi cấu hình tạo Quiz qua các DAO. DAO kiểm tra vai trò, tài liệu và lớp học phần trước khi giao công việc sinh bản nháp cho AI. Mỗi câu trong bản nháp phải có bốn phương án, một đáp án đúng, lời giải thích và trang nguồn. QuizDraftDAO gọi constructor QuizDraft để đóng gói bản nháp đã kiểm tra; QuizSummaryDAO gọi constructor QuizSummary để đóng gói kết quả thay đổi trạng thái. Các Entity biểu diễn Quiz, nguồn, câu hỏi, lượt làm và câu trả lời, còn DAO thực hiện lưu và cập nhật. Hệ thống Java vẫn quản lý duyệt/công bố, tạo lượt làm và chấm điểm; phần AI không thực hiện các công việc này.
 
 ### 3.4.4. Quy định dữ liệu vào và kết quả trả về
 
@@ -166,7 +166,7 @@ Lớp View gửi cấu hình tạo Quiz và theo dõi trạng thái qua các DAO
 | Hỏi tài liệu bài giảng | Câu hỏi, tài liệu và trang đang xem | Câu trả lời có trang nguồn; không tự tăng tiến độ từ hành động hỏi AI | Từ chối khi Sinh viên không còn quyền, tài liệu chưa công bố hoặc trang không hợp lệ |
 | Sinh bộ câu hỏi | Người tạo, tài liệu, số câu, mức độ, chủ đề và phạm vi trang | Tiếp nhận yêu cầu và tạo bản nháp chờ xem lại | Không tạo khi nguồn không hợp lệ; ghi nhận thất bại nếu AI không thể tạo bộ đúng quy tắc |
 | Trao đổi giữa hệ thống chính và phần AI | Khóa xác nhận nội bộ, mã theo dõi và phạm vi tài liệu được phép | Kết quả có cấu trúc rõ ràng để hệ thống chính kiểm tra | Từ chối khi thiếu khóa, sai phiên bản hoặc phạm vi không hợp lệ |
-| Công việc xử lý phía sau | Mã bộ câu hỏi và mã lần chạy | Lưu trọn vẹn bản nháp hợp lệ hoặc ghi trạng thái thất bại | Chạy lại không tạo câu trùng; kết quả cũ không ghi đè kết quả mới |
+| Xử lý sinh Quiz đồng bộ | QuizRequest và phạm vi tài liệu đã cấp quyền | Java kiểm tra, lưu bản nháp hợp lệ và trả HTTP 200 với REVIEW_REQUIRED | Không lưu câu hỏi không hợp lệ; lỗi trả theo contract, không mô tả worker hoặc polling |
 
 Tên trường, địa chỉ gửi yêu cầu và mã lỗi dành cho người triển khai được quy định tại [kế hoạch API](../api-plan.md). Chương này tập trung giải thích ý nghĩa và trách nhiệm, không lặp lại toàn bộ thông số kỹ thuật.
 
@@ -220,239 +220,317 @@ Hệ thống phân biệt rõ bốn trường hợp: người dùng không có q
 
 #### Diễn giải trình tự Hình 3.10
 
-Mũi tên nét liền là lời gọi đồng bộ; nét đứt trả kết quả về đúng bên gọi. Mũi tên đầu mở (`->>`) biểu diễn sự kiện giao diện hoặc công việc bất đồng bộ. Bên gọi chỉ tiếp tục sau khi nhận phản hồi của lời gọi đồng bộ. Một đối tượng đã nhận lại kết quả có thể gọi tiếp đối tượng khác; không bắt buộc mỗi bước phải xuất phát từ đối tượng nhận của bước ngay trước. Mỗi đầu mũi tên gọi và trả về đều gắn với thanh thực thi của bên gửi/nhận. Thanh của một lời gọi kéo dài từ lúc nhận yêu cầu đến lúc trả kết quả, kể cả thời gian chờ lời gọi con; lời gọi lồng vào chính đối tượng được vẽ bằng thanh thực thi lồng. Giao diện, tác nhân và công việc nền có thanh thực thi cho lượt tương tác tương ứng. Chỉ một nhánh `alt` được chạy; số bước liên tục giúp đối chiếu hình, không có nghĩa mọi nhánh đều chạy. Thao tác với Entity là thiết kế trao đổi dữ liệu, không bổ sung phương thức mới cho lớp thực thể.
+Sinh viên thao tác trong khu vực AI của trang Tài liệu cá nhân. DAO thực hiện kiểm quyền, đọc dữ liệu, điều phối công cụ và lưu kết quả. Mỗi lời gọi vào Entity là constructor nhận dữ liệu có kiểu để đóng gói đối tượng; Entity không tự truy vấn, lưu hoặc chọn công cụ. AssistantResponseDAO và QuizDraftDAO đóng gói kết quả AI; QuizStorageDAO thuộc Java lưu Quiz hợp lệ ở REVIEW_REQUIRED trước khi liên kết vào hội thoại. OrchestratorDAO chỉ lưu metadata AgentRun trong schema ai; Java quản lý hội thoại và Quiz trong schema app. Ba nhánh hỏi đáp, tóm tắt và tạo Quiz thay thế nhau; xem citation và mở Quiz nháp là tùy chọn. Tổng cộng **117 thông điệp**; số thứ tự liên tục dùng đối chiếu hình, không có nghĩa mọi nhánh đều chạy trong một lượt.
 
-1. Tại `PersonalDocumentsView`, người dùng thực hiện `selectDocuments(ids)`.
-2. Tại `PersonalDocumentsView`, người dùng thực hiện `openAssistant()`.
-3. `PersonalDocumentsView` gọi `open(ids)` của `PersonalAssistantView` và chờ bên nhận xử lý.
-4. `PersonalAssistantView` trả `void - đã mở hội thoại` về đúng bên gọi là `PersonalDocumentsView`.
-5. Tại `PersonalAssistantView`, người dùng thực hiện `submitPrompt(message)`.
-6. `PersonalAssistantView` gọi `postMessage(conversationId, MessageRequest)` của `PersonalAssistantDAO` và chờ bên nhận xử lý.
-7. `PersonalAssistantDAO` gọi `run(studentId, conversationId, request)` của `ConversationDAO` và chờ bên nhận xử lý.
-8. `ConversationDAO` gọi `loadAuthorizedSnapshot(studentId, conversationId)` của `ConversationScopeDAO` và chờ bên nhận xử lý.
-9. `ConversationScopeDAO` thực hiện thao tác `đọc hội thoại thuộc Student` với dữ liệu thực thể `ChatConversation` qua tầng lưu trữ.
-10. `ChatConversation` trả `ConversationSnapshot` về đúng bên gọi là `ConversationScopeDAO`.
-11. Với mỗi lượt trong vòng lặp, `ConversationScopeDAO` thực hiện thao tác `đọc owner, READY và version` với dữ liệu thực thể `PersonalDocument` qua tầng lưu trữ.
-12. Với mỗi lượt trong vòng lặp, `PersonalDocument` trả `DocumentSnapshot` về đúng bên gọi là `ConversationScopeDAO`.
-13. `ConversationScopeDAO` trả `AuthorizedScope hoặc lỗi truy cập` về đúng bên gọi là `ConversationDAO`.
-14. Trong trường hợp phạm vi hợp lệ, `ConversationDAO` gọi `runAssistant(InternalAssistantRequest)` của `AiGatewayDAO` và chờ bên nhận xử lý.
-15. Trong trường hợp phạm vi hợp lệ, `AiGatewayDAO` gọi `run(request)` của `OrchestratorDAO` và chờ bên nhận xử lý.
-16. Trong trường hợp phạm vi hợp lệ, `OrchestratorDAO` tự thực hiện `selectTool(message)` trước khi tiếp tục.
-17. Trong trường hợp phạm vi hợp lệ, `OrchestratorDAO` trả `ToolName` về đúng bên gọi là `OrchestratorDAO`.
-18. Trong trường hợp phạm vi hợp lệ, `OrchestratorDAO` thực hiện thao tác `ghi selectedTool và RUNNING` với dữ liệu thực thể `AgentRun` qua tầng lưu trữ.
-19. Trong trường hợp phạm vi hợp lệ, `AgentRun` trả `đã lưu AgentRun` về đúng bên gọi là `OrchestratorDAO`.
-20. Trong trường hợp tool hỏi đáp, `OrchestratorDAO` gọi `execute(AskArgs, scope)` của `AskDocumentDAO` và chờ bên nhận xử lý.
-21. Trong trường hợp tool hỏi đáp, `AskDocumentDAO` gọi `search(scope, query)` của `DocumentIndexDAO` và chờ bên nhận xử lý.
-22. Trong trường hợp tool hỏi đáp, `DocumentIndexDAO` thực hiện thao tác `đọc chỉ mục theo document/version` với dữ liệu thực thể `DocumentIndex` qua tầng lưu trữ.
-23. Trong trường hợp tool hỏi đáp, `DocumentIndex` trả `IndexSnapshot` về đúng bên gọi là `DocumentIndexDAO`.
-24. Trong trường hợp tool hỏi đáp, `DocumentIndexDAO` gửi yêu cầu `embedding(query)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-25. Trong trường hợp tool hỏi đáp, `Model Provider` trả `QueryVector` về đúng bên gọi là `DocumentIndexDAO`.
-26. Trong trường hợp tool hỏi đáp, `DocumentIndexDAO` thực hiện thao tác `tìm từ khóa + vector trong scope` với dữ liệu thực thể `DocumentChunk` qua tầng lưu trữ.
-27. Trong trường hợp tool hỏi đáp, `DocumentChunk` trả `CandidateChunks` về đúng bên gọi là `DocumentIndexDAO`.
-28. Trong trường hợp tool hỏi đáp, `DocumentIndexDAO` gửi yêu cầu `rerank(query, CandidateChunks)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-29. Trong trường hợp tool hỏi đáp, `Model Provider` trả `RankedEvidence` về đúng bên gọi là `DocumentIndexDAO`.
-30. Trong trường hợp tool hỏi đáp, `DocumentIndexDAO` trả `EvidenceSet theo trang` về đúng bên gọi là `AskDocumentDAO`.
-31. Trong trường hợp có bằng chứng, `AskDocumentDAO` gửi yêu cầu `sinh nội dung từ EvidenceSet` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-32. Trong trường hợp có bằng chứng, `Model Provider` trả `AnswerResult` về đúng bên gọi là `AskDocumentDAO`.
-33. Trong trường hợp có bằng chứng, `AskDocumentDAO` gọi `validate(result, evidence)` của `GroundingValidationDAO` và chờ bên nhận xử lý.
-34. Trong trường hợp có bằng chứng, `GroundingValidationDAO` trả `ValidationResult` về đúng bên gọi là `AskDocumentDAO`.
-35. Trong trường hợp tool hỏi đáp, `AskDocumentDAO` trả `ANSWERED hoặc NO_EVIDENCE` về đúng bên gọi là `OrchestratorDAO`.
-36. Trong trường hợp tool tóm tắt, `OrchestratorDAO` gọi `execute(SummaryArgs, scope)` của `SummarizeDocumentDAO` và chờ bên nhận xử lý.
-37. Trong trường hợp tool tóm tắt, `SummarizeDocumentDAO` gọi `search(scope, query)` của `DocumentIndexDAO` và chờ bên nhận xử lý.
-38. Trong trường hợp tool tóm tắt, `DocumentIndexDAO` thực hiện thao tác `đọc chỉ mục theo document/version` với dữ liệu thực thể `DocumentIndex` qua tầng lưu trữ.
-39. Trong trường hợp tool tóm tắt, `DocumentIndex` trả `IndexSnapshot` về đúng bên gọi là `DocumentIndexDAO`.
-40. Trong trường hợp tool tóm tắt, `DocumentIndexDAO` gửi yêu cầu `embedding(query)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-41. Trong trường hợp tool tóm tắt, `Model Provider` trả `QueryVector` về đúng bên gọi là `DocumentIndexDAO`.
-42. Trong trường hợp tool tóm tắt, `DocumentIndexDAO` thực hiện thao tác `tìm từ khóa + vector trong scope` với dữ liệu thực thể `DocumentChunk` qua tầng lưu trữ.
-43. Trong trường hợp tool tóm tắt, `DocumentChunk` trả `CandidateChunks` về đúng bên gọi là `DocumentIndexDAO`.
-44. Trong trường hợp tool tóm tắt, `DocumentIndexDAO` gửi yêu cầu `rerank(query, CandidateChunks)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-45. Trong trường hợp tool tóm tắt, `Model Provider` trả `RankedEvidence` về đúng bên gọi là `DocumentIndexDAO`.
-46. Trong trường hợp tool tóm tắt, `DocumentIndexDAO` trả `EvidenceSet theo trang` về đúng bên gọi là `SummarizeDocumentDAO`.
-47. Trong trường hợp có bằng chứng, `SummarizeDocumentDAO` gửi yêu cầu `sinh nội dung từ EvidenceSet` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-48. Trong trường hợp có bằng chứng, `Model Provider` trả `SummaryResult` về đúng bên gọi là `SummarizeDocumentDAO`.
-49. Trong trường hợp có bằng chứng, `SummarizeDocumentDAO` gọi `validate(result, evidence)` của `GroundingValidationDAO` và chờ bên nhận xử lý.
-50. Trong trường hợp có bằng chứng, `GroundingValidationDAO` trả `ValidationResult` về đúng bên gọi là `SummarizeDocumentDAO`.
-51. Trong trường hợp tool tóm tắt, `SummarizeDocumentDAO` trả `SUMMARIZED hoặc NO_EVIDENCE` về đúng bên gọi là `OrchestratorDAO`.
-52. Trong trường hợp tool tạo quiz có nguồn, `OrchestratorDAO` gọi `execute(QuizArgs, scope)` của `GenerateQuizDAO` và chờ bên nhận xử lý.
-53. Trong trường hợp tool tạo quiz có nguồn, `GenerateQuizDAO` gọi `search(scope, query)` của `DocumentIndexDAO` và chờ bên nhận xử lý.
-54. Trong trường hợp tool tạo quiz có nguồn, `DocumentIndexDAO` thực hiện thao tác `đọc chỉ mục theo document/version` với dữ liệu thực thể `DocumentIndex` qua tầng lưu trữ.
-55. Trong trường hợp tool tạo quiz có nguồn, `DocumentIndex` trả `IndexSnapshot` về đúng bên gọi là `DocumentIndexDAO`.
-56. Trong trường hợp tool tạo quiz có nguồn, `DocumentIndexDAO` gửi yêu cầu `embedding(query)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-57. Trong trường hợp tool tạo quiz có nguồn, `Model Provider` trả `QueryVector` về đúng bên gọi là `DocumentIndexDAO`.
-58. Trong trường hợp tool tạo quiz có nguồn, `DocumentIndexDAO` thực hiện thao tác `tìm từ khóa + vector trong scope` với dữ liệu thực thể `DocumentChunk` qua tầng lưu trữ.
-59. Trong trường hợp tool tạo quiz có nguồn, `DocumentChunk` trả `CandidateChunks` về đúng bên gọi là `DocumentIndexDAO`.
-60. Trong trường hợp tool tạo quiz có nguồn, `DocumentIndexDAO` gửi yêu cầu `rerank(query, CandidateChunks)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-61. Trong trường hợp tool tạo quiz có nguồn, `Model Provider` trả `RankedEvidence` về đúng bên gọi là `DocumentIndexDAO`.
-62. Trong trường hợp tool tạo quiz có nguồn, `DocumentIndexDAO` trả `EvidenceSet theo trang` về đúng bên gọi là `GenerateQuizDAO`.
-63. Trong trường hợp có bằng chứng, `GenerateQuizDAO` gửi yêu cầu `sinh nội dung từ EvidenceSet` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-64. Trong trường hợp có bằng chứng, `Model Provider` trả `QuizDraft` về đúng bên gọi là `GenerateQuizDAO`.
-65. Trong trường hợp có bằng chứng, `GenerateQuizDAO` gọi `validate(result, evidence)` của `GroundingValidationDAO` và chờ bên nhận xử lý.
-66. Trong trường hợp có bằng chứng, `GroundingValidationDAO` trả `ValidationResult` về đúng bên gọi là `GenerateQuizDAO`.
-67. Trong trường hợp tool tạo quiz có nguồn, `GenerateQuizDAO` trả `QUIZ_CREATED hoặc NO_EVIDENCE` về đúng bên gọi là `OrchestratorDAO`.
-68. Trong trường hợp phạm vi hợp lệ, `OrchestratorDAO` thực hiện thao tác `ghi kết quả thực hiện` với dữ liệu thực thể `AgentRun` qua tầng lưu trữ.
-69. Trong trường hợp phạm vi hợp lệ, `AgentRun` trả `đã lưu AgentRun` về đúng bên gọi là `OrchestratorDAO`.
-70. Trong trường hợp phạm vi hợp lệ, `OrchestratorDAO` trả `AssistantResponse` về đúng bên gọi là `AiGatewayDAO`.
-71. Trong trường hợp phạm vi hợp lệ, `AiGatewayDAO` trả `AssistantResponse` về đúng bên gọi là `ConversationDAO`.
-72. Trong trường hợp phạm vi hợp lệ, `ConversationDAO` gọi `validateResult(scope, response)` của `ConversationScopeDAO` và chờ bên nhận xử lý.
-73. Trong trường hợp phạm vi hợp lệ, `ConversationScopeDAO` trả `void hoặc lỗi quyền/nguồn` về đúng bên gọi là `ConversationDAO`.
-74. Trong trường hợp kết quả được java chấp nhận, `ConversationDAO` thực hiện thao tác `lưu hội thoại và liên kết Quiz nháp` với dữ liệu thực thể `ChatMessage` qua tầng lưu trữ.
-75. Trong trường hợp kết quả được java chấp nhận, `ChatMessage` trả `đã lưu ChatMessage` về đúng bên gọi là `ConversationDAO`.
-76. `ConversationDAO` trả `AssistantResponse hoặc lỗi theo contract` về đúng bên gọi là `PersonalAssistantDAO`.
-77. `PersonalAssistantDAO` trả `AssistantResponse hoặc lỗi theo contract` về đúng bên gọi là `PersonalAssistantView`.
-78. `PersonalAssistantView` hiển thị kết quả hoặc câu hỏi làm rõ cho người dùng.
-79. Trong trường hợp có citation và student chọn xem nguồn, Tại `PersonalAssistantView`, người dùng thực hiện `chọn citation`.
-80. Trong trường hợp có citation và student chọn xem nguồn, `PersonalAssistantView` gọi `open(citation)` của `CitationView` và chờ bên nhận xử lý.
-81. Trong trường hợp có citation và student chọn xem nguồn, `CitationView` trả `void - đã mở nguồn` về đúng bên gọi là `PersonalAssistantView`.
-82. Trong trường hợp có quizdraft hợp lệ, `PersonalAssistantView` gọi `showDraft(response.quizDraft)` của `QuizDraftReviewView` và chờ bên nhận xử lý.
-83. Trong trường hợp có quizdraft hợp lệ, `QuizDraftReviewView` trả `void - đã hiển thị bản nháp` về đúng bên gọi là `PersonalAssistantView`.
+1. `openAssistant(ids)` — Sinh viên chọn tài liệu và gọi đồng bộ `PersonalDocumentsView` để mở khu vực hội thoại với danh sách đã chọn, sau đó chờ phản hồi.
+2. `open(ids)` — `PersonalDocumentsView` gọi phương thức của `PersonalAssistantView` và chờ kết quả.
+3. `void` — `PersonalAssistantView` trả kết quả về `PersonalDocumentsView`.
+4. `void - assistant displayed` — `PersonalDocumentsView` phản hồi về Sinh viên sau khi khu vực hội thoại đã được hiển thị và sẵn sàng nhập prompt.
+5. `submitPrompt(message)` — Sinh viên gửi thao tác đến `PersonalAssistantView`.
+6. `postMessage(conversationId, MessageRequest)` — `PersonalAssistantView` gọi phương thức của `PersonalAssistantDAO` và chờ kết quả.
+7. `run(studentId, conversationId, request)` — `PersonalAssistantDAO` gọi phương thức của `ConversationDAO` và chờ kết quả.
+8. `loadAuthorizedSnapshot(studentId, conversationId)` — `ConversationDAO` gọi phương thức của `ConversationScopeDAO` và chờ kết quả.
+9. `loadConversation(studentId, conversationId)` — `ConversationScopeDAO` tự đọc dữ liệu phù hợp với phạm vi và chuẩn bị bản ghi có kiểu để khởi tạo đối tượng; việc đọc dữ liệu thuộc DAO.
+10. `ChatConversation(conversationData)` — `ConversationScopeDAO` gọi constructor `ChatConversation` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+11. `conversation: ChatConversation` — Đối tượng `ChatConversation` vừa được đóng gói được trả về `ConversationScopeDAO`.
+12. `conversation: ChatConversation` — Lời gọi nội bộ của `ConversationScopeDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+13. `loadDocument(documentId)` — `ConversationScopeDAO` tự đọc dữ liệu phù hợp với phạm vi và chuẩn bị bản ghi có kiểu để khởi tạo đối tượng; việc đọc dữ liệu thuộc DAO.
+14. `PersonalDocument(documentData)` — `ConversationScopeDAO` gọi constructor `PersonalDocument` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+15. `document: PersonalDocument` — Đối tượng `PersonalDocument` vừa được đóng gói được trả về `ConversationScopeDAO`.
+16. `document: PersonalDocument` — Lời gọi nội bộ của `ConversationScopeDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+17. `AuthorizedScope or access error` — `ConversationScopeDAO` trả kết quả về `ConversationDAO`.
+18. `runAssistant(InternalAssistantRequest)` — `ConversationDAO` gọi phương thức của `AiGatewayDAO` và chờ kết quả.
+19. `run(request)` — `AiGatewayDAO` gọi phương thức của `OrchestratorDAO` và chờ kết quả.
+20. `selectTool(message)` — `OrchestratorDAO` tự chọn công cụ từ yêu cầu; nếu chưa rõ ý định thì chưa chọn công cụ và trả câu hỏi làm rõ.
+21. `ToolName or null` — Lời gọi nội bộ của `OrchestratorDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+22. `saveRun(runData)` — `OrchestratorDAO` chuẩn bị metadata, khởi tạo AgentRun và tự lưu metadata thực thi trong schema ai.
+23. `AgentRun(runData)` — `OrchestratorDAO` gọi constructor `AgentRun` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+24. `run: AgentRun` — Đối tượng `AgentRun` vừa được đóng gói được trả về `OrchestratorDAO`.
+25. `run: AgentRun` — Lời gọi nội bộ của `OrchestratorDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+26. `execute(AskArgs, scope)` — `OrchestratorDAO` gọi phương thức của `AskDocumentDAO` và chờ kết quả.
+27. `search(scope, query)` — `AskDocumentDAO` gọi phương thức của `DocumentIndexDAO` và chờ kết quả.
+28. `loadIndex(documentId, documentVersion)` — `DocumentIndexDAO` tự đọc dữ liệu phù hợp với phạm vi và chuẩn bị bản ghi có kiểu để khởi tạo đối tượng; việc đọc dữ liệu thuộc DAO.
+29. `DocumentIndex(indexData)` — `DocumentIndexDAO` gọi constructor `DocumentIndex` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+30. `index: DocumentIndex` — Đối tượng `DocumentIndex` vừa được đóng gói được trả về `DocumentIndexDAO`.
+31. `index: DocumentIndex` — Lời gọi nội bộ của `DocumentIndexDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+32. `embedding(query)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+33. `QueryVector` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+34. `findChunks(scope, query, QueryVector)` — `DocumentIndexDAO` tự tìm từ khóa/vector trong phạm vi được cấp quyền và đóng gói từng dòng dữ liệu thành DocumentChunk.
+35. `DocumentChunk(chunkData)` — `DocumentIndexDAO` gọi constructor `DocumentChunk` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+36. `chunk: DocumentChunk` — Đối tượng `DocumentChunk` vừa được đóng gói được trả về `DocumentIndexDAO`.
+37. `CandidateChunks: DocumentChunk[]` — Lời gọi nội bộ của `DocumentIndexDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+38. `rerank(query, CandidateChunks)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+39. `RankedEvidence` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+40. `EvidenceSet by page` — `DocumentIndexDAO` trả kết quả về `AskDocumentDAO`.
+41. `generate content from EvidenceSet` — `AskDocumentDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+42. `AnswerResult` — `Model Provider` trả kết quả về `AskDocumentDAO`.
+43. `validate(result, evidence)` — `AskDocumentDAO` gọi phương thức của `GroundingValidationDAO` và chờ kết quả.
+44. `ValidationResult` — `GroundingValidationDAO` trả kết quả về `AskDocumentDAO`.
+45. `ANSWERED or NO_EVIDENCE` — `AskDocumentDAO` trả kết quả về `OrchestratorDAO`.
+46. `execute(SummaryArgs, scope)` — `OrchestratorDAO` gọi phương thức của `SummarizeDocumentDAO` và chờ kết quả.
+47. `search(scope, query)` — `SummarizeDocumentDAO` gọi phương thức của `DocumentIndexDAO` và chờ kết quả.
+48. `loadIndex(documentId, documentVersion)` — `DocumentIndexDAO` tự đọc dữ liệu phù hợp với phạm vi và chuẩn bị bản ghi có kiểu để khởi tạo đối tượng; việc đọc dữ liệu thuộc DAO.
+49. `DocumentIndex(indexData)` — `DocumentIndexDAO` gọi constructor `DocumentIndex` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+50. `index: DocumentIndex` — Đối tượng `DocumentIndex` vừa được đóng gói được trả về `DocumentIndexDAO`.
+51. `index: DocumentIndex` — Lời gọi nội bộ của `DocumentIndexDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+52. `embedding(query)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+53. `QueryVector` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+54. `findChunks(scope, query, QueryVector)` — `DocumentIndexDAO` tự tìm từ khóa/vector trong phạm vi được cấp quyền và đóng gói từng dòng dữ liệu thành DocumentChunk.
+55. `DocumentChunk(chunkData)` — `DocumentIndexDAO` gọi constructor `DocumentChunk` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+56. `chunk: DocumentChunk` — Đối tượng `DocumentChunk` vừa được đóng gói được trả về `DocumentIndexDAO`.
+57. `CandidateChunks: DocumentChunk[]` — Lời gọi nội bộ của `DocumentIndexDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+58. `rerank(query, CandidateChunks)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+59. `RankedEvidence` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+60. `EvidenceSet by page` — `DocumentIndexDAO` trả kết quả về `SummarizeDocumentDAO`.
+61. `generate content from EvidenceSet` — `SummarizeDocumentDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+62. `SummaryResult` — `Model Provider` trả kết quả về `SummarizeDocumentDAO`.
+63. `validate(result, evidence)` — `SummarizeDocumentDAO` gọi phương thức của `GroundingValidationDAO` và chờ kết quả.
+64. `ValidationResult` — `GroundingValidationDAO` trả kết quả về `SummarizeDocumentDAO`.
+65. `SUMMARIZED or NO_EVIDENCE` — `SummarizeDocumentDAO` trả kết quả về `OrchestratorDAO`.
+66. `execute(QuizArgs, scope)` — `OrchestratorDAO` gọi phương thức của `GenerateQuizDAO` và chờ kết quả.
+67. `search(scope, query)` — `GenerateQuizDAO` gọi phương thức của `DocumentIndexDAO` và chờ kết quả.
+68. `loadIndex(documentId, documentVersion)` — `DocumentIndexDAO` tự đọc dữ liệu phù hợp với phạm vi và chuẩn bị bản ghi có kiểu để khởi tạo đối tượng; việc đọc dữ liệu thuộc DAO.
+69. `DocumentIndex(indexData)` — `DocumentIndexDAO` gọi constructor `DocumentIndex` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+70. `index: DocumentIndex` — Đối tượng `DocumentIndex` vừa được đóng gói được trả về `DocumentIndexDAO`.
+71. `index: DocumentIndex` — Lời gọi nội bộ của `DocumentIndexDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+72. `embedding(query)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+73. `QueryVector` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+74. `findChunks(scope, query, QueryVector)` — `DocumentIndexDAO` tự tìm từ khóa/vector trong phạm vi được cấp quyền và đóng gói từng dòng dữ liệu thành DocumentChunk.
+75. `DocumentChunk(chunkData)` — `DocumentIndexDAO` gọi constructor `DocumentChunk` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+76. `chunk: DocumentChunk` — Đối tượng `DocumentChunk` vừa được đóng gói được trả về `DocumentIndexDAO`.
+77. `CandidateChunks: DocumentChunk[]` — Lời gọi nội bộ của `DocumentIndexDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+78. `rerank(query, CandidateChunks)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+79. `RankedEvidence` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+80. `EvidenceSet by page` — `DocumentIndexDAO` trả kết quả về `GenerateQuizDAO`.
+81. `generate content from EvidenceSet` — `GenerateQuizDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` và chờ dữ liệu trả về; DAO kiểm tra dữ liệu trước khi sử dụng.
+82. `generatedData: QuizDraftData` — `Model Provider` trả kết quả về `GenerateQuizDAO`.
+83. `validate(generatedData, evidence)` — `GenerateQuizDAO` gọi phương thức của `GroundingValidationDAO` và chờ kết quả.
+84. `ValidationResult` — `GroundingValidationDAO` trả kết quả về `GenerateQuizDAO`.
+85. `createDraft(generatedData)` — `GenerateQuizDAO` gọi `QuizDraftDAO` để đóng gói dữ liệu thành đối tượng kết quả, rồi chờ đối tượng được trả về.
+86. `QuizDraft(generatedData)` — `QuizDraftDAO` gọi constructor `QuizDraft` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+87. `draft: QuizDraft` — Đối tượng `QuizDraft` vừa được đóng gói được trả về `QuizDraftDAO`.
+88. `draft: QuizDraft` — `QuizDraftDAO` trả kết quả về `GenerateQuizDAO`.
+89. `QUIZ_CREATED or NO_EVIDENCE` — `GenerateQuizDAO` trả kết quả về `OrchestratorDAO`.
+90. `saveRun(runData)` — `OrchestratorDAO` chuẩn bị metadata, khởi tạo AgentRun và tự lưu metadata thực thi trong schema ai.
+91. `AgentRun(runData)` — `OrchestratorDAO` gọi constructor `AgentRun` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+92. `run: AgentRun` — Đối tượng `AgentRun` vừa được đóng gói được trả về `OrchestratorDAO`.
+93. `run: AgentRun` — Lời gọi nội bộ của `OrchestratorDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+94. `createResponse(responseData)` — `OrchestratorDAO` gọi `AssistantResponseDAO` để đóng gói dữ liệu thành đối tượng kết quả, rồi chờ đối tượng được trả về.
+95. `AssistantResponse(responseData)` — `AssistantResponseDAO` gọi constructor `AssistantResponse` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+96. `response: AssistantResponse` — Đối tượng `AssistantResponse` vừa được đóng gói được trả về `AssistantResponseDAO`.
+97. `response: AssistantResponse` — `AssistantResponseDAO` trả kết quả về `OrchestratorDAO`.
+98. `AssistantResponse` — `OrchestratorDAO` trả kết quả về `AiGatewayDAO`.
+99. `AssistantResponse` — `AiGatewayDAO` trả kết quả về `ConversationDAO`.
+100. `validateResult(scope, response)` — `ConversationDAO` gọi phương thức của `ConversationScopeDAO` và chờ kết quả.
+101. `void or access/citation error` — `ConversationScopeDAO` trả kết quả về `ConversationDAO`.
+102. `saveDraft(studentId, scope, response.quizDraft)` — `ConversationDAO` gọi `QuizStorageDAO` để Java lưu Quiz nháp, câu hỏi và nguồn đã kiểm tra với trạng thái REVIEW_REQUIRED; không tự chấp nhận Quiz.
+103. `Quiz(quizData)` — `QuizStorageDAO` gọi constructor `Quiz` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+104. `quiz: Quiz` — Đối tượng `Quiz` vừa được đóng gói được trả về `QuizStorageDAO`.
+105. `quiz: Quiz` — `QuizStorageDAO` trả kết quả về `ConversationDAO`.
+106. `saveMessage(messageData)` — `ConversationDAO` chuẩn bị dữ liệu có kiểu, khởi tạo ChatMessage và tự lưu nội dung hội thoại hợp lệ trong schema app.
+107. `ChatMessage(messageData)` — `ConversationDAO` gọi constructor `ChatMessage` để đóng gói dữ liệu thành đối tượng; không giao việc truy vấn hay lưu dữ liệu cho Entity.
+108. `message: ChatMessage` — Đối tượng `ChatMessage` vừa được đóng gói được trả về `ConversationDAO`.
+109. `message: ChatMessage` — Lời gọi nội bộ của `ConversationDAO` hoàn tất và trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+110. `AssistantResponse or contract error` — `ConversationDAO` trả kết quả về `PersonalAssistantDAO`.
+111. `AssistantResponse or contract error` — `PersonalAssistantDAO` trả kết quả về `PersonalAssistantView`.
+112. `display result or clarification` — `PersonalAssistantView` hiển thị kết quả hoặc câu hỏi làm rõ cho Sinh viên.
+113. `select citation` — Sinh viên gửi thao tác đến `PersonalAssistantView`.
+114. `open(citation)` — `PersonalAssistantView` gọi phương thức của `CitationView` và chờ kết quả.
+115. `void` — `CitationView` trả kết quả về `PersonalAssistantView`.
+116. `showDraft(response.quizDraft)` — `PersonalAssistantView` gọi phương thức của `QuizDraftReviewView` và chờ kết quả.
+117. `void` — `QuizDraftReviewView` trả kết quả về `PersonalAssistantView`.
 
-### 3.5.5. Thứ tự xử lý câu hỏi về tài liệu bài giảng
+### 3.5.5. Xem tài liệu, ghi chú và hỏi đáp bài giảng
 
-Hình 3.11 cho biết một câu hỏi đi từ trang đọc PDF đến hệ thống chính, phần AI và quay trở lại Sinh viên như thế nào.
+Hình 3.11 mô tả đầy đủ các DAO trong Hình 3.5: lấy danh sách học liệu, mở trang/text layer, đọc/lưu Note và xử lý câu hỏi Tutor.
 
 ![Sequence Tutor](../diagrams/chuong-3/sequence-11-slide-tutor.png)
 
-*Hình 3.11. Thứ tự xử lý câu hỏi về tài liệu bài giảng.*
+*Hình 3.11. Thứ tự xem tài liệu, ghi chú cá nhân và hỏi đáp bài giảng.*
 
 Mỗi lần hỏi đều phải kiểm tra quyền hiện tại, kể cả khi Sinh viên đã hỏi trước đó trong cùng cuộc trò chuyện. Nếu Giảng viên thu hồi tài liệu trong lúc chờ, kết quả không được trả về. Nguồn của câu trả lời phải xác định đúng tài liệu và số trang.
 
 #### Diễn giải trình tự Hình 3.11
 
-Mũi tên nét liền là lời gọi đồng bộ; nét đứt trả kết quả về đúng bên gọi. Mũi tên đầu mở (`->>`) biểu diễn sự kiện giao diện hoặc công việc bất đồng bộ. Bên gọi chỉ tiếp tục sau khi nhận phản hồi của lời gọi đồng bộ. Một đối tượng đã nhận lại kết quả có thể gọi tiếp đối tượng khác; không bắt buộc mỗi bước phải xuất phát từ đối tượng nhận của bước ngay trước. Mỗi đầu mũi tên gọi và trả về đều gắn với thanh thực thi của bên gửi/nhận. Thanh của một lời gọi kéo dài từ lúc nhận yêu cầu đến lúc trả kết quả, kể cả thời gian chờ lời gọi con; lời gọi lồng vào chính đối tượng được vẽ bằng thanh thực thi lồng. Giao diện, tác nhân và công việc nền có thanh thực thi cho lượt tương tác tương ứng. Chỉ một nhánh `alt` được chạy; số bước liên tục giúp đối chiếu hình, không có nghĩa mọi nhánh đều chạy. Thao tác với Entity là thiết kế trao đổi dữ liệu, không bổ sung phương thức mới cho lớp thực thể.
+Luồng lấy class Hình 3.5 làm chuẩn: Student mở danh sách học liệu, StudentMaterialDAO lấy tài liệu và trang/text layer được cấp quyền; PageNoteDAO đọc/lưu Note cá nhân; sau đó các DAO Tutor xử lý câu hỏi. MaterialAccessDAO kiểm quyền hiện tại trước mỗi thao tác đọc hoặc ghi. Constructor Entity chỉ đóng gói đối tượng, DAO mới truy vấn và lưu. Các nhánh ghi chú là tùy chọn; quyền không hợp lệ thì không mở nội dung bảo vệ hay gọi AI. Tổng cộng **112 thông điệp**; các nhánh alt/opt không có nghĩa đều chạy trong một lượt.
 
-1. Tại `SlideViewerView`, người dùng thực hiện `showPage(pageNumber)`.
-2. Tại `SlideViewerView`, người dùng thực hiện `toggleTutor()`.
-3. `SlideViewerView` gọi `open(documentId, pageNumber)` của `AiTutorView` và chờ bên nhận xử lý.
-4. `AiTutorView` trả `void - đã mở Tutor` về đúng bên gọi là `SlideViewerView`.
-5. Tại `AiTutorView`, người dùng thực hiện `ask(question)`.
-6. `AiTutorView` gọi `ask(documentId, pageNumber, PageQuestion)` của `CourseMaterialTutorDAO` và chờ bên nhận xử lý.
-7. `CourseMaterialTutorDAO` gọi `ask(studentId, documentId, pageNumber, question)` của `TutorConversationDAO` và chờ bên nhận xử lý.
-8. `TutorConversationDAO` gọi `authorizeTutor(studentId, documentId, pageNumber)` của `MaterialAccessDAO` và chờ bên nhận xử lý.
-9. `MaterialAccessDAO` thực hiện thao tác `đọc trạng thái APPROVED` với dữ liệu thực thể `CourseEnrollment` qua tầng lưu trữ.
-10. `CourseEnrollment` trả `EnrollmentSnapshot` về đúng bên gọi là `MaterialAccessDAO`.
-11. `MaterialAccessDAO` thực hiện thao tác `đọc trạng thái công bố` với dữ liệu thực thể `DocumentPublication` qua tầng lưu trữ.
-12. `DocumentPublication` trả `PublicationSnapshot` về đúng bên gọi là `MaterialAccessDAO`.
-13. `MaterialAccessDAO` thực hiện thao tác `đọc SLIDE_PDF, READY và version` với dữ liệu thực thể `CourseMaterial` qua tầng lưu trữ.
-14. `CourseMaterial` trả `MaterialSnapshot` về đúng bên gọi là `MaterialAccessDAO`.
-15. `MaterialAccessDAO` trả `PageScope hoặc lỗi quyền/loại tài liệu` về đúng bên gọi là `TutorConversationDAO`.
-16. Trong trường hợp phạm vi hợp lệ, `TutorConversationDAO` gọi `askCourseMaterial(scope, question)` của `AiGatewayDAO` và chờ bên nhận xử lý.
-17. Trong trường hợp phạm vi hợp lệ, `AiGatewayDAO` gọi `run(scope, question)` của `TutorPipelineDAO` và chờ bên nhận xử lý.
-18. Trong trường hợp phạm vi hợp lệ, `TutorPipelineDAO` gọi `search(scope, question)` của `DocumentIndexDAO` và chờ bên nhận xử lý.
-19. Trong trường hợp phạm vi hợp lệ, `DocumentIndexDAO` thực hiện thao tác `đọc chỉ mục theo document/version` với dữ liệu thực thể `DocumentIndex` qua tầng lưu trữ.
-20. Trong trường hợp phạm vi hợp lệ, `DocumentIndex` trả `IndexSnapshot` về đúng bên gọi là `DocumentIndexDAO`.
-21. Trong trường hợp phạm vi hợp lệ, `DocumentIndexDAO` gửi yêu cầu `embedding(question)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-22. Trong trường hợp phạm vi hợp lệ, `Model Provider` trả `QueryVector` về đúng bên gọi là `DocumentIndexDAO`.
-23. Trong trường hợp phạm vi hợp lệ, `DocumentIndexDAO` thực hiện thao tác `tìm từ khóa + vector trong scope` với dữ liệu thực thể `DocumentChunk` qua tầng lưu trữ.
-24. Trong trường hợp phạm vi hợp lệ, `DocumentChunk` trả `CandidateChunks` về đúng bên gọi là `DocumentIndexDAO`.
-25. Trong trường hợp phạm vi hợp lệ, `DocumentIndexDAO` gửi yêu cầu `rerank(question, CandidateChunks)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-26. Trong trường hợp phạm vi hợp lệ, `Model Provider` trả `RankedEvidence` về đúng bên gọi là `DocumentIndexDAO`.
-27. Trong trường hợp phạm vi hợp lệ, `DocumentIndexDAO` trả `EvidenceSet theo trang` về đúng bên gọi là `TutorPipelineDAO`.
-28. Trong trường hợp có bằng chứng, `TutorPipelineDAO` gửi yêu cầu `sinh answer từ evidence` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-29. Trong trường hợp có bằng chứng, `Model Provider` trả `GeneratedAnswer + citations` về đúng bên gọi là `TutorPipelineDAO`.
-30. Trong trường hợp có bằng chứng, `TutorPipelineDAO` gọi `validate(answer, evidence)` của `GroundingValidationDAO` và chờ bên nhận xử lý.
-31. Trong trường hợp có bằng chứng, `GroundingValidationDAO` trả `ValidationResult` về đúng bên gọi là `TutorPipelineDAO`.
-32. Trong trường hợp phạm vi hợp lệ, `TutorPipelineDAO` trả `AnswerResponse` về đúng bên gọi là `AiGatewayDAO`.
-33. Trong trường hợp phạm vi hợp lệ, `AiGatewayDAO` trả `AnswerResponse` về đúng bên gọi là `TutorConversationDAO`.
-34. Trong trường hợp phạm vi hợp lệ, `TutorConversationDAO` gọi `authorizeTutor(studentId, documentId, pageNumber)` của `MaterialAccessDAO` và chờ bên nhận xử lý.
-35. Trong trường hợp phạm vi hợp lệ, `MaterialAccessDAO` thực hiện thao tác `kiểm tra enrollment hiện tại` với dữ liệu thực thể `CourseEnrollment` qua tầng lưu trữ.
-36. Trong trường hợp phạm vi hợp lệ, `CourseEnrollment` trả `trạng thái enrollment` về đúng bên gọi là `MaterialAccessDAO`.
-37. Trong trường hợp phạm vi hợp lệ, `MaterialAccessDAO` thực hiện thao tác `kiểm tra chưa bị thu hồi` với dữ liệu thực thể `DocumentPublication` qua tầng lưu trữ.
-38. Trong trường hợp phạm vi hợp lệ, `DocumentPublication` trả `trạng thái publication` về đúng bên gọi là `MaterialAccessDAO`.
-39. Trong trường hợp phạm vi hợp lệ, `MaterialAccessDAO` thực hiện thao tác `kiểm tra phiên bản và trạng thái hiện tại` với dữ liệu thực thể `CourseMaterial` qua tầng lưu trữ.
-40. Trong trường hợp phạm vi hợp lệ, `CourseMaterial` trả `trạng thái tài liệu` về đúng bên gọi là `MaterialAccessDAO`.
-41. Trong trường hợp phạm vi hợp lệ, `MaterialAccessDAO` trả `PageScope hiện tại hoặc lỗi quyền` về đúng bên gọi là `TutorConversationDAO`.
-42. `TutorConversationDAO` trả `AnswerResponse hoặc lỗi theo contract` về đúng bên gọi là `CourseMaterialTutorDAO`.
-43. `CourseMaterialTutorDAO` trả `AnswerResponse hoặc lỗi theo contract` về đúng bên gọi là `AiTutorView`.
-44. `AiTutorView` hiển thị kết quả cho người dùng.
+1. `loadMaterials()` — Sinh viên gửi thao tác đến `CourseMaterialLibraryView`.
+2. `listMaterials(studentId)` — `CourseMaterialLibraryView` gọi phương thức của `StudentMaterialDAO` và chờ kết quả.
+3. `CourseMaterial(materialData)` — `StudentMaterialDAO` gọi constructor `CourseMaterial` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+4. `material: CourseMaterial` — Đối tượng `CourseMaterial` vừa được đóng gói được trả về `StudentMaterialDAO`.
+5. `materials: CourseMaterial[]` — `StudentMaterialDAO` trả kết quả về `CourseMaterialLibraryView`.
+6. `display material list` — `CourseMaterialLibraryView` hiển thị kết quả hoặc thông báo tương ứng cho người dùng.
+7. `openSlide(documentId)` — Sinh viên gửi thao tác đến `CourseMaterialLibraryView`.
+8. `showPage(pageNumber)` — `CourseMaterialLibraryView` gọi phương thức của `SlideViewerView` và chờ kết quả.
+9. `renderSlide(documentId, pageNumber)` — `SlideViewerView` gọi phương thức của `StudentMaterialDAO` và chờ kết quả.
+10. `authorizeView(studentId, documentId, pageNumber)` — `StudentMaterialDAO` gọi phương thức của `MaterialAccessDAO` và chờ kết quả.
+11. `PageScope(scopeData)` — `MaterialAccessDAO` gọi constructor `PageScope` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+12. `scope: PageScope` — Đối tượng `PageScope` vừa được đóng gói được trả về `MaterialAccessDAO`.
+13. `PageScope or access error` — `MaterialAccessDAO` trả kết quả về `StudentMaterialDAO`.
+14. `DocumentPage(pageData)` — `StudentMaterialDAO` gọi constructor `DocumentPage` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+15. `page: DocumentPage` — Đối tượng `DocumentPage` vừa được đóng gói được trả về `StudentMaterialDAO`.
+16. `PageImage or access error` — `StudentMaterialDAO` trả kết quả về `SlideViewerView`.
+17. `getTextLayer(documentId, pageNumber)` — `SlideViewerView` gọi phương thức của `StudentMaterialDAO` và chờ kết quả.
+18. `authorizeView(studentId, documentId, pageNumber)` — `StudentMaterialDAO` gọi phương thức của `MaterialAccessDAO` và chờ kết quả.
+19. `PageScope(scopeData)` — `MaterialAccessDAO` gọi constructor `PageScope` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+20. `scope: PageScope` — Đối tượng `PageScope` vừa được đóng gói được trả về `MaterialAccessDAO`.
+21. `PageScope or access error` — `MaterialAccessDAO` trả kết quả về `StudentMaterialDAO`.
+22. `TextLayer or access error` — `StudentMaterialDAO` trả kết quả về `SlideViewerView`.
+23. `open(documentId, pageNumber)` — `SlideViewerView` gọi phương thức của `AiTutorView` và chờ kết quả.
+24. `void` — `AiTutorView` trả kết quả về `SlideViewerView`.
+25. `void or viewer error` — `SlideViewerView` trả kết quả về `CourseMaterialLibraryView`.
+26. `void - slide displayed or access error` — `CourseMaterialLibraryView` trả kết quả về người dùng.
+27. `toggleNotes()` — Sinh viên gửi thao tác đến `SlideViewerView`.
+28. `loadNote(pageNumber)` — `SlideViewerView` gọi phương thức của `PageNoteView` và chờ kết quả.
+29. `get(documentId, pageNumber)` — `PageNoteView` gọi phương thức của `PageNoteDAO` và chờ kết quả.
+30. `authorizeView(studentId, documentId, pageNumber)` — `PageNoteDAO` gọi phương thức của `MaterialAccessDAO` và chờ kết quả.
+31. `PageScope(scopeData)` — `MaterialAccessDAO` gọi constructor `PageScope` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+32. `scope: PageScope` — Đối tượng `PageScope` vừa được đóng gói được trả về `MaterialAccessDAO`.
+33. `PageScope or access error` — `MaterialAccessDAO` trả kết quả về `PageNoteDAO`.
+34. `PageNote(noteData)` — `PageNoteDAO` gọi constructor `PageNote` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+35. `note: PageNote` — Đối tượng `PageNote` vừa được đóng gói được trả về `PageNoteDAO`.
+36. `PageNote or access error` — `PageNoteDAO` trả kết quả về `PageNoteView`.
+37. `void - notes displayed or access error` — `PageNoteView` trả kết quả về `SlideViewerView`.
+38. `display personal notes or error` — `SlideViewerView` hiển thị kết quả hoặc thông báo tương ứng cho người dùng.
+39. `saveNote(content)` — Sinh viên gửi thao tác đến `PageNoteView`.
+40. `save(documentId, pageNumber, SaveNoteRequest)` — `PageNoteView` gọi `PageNoteDAO` để kiểm quyền hiện tại và lưu Note của chính Sinh viên.
+41. `authorizeView(studentId, documentId, pageNumber)` — `PageNoteDAO` gọi phương thức của `MaterialAccessDAO` và chờ kết quả.
+42. `PageScope(scopeData)` — `MaterialAccessDAO` gọi constructor `PageScope` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+43. `scope: PageScope` — Đối tượng `PageScope` vừa được đóng gói được trả về `MaterialAccessDAO`.
+44. `PageScope or access error` — `MaterialAccessDAO` trả kết quả về `PageNoteDAO`.
+45. `PageNote(noteData)` — `PageNoteDAO` gọi constructor `PageNote` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+46. `note: PageNote` — Đối tượng `PageNote` vừa được đóng gói được trả về `PageNoteDAO`.
+47. `PageNote or validation/access error` — `PageNoteDAO` trả kết quả về `PageNoteView`.
+48. `display note saved or error` — `PageNoteView` hiển thị kết quả hoặc thông báo tương ứng cho người dùng.
+49. `ask(question)` — Sinh viên gửi thao tác đến `AiTutorView`.
+50. `ask(documentId, pageNumber, PageQuestion)` — `AiTutorView` gọi phương thức của `CourseMaterialTutorDAO` và chờ kết quả.
+51. `ask(studentId, documentId, pageNumber, question)` — `CourseMaterialTutorDAO` gọi phương thức của `TutorConversationDAO` và chờ kết quả.
+52. `authorizeTutor(studentId, documentId, pageNumber)` — `TutorConversationDAO` gọi phương thức của `MaterialAccessDAO` và chờ kết quả.
+53. `loadEnrollment(studentId, courseOfferingId)` — `MaterialAccessDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+54. `CourseEnrollment(enrollmentData)` — `MaterialAccessDAO` gọi constructor `CourseEnrollment` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+55. `enrollment: CourseEnrollment` — Đối tượng `CourseEnrollment` vừa được đóng gói được trả về `MaterialAccessDAO`.
+56. `enrollment: CourseEnrollment` — Lời gọi nội bộ của `MaterialAccessDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+57. `loadPublication(documentId, courseOfferingId)` — `MaterialAccessDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+58. `DocumentPublication(publicationData)` — `MaterialAccessDAO` gọi constructor `DocumentPublication` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+59. `publication: DocumentPublication` — Đối tượng `DocumentPublication` vừa được đóng gói được trả về `MaterialAccessDAO`.
+60. `publication: DocumentPublication` — Lời gọi nội bộ của `MaterialAccessDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+61. `loadMaterial(documentId)` — `MaterialAccessDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+62. `CourseMaterial(materialData)` — `MaterialAccessDAO` gọi constructor `CourseMaterial` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+63. `material: CourseMaterial` — Đối tượng `CourseMaterial` vừa được đóng gói được trả về `MaterialAccessDAO`.
+64. `material: CourseMaterial` — Lời gọi nội bộ của `MaterialAccessDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+65. `PageScope(scopeData)` — `MaterialAccessDAO` gọi constructor `PageScope` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+66. `scope: PageScope` — Đối tượng `PageScope` vừa được đóng gói được trả về `MaterialAccessDAO`.
+67. `PageScope or access/material-type error` — `MaterialAccessDAO` trả kết quả về `TutorConversationDAO`.
+68. `askCourseMaterial(scope, question)` — `TutorConversationDAO` gọi phương thức của `AiGatewayDAO` và chờ kết quả.
+69. `run(scope, question)` — `AiGatewayDAO` gọi phương thức của `TutorPipelineDAO` và chờ kết quả.
+70. `search(scope, question)` — `TutorPipelineDAO` gọi phương thức của `DocumentIndexDAO` và chờ kết quả.
+71. `loadIndex(documentId, documentVersion)` — `DocumentIndexDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+72. `DocumentIndex(indexData)` — `DocumentIndexDAO` gọi constructor `DocumentIndex` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+73. `index: DocumentIndex` — Đối tượng `DocumentIndex` vừa được đóng gói được trả về `DocumentIndexDAO`.
+74. `index: DocumentIndex` — Lời gọi nội bộ của `DocumentIndexDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+75. `embedding(question)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` rồi chờ dữ liệu để DAO kiểm tra và sử dụng.
+76. `QueryVector` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+77. `findChunks(scope, question, QueryVector)` — `DocumentIndexDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+78. `DocumentChunk(chunkData)` — `DocumentIndexDAO` gọi constructor `DocumentChunk` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+79. `chunk: DocumentChunk` — Đối tượng `DocumentChunk` vừa được đóng gói được trả về `DocumentIndexDAO`.
+80. `CandidateChunks: DocumentChunk[]` — Lời gọi nội bộ của `DocumentIndexDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+81. `rerank(question, CandidateChunks)` — `DocumentIndexDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` rồi chờ dữ liệu để DAO kiểm tra và sử dụng.
+82. `RankedEvidence` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+83. `EvidenceSet by page` — `DocumentIndexDAO` trả kết quả về `TutorPipelineDAO`.
+84. `generate answer from evidence` — `TutorPipelineDAO` gửi yêu cầu đến dịch vụ ngoài `Model Provider` rồi chờ dữ liệu để DAO kiểm tra và sử dụng.
+85. `GeneratedAnswer + citations` — `Model Provider` trả kết quả về `TutorPipelineDAO`.
+86. `validate(answer, evidence)` — `TutorPipelineDAO` gọi phương thức của `GroundingValidationDAO` và chờ kết quả.
+87. `ValidationResult` — `GroundingValidationDAO` trả kết quả về `TutorPipelineDAO`.
+88. `createResponse(responseData)` — `TutorPipelineDAO` gọi phương thức của `AnswerResponseDAO` và chờ kết quả.
+89. `AnswerResponse(responseData)` — `AnswerResponseDAO` gọi constructor `AnswerResponse` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+90. `response: AnswerResponse` — Đối tượng `AnswerResponse` vừa được đóng gói được trả về `AnswerResponseDAO`.
+91. `response: AnswerResponse` — `AnswerResponseDAO` trả kết quả về `TutorPipelineDAO`.
+92. `AnswerResponse` — `TutorPipelineDAO` trả kết quả về `AiGatewayDAO`.
+93. `AnswerResponse` — `AiGatewayDAO` trả kết quả về `TutorConversationDAO`.
+94. `authorizeTutor(studentId, documentId, pageNumber)` — `TutorConversationDAO` gọi phương thức của `MaterialAccessDAO` và chờ kết quả.
+95. `loadEnrollment(studentId, courseOfferingId)` — `MaterialAccessDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+96. `CourseEnrollment(enrollmentData)` — `MaterialAccessDAO` gọi constructor `CourseEnrollment` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+97. `enrollment: CourseEnrollment` — Đối tượng `CourseEnrollment` vừa được đóng gói được trả về `MaterialAccessDAO`.
+98. `enrollment: CourseEnrollment` — Lời gọi nội bộ của `MaterialAccessDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+99. `loadPublication(documentId, courseOfferingId)` — `MaterialAccessDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+100. `DocumentPublication(publicationData)` — `MaterialAccessDAO` gọi constructor `DocumentPublication` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+101. `publication: DocumentPublication` — Đối tượng `DocumentPublication` vừa được đóng gói được trả về `MaterialAccessDAO`.
+102. `publication: DocumentPublication` — Lời gọi nội bộ của `MaterialAccessDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+103. `loadMaterial(documentId)` — `MaterialAccessDAO` tự thực hiện hàm xử lý, lấy/kiểm tra hoặc lưu dữ liệu theo phạm vi được cấp quyền; nghiệp vụ thuộc DAO.
+104. `CourseMaterial(materialData)` — `MaterialAccessDAO` gọi constructor `CourseMaterial` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+105. `material: CourseMaterial` — Đối tượng `CourseMaterial` vừa được đóng gói được trả về `MaterialAccessDAO`.
+106. `material: CourseMaterial` — Lời gọi nội bộ của `MaterialAccessDAO` trả kết quả về luồng xử lý đang gọi trong chính DAO này.
+107. `PageScope(scopeData)` — `MaterialAccessDAO` gọi constructor `PageScope` để đóng gói dữ liệu thành đối tượng, không giao xử lý hoặc lưu dữ liệu cho Entity.
+108. `scope: PageScope` — Đối tượng `PageScope` vừa được đóng gói được trả về `MaterialAccessDAO`.
+109. `current PageScope or access error` — `MaterialAccessDAO` trả kết quả về `TutorConversationDAO`.
+110. `AnswerResponse or contract error` — `TutorConversationDAO` trả kết quả về `CourseMaterialTutorDAO`.
+111. `AnswerResponse or contract error` — `CourseMaterialTutorDAO` trả kết quả về `AiTutorView`.
+112. `display result` — `AiTutorView` hiển thị kết quả hoặc thông báo tương ứng cho người dùng.
 
-### 3.5.6. Thứ tự tạo và duyệt bộ câu hỏi
+### 3.5.6. Thứ tự sinh Quiz AI
 
-Hình 3.12 phân biệt thời điểm hệ thống tiếp nhận yêu cầu, thời gian AI tạo nội dung và thao tác xem lại của người dùng.
+Hình 3.12 chỉ mô tả cách sinh Quiz: chọn tài liệu và ràng buộc, kiểm quyền, truy xuất bằng chứng, sinh câu hỏi, kiểm định, lưu bản nháp và hiển thị kết quả. Yêu cầu được xử lý đồng bộ; Java lưu bản nháp hợp lệ ở REVIEW_REQUIRED rồi trả HTTP 200.
 
 ![Sequence Quiz](../diagrams/chuong-3/sequence-12-quiz.png)
 
-*Hình 3.12. Thứ tự tạo bản nháp và duyệt bộ câu hỏi cho Sinh viên hoặc Giảng viên.*
+*Hình 3.12. Thứ tự sinh và hiển thị bản nháp Quiz AI.*
 
-Trang web chỉ hỏi tình trạng từ hệ thống chính. Mỗi yêu cầu có mã riêng để lỗi mạng hoặc việc thử lại không tạo ra nhiều bộ giống nhau. Sinh viên chấp nhận bộ cá nhân trước khi ôn; Giảng viên xem lại, chỉnh sửa và công bố bộ câu hỏi của lớp. PDF cá nhân dùng làm nguồn không vì vậy mà trở thành học liệu chung.
+Python tìm bằng chứng trong phạm vi Java đã cấp, dùng model sinh câu hỏi MCQ_SINGLE và kiểm tra cấu trúc/citation. Java kiểm tra output lần nữa, lưu Quiz, nguồn, câu hỏi và nguồn câu hỏi. Nếu thiếu bằng chứng hoặc dữ liệu không hợp lệ, hệ thống trả lỗi và không lưu câu hỏi giả. Hình kết thúc khi hiển thị bản nháp cho người tạo.
 
 #### Diễn giải trình tự Hình 3.12
 
-Mũi tên nét liền là lời gọi đồng bộ; nét đứt trả kết quả về đúng bên gọi. Mũi tên đầu mở (`->>`) biểu diễn sự kiện giao diện hoặc công việc bất đồng bộ. Bên gọi chỉ tiếp tục sau khi nhận phản hồi của lời gọi đồng bộ. Một đối tượng đã nhận lại kết quả có thể gọi tiếp đối tượng khác; không bắt buộc mỗi bước phải xuất phát từ đối tượng nhận của bước ngay trước. Mỗi đầu mũi tên gọi và trả về đều gắn với thanh thực thi của bên gửi/nhận. Thanh của một lời gọi kéo dài từ lúc nhận yêu cầu đến lúc trả kết quả, kể cả thời gian chờ lời gọi con; lời gọi lồng vào chính đối tượng được vẽ bằng thanh thực thi lồng. Giao diện, tác nhân và công việc nền có thanh thực thi cho lượt tương tác tương ứng. Chỉ một nhánh `alt` được chạy; số bước liên tục giúp đối chiếu hình, không có nghĩa mọi nhánh đều chạy. Thao tác với Entity là thiết kế trao đổi dữ liệu, không bổ sung phương thức mới cho lớp thực thể.
+Phạm vi là quiz-generation, gồm 8 DAO và 14 phương thức liên quan đến sinh Quiz trong class Hình 3.6. Class vẫn mô tả chức năng Quiz tổng thể; các thao tác duyệt, công bố, làm bài, nộp bài và chấm điểm nằm ngoài sequence này. DAO thực hiện xử lý và lưu dữ liệu; Entity chỉ nhận dữ liệu có kiểu qua constructor để đóng gói đối tượng. Tổng cộng **50 thông điệp**; các nhánh lỗi/thành công thay thế nhau.
 
-HTTP `202` chỉ xác nhận tiếp nhận. Công việc nền và polling độc lập; khối worker đặt trước khối polling để dễ đọc, không bắt giao diện đợi worker hoàn thành.
-
-1. Tại `QuizCreateView`, người dùng thực hiện `selectDocuments(ids)`.
-2. Tại `QuizCreateView`, người dùng thực hiện `setConstraints(count, difficulty, topic)`.
-3. `QuizCreateView` gọi `generate(QuizRequest)` của `QuizDAO` và chờ bên nhận xử lý.
-4. `QuizDAO` gọi `create(actorId, request)` của `QuizLifecycleDAO` và chờ bên nhận xử lý.
-5. `QuizLifecycleDAO` gọi `authorizeGeneration(actorId, request)` của `QuizAccessDAO` và chờ bên nhận xử lý.
-6. Với mỗi lượt trong vòng lặp, `QuizAccessDAO` thực hiện thao tác `đọc owner, publication, READY và version` với dữ liệu thực thể `Document` qua tầng lưu trữ.
-7. Với mỗi lượt trong vòng lặp, `Document` trả `DocumentSnapshot` về đúng bên gọi là `QuizAccessDAO`.
-8. `QuizAccessDAO` trả `AuthorizedScope hoặc lỗi validation/access` về đúng bên gọi là `QuizLifecycleDAO`.
-9. Trong trường hợp hợp lệ, `QuizLifecycleDAO` thực hiện thao tác `tạo GENERATING + runId` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-10. Trong trường hợp hợp lệ, `Quiz` trả `quizId + GENERATING` về đúng bên gọi là `QuizLifecycleDAO`.
-11. Trong trường hợp hợp lệ, `QuizLifecycleDAO` thực hiện thao tác `lưu snapshot tài liệu/phiên bản/phạm vi trang` với dữ liệu thực thể `QuizSource` qua tầng lưu trữ.
-12. Trong trường hợp hợp lệ, `QuizSource` trả `đã lưu QuizSource` về đúng bên gọi là `QuizLifecycleDAO`.
-13. Trong trường hợp hợp lệ, `QuizLifecycleDAO` gửi công việc `execute(quizId, runId)` tới `QuizGenerationJobDAO` theo kiểu bất đồng bộ, không chờ AI sinh xong.
-14. `QuizLifecycleDAO` trả `AcceptedQuiz(202) hoặc lỗi theo contract` về đúng bên gọi là `QuizDAO`.
-15. `QuizDAO` trả `quizId + GENERATING hoặc lỗi` về đúng bên gọi là `QuizCreateView`.
-16. `QuizCreateView` hiển thị tiếp nhận hoặc lỗi cho người dùng.
-17. Trong trường hợp yêu cầu được tiếp nhận (202), `QuizCreateView` chuyển tới `QuizStatusView` để mở theo dõi quizId.
-18. Trong trường hợp có công việc sinh quiz được tiếp nhận, `QuizGenerationJobDAO` gọi `generate(InternalQuizRequest)` của `AiGatewayDAO` và chờ bên nhận xử lý.
-19. Trong trường hợp có công việc sinh quiz được tiếp nhận, `AiGatewayDAO` gọi `generate(scope, constraints)` của `QuizGeneratorDAO` và chờ bên nhận xử lý.
-20. Trong trường hợp có công việc sinh quiz được tiếp nhận, `QuizGeneratorDAO` gọi `search(scope, constraints)` của `DocumentIndexDAO` và chờ bên nhận xử lý.
-21. Trong trường hợp có công việc sinh quiz được tiếp nhận, `DocumentIndexDAO` gửi yêu cầu `embedding(query)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-22. Trong trường hợp có công việc sinh quiz được tiếp nhận, `Model Provider` trả `QueryVector` về đúng bên gọi là `DocumentIndexDAO`.
-23. Trong trường hợp có công việc sinh quiz được tiếp nhận, `DocumentIndexDAO` gửi yêu cầu `rerank(query, CandidateChunks)` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-24. Trong trường hợp có công việc sinh quiz được tiếp nhận, `Model Provider` trả `RankedEvidence` về đúng bên gọi là `DocumentIndexDAO`.
-25. Trong trường hợp có công việc sinh quiz được tiếp nhận, `DocumentIndexDAO` trả `EvidenceSet theo trang` về đúng bên gọi là `QuizGeneratorDAO`.
-26. Trong trường hợp có bằng chứng, `QuizGeneratorDAO` gửi yêu cầu `sinh MCQ_SINGLE theo JSON Schema + evidence` tới dịch vụ ngoài `Model Provider` và chờ kết quả.
-27. Trong trường hợp có bằng chứng, `Model Provider` trả `QuizDraft` về đúng bên gọi là `QuizGeneratorDAO`.
-28. Trong trường hợp có bằng chứng, `QuizGeneratorDAO` gọi `validate(draft, evidence)` của `QuizValidationDAO` và chờ bên nhận xử lý.
-29. Trong trường hợp có bằng chứng, `QuizValidationDAO` trả `ValidationResult` về đúng bên gọi là `QuizGeneratorDAO`.
-30. Trong trường hợp có công việc sinh quiz được tiếp nhận, `QuizGeneratorDAO` trả `QuizDraft hoặc lỗi sinh nội dung` về đúng bên gọi là `AiGatewayDAO`.
-31. Trong trường hợp có công việc sinh quiz được tiếp nhận, `AiGatewayDAO` trả `QuizDraft hoặc lỗi sinh nội dung` về đúng bên gọi là `QuizGenerationJobDAO`.
-32. Trong trường hợp lỗi sinh nội dung hoặc java không chấp nhận, `QuizGenerationJobDAO` thực hiện thao tác `cập nhật GENERATION_FAILED` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-33. Trong trường hợp lỗi sinh nội dung hoặc java không chấp nhận, `Quiz` trả `đã lưu trạng thái thất bại` về đúng bên gọi là `QuizGenerationJobDAO`.
-34. Với mỗi lượt trong vòng lặp, `QuizGenerationJobDAO` thực hiện thao tác `lưu MCQ_SINGLE: 4 options, 1 đáp án` với dữ liệu thực thể `QuizQuestion` qua tầng lưu trữ.
-35. Với mỗi lượt trong vòng lặp, `QuizQuestion` trả `questionId` về đúng bên gọi là `QuizGenerationJobDAO`.
-36. Với mỗi lượt trong vòng lặp, `QuizGenerationJobDAO` thực hiện thao tác `lưu documentId/pageNumber/excerpt` với dữ liệu thực thể `QuizQuestionSource` qua tầng lưu trữ.
-37. Với mỗi lượt trong vòng lặp, `QuizQuestionSource` trả `đã lưu nguồn câu hỏi` về đúng bên gọi là `QuizGenerationJobDAO`.
-38. Trong trường hợp bản nháp hợp lệ và quyền còn hiệu lực, `QuizGenerationJobDAO` thực hiện thao tác `cập nhật REVIEW_REQUIRED` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-39. Trong trường hợp bản nháp hợp lệ và quyền còn hiệu lực, `Quiz` trả `đã lưu trạng thái chờ duyệt` về đúng bên gọi là `QuizGenerationJobDAO`.
-40. Với mỗi lượt trong vòng lặp, Bộ hẹn giờ của `QuizStatusView` kích hoạt `poll(quizId)`; chỉ bắt đầu lượt mới khi lượt hỏi trước đã kết thúc.
-41. Với mỗi lượt trong vòng lặp, `QuizStatusView` gọi `getStatus(quizId)` của `QuizDAO` và chờ bên nhận xử lý.
-42. Với mỗi lượt trong vòng lặp, `QuizDAO` thực hiện thao tác `đọc trạng thái và câu hỏi được phép` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-43. Với mỗi lượt trong vòng lặp, `Quiz` trả `QuizSummary` về đúng bên gọi là `QuizDAO`.
-44. Với mỗi lượt trong vòng lặp, `QuizDAO` trả `QuizSummary` về đúng bên gọi là `QuizStatusView`.
-45. Trong trường hợp generation_failed hoặc hết lượt chờ, `QuizStatusView` tự thực hiện `showFailure(errorCode)` trước khi tiếp tục.
-46. Trong trường hợp generation_failed hoặc hết lượt chờ, `QuizStatusView` trả `void - đã hiển thị thông báo` về đúng bên gọi là `QuizStatusView`.
-47. Trong trường hợp review_required, `QuizStatusView` gọi `showQuestions(quiz)` của `QuizReviewView` và chờ bên nhận xử lý.
-48. Trong trường hợp review_required, `QuizReviewView` trả `void - đã hiển thị bản nháp` về đúng bên gọi là `QuizStatusView`.
-49. Trong trường hợp student chấp nhận quiz cá nhân, Tại `QuizReviewView`, người dùng thực hiện `acceptStudent()`.
-50. Trong trường hợp student chấp nhận quiz cá nhân, `QuizReviewView` gọi `accept(quizId, AcceptQuizRequest)` của `QuizDAO` và chờ bên nhận xử lý.
-51. Trong trường hợp student chấp nhận quiz cá nhân, `QuizDAO` gọi `acceptStudent(studentId, quizId)` của `QuizLifecycleDAO` và chờ bên nhận xử lý.
-52. Trong trường hợp được phép và quiz còn chờ duyệt, `QuizLifecycleDAO` thực hiện thao tác `cập nhật READY` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-53. Trong trường hợp được phép và quiz còn chờ duyệt, `Quiz` trả `QuizSummary` về đúng bên gọi là `QuizLifecycleDAO`.
-54. Trong trường hợp student chấp nhận quiz cá nhân, `QuizLifecycleDAO` trả `QuizSummary hoặc lỗi quyền/trạng thái` về đúng bên gọi là `QuizDAO`.
-55. Trong trường hợp student chấp nhận quiz cá nhân, `QuizDAO` trả `QuizSummary hoặc lỗi quyền/trạng thái` về đúng bên gọi là `QuizReviewView`.
-56. Trong trường hợp student chấp nhận quiz cá nhân, `QuizReviewView` hiển thị kết quả quyết định cho người dùng.
-57. Trong trường hợp teacher công bố quiz lớp, Tại `QuizReviewView`, người dùng thực hiện `publishTeacher()`.
-58. Trong trường hợp teacher công bố quiz lớp, `QuizReviewView` gọi `publish(quizId, PublishQuizRequest)` của `QuizDAO` và chờ bên nhận xử lý.
-59. Trong trường hợp teacher công bố quiz lớp, `QuizDAO` gọi `publishTeacher(teacherId, quizId)` của `QuizLifecycleDAO` và chờ bên nhận xử lý.
-60. Trong trường hợp được phép và quiz còn chờ duyệt, `QuizLifecycleDAO` thực hiện thao tác `cập nhật PUBLISHED` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-61. Trong trường hợp được phép và quiz còn chờ duyệt, `Quiz` trả `QuizSummary` về đúng bên gọi là `QuizLifecycleDAO`.
-62. Trong trường hợp teacher công bố quiz lớp, `QuizLifecycleDAO` trả `QuizSummary hoặc lỗi quyền/trạng thái` về đúng bên gọi là `QuizDAO`.
-63. Trong trường hợp teacher công bố quiz lớp, `QuizDAO` trả `QuizSummary hoặc lỗi quyền/trạng thái` về đúng bên gọi là `QuizReviewView`.
-64. Trong trường hợp teacher công bố quiz lớp, `QuizReviewView` hiển thị kết quả quyết định cho người dùng.
-65. Trong trường hợp người tạo từ chối bản nháp, Tại `QuizReviewView`, người dùng thực hiện `reject()`.
-66. Trong trường hợp người tạo từ chối bản nháp, `QuizReviewView` gọi `reject(quizId)` của `QuizDAO` và chờ bên nhận xử lý.
-67. Trong trường hợp người tạo từ chối bản nháp, `QuizDAO` gọi `reject(actorId, quizId)` của `QuizLifecycleDAO` và chờ bên nhận xử lý.
-68. Trong trường hợp được phép và quiz còn chờ duyệt, `QuizLifecycleDAO` thực hiện thao tác `cập nhật REJECTED` với dữ liệu thực thể `Quiz` qua tầng lưu trữ.
-69. Trong trường hợp được phép và quiz còn chờ duyệt, `Quiz` trả `QuizSummary` về đúng bên gọi là `QuizLifecycleDAO`.
-70. Trong trường hợp người tạo từ chối bản nháp, `QuizLifecycleDAO` trả `QuizSummary hoặc lỗi quyền/trạng thái` về đúng bên gọi là `QuizDAO`.
-71. Trong trường hợp người tạo từ chối bản nháp, `QuizDAO` trả `QuizSummary hoặc lỗi quyền/trạng thái` về đúng bên gọi là `QuizReviewView`.
-72. Trong trường hợp người tạo từ chối bản nháp, `QuizReviewView` hiển thị kết quả quyết định cho người dùng.
+1. `submit(QuizRequest)` — Sinh viên/Giảng viên chọn tài liệu, nhập điều kiện và gửi yêu cầu tới `QuizCreateView`.
+2. `generate(QuizRequest)` — `QuizCreateView` gọi phương thức của `QuizDAO` và chờ kết quả.
+3. `create(actorId, request)` — `QuizDAO` gọi phương thức của `QuizLifecycleDAO` và chờ kết quả.
+4. `authorizeGeneration(actorId, request)` — `QuizLifecycleDAO` gọi phương thức của `QuizAccessDAO` và chờ kết quả.
+5. `loadDocument(documentId)` — `QuizAccessDAO` tự thực hiện xử lý hoặc lấy/kiểm tra/lưu dữ liệu; thao tác thuộc DAO.
+6. `Document(documentData)` — `QuizAccessDAO` gọi constructor `Document` để đóng gói dữ liệu thành đối tượng; Entity không tự xử lý hoặc ghi dữ liệu.
+7. `document: Document` — Đối tượng `Document` được đóng gói và trả về `QuizAccessDAO`.
+8. `document: Document` — Lời gọi nội bộ của `QuizAccessDAO` hoàn tất và trả kết quả về DAO này.
+9. `AuthorizedScope or access/validation error` — `QuizAccessDAO` trả kết quả về `QuizLifecycleDAO`.
+10. `generate(InternalQuizRequest)` — `QuizLifecycleDAO` gọi phương thức của `AiGatewayDAO` và chờ kết quả.
+11. `generate(scope, constraints)` — `AiGatewayDAO` gọi phương thức của `QuizGeneratorDAO` và chờ kết quả.
+12. `search(scope, constraints)` — `QuizGeneratorDAO` gọi phương thức của `DocumentIndexDAO` và chờ kết quả.
+13. `embedding(query)` — `DocumentIndexDAO` gọi dịch vụ ngoài `Model Provider` và chờ dữ liệu để kiểm tra trước khi sử dụng.
+14. `QueryVector` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+15. `rerank(query, CandidateChunks)` — `DocumentIndexDAO` gọi dịch vụ ngoài `Model Provider` và chờ dữ liệu để kiểm tra trước khi sử dụng.
+16. `RankedEvidence` — `Model Provider` trả kết quả về `DocumentIndexDAO`.
+17. `EvidenceSet by page` — `DocumentIndexDAO` trả kết quả về `QuizGeneratorDAO`.
+18. `generate MCQ_SINGLE using JSON Schema and evidence` — `QuizGeneratorDAO` gọi dịch vụ ngoài `Model Provider` và chờ dữ liệu để kiểm tra trước khi sử dụng.
+19. `generatedData: QuizDraftData` — `Model Provider` trả kết quả về `QuizGeneratorDAO`.
+20. `validate(generatedData, evidence)` — `QuizGeneratorDAO` gọi phương thức của `QuizValidationDAO` và chờ kết quả.
+21. `ValidationResult` — `QuizValidationDAO` trả kết quả về `QuizGeneratorDAO`.
+22. `createDraft(generatedData)` — `QuizGeneratorDAO` gọi phương thức của `QuizDraftDAO` và chờ kết quả.
+23. `QuizDraft(generatedData)` — `QuizDraftDAO` gọi constructor `QuizDraft` để đóng gói dữ liệu thành đối tượng; Entity không tự xử lý hoặc ghi dữ liệu.
+24. `draft: QuizDraft` — Đối tượng `QuizDraft` được đóng gói và trả về `QuizDraftDAO`.
+25. `draft: QuizDraft` — `QuizDraftDAO` trả kết quả về `QuizGeneratorDAO`.
+26. `QuizDraft or NO_EVIDENCE/generation error` — `QuizGeneratorDAO` trả kết quả về `AiGatewayDAO`.
+27. `QuizDraft or generation error` — `AiGatewayDAO` trả kết quả về `QuizLifecycleDAO`.
+28. `validateQuizOutput(draft, documents, scope, expectedCount)` — `QuizLifecycleDAO` tự thực hiện xử lý hoặc lấy/kiểm tra/lưu dữ liệu; thao tác thuộc DAO.
+29. `void or output-validation error` — Lời gọi nội bộ của `QuizLifecycleDAO` hoàn tất và trả kết quả về DAO này.
+30. `saveQuiz(quizData)` — `QuizLifecycleDAO` tự thực hiện xử lý hoặc lấy/kiểm tra/lưu dữ liệu; thao tác thuộc DAO.
+31. `Quiz(quizData)` — `QuizLifecycleDAO` gọi constructor `Quiz` để đóng gói dữ liệu thành đối tượng; Entity không tự xử lý hoặc ghi dữ liệu.
+32. `quiz: Quiz` — Đối tượng `Quiz` được đóng gói và trả về `QuizLifecycleDAO`.
+33. `quiz: Quiz` — Lời gọi nội bộ của `QuizLifecycleDAO` hoàn tất và trả kết quả về DAO này.
+34. `saveSource(sourceData)` — `QuizLifecycleDAO` tự thực hiện xử lý hoặc lấy/kiểm tra/lưu dữ liệu; thao tác thuộc DAO.
+35. `QuizSource(sourceData)` — `QuizLifecycleDAO` gọi constructor `QuizSource` để đóng gói dữ liệu thành đối tượng; Entity không tự xử lý hoặc ghi dữ liệu.
+36. `source: QuizSource` — Đối tượng `QuizSource` được đóng gói và trả về `QuizLifecycleDAO`.
+37. `source: QuizSource` — Lời gọi nội bộ của `QuizLifecycleDAO` hoàn tất và trả kết quả về DAO này.
+38. `saveQuestion(questionData)` — `QuizLifecycleDAO` tự thực hiện xử lý hoặc lấy/kiểm tra/lưu dữ liệu; thao tác thuộc DAO.
+39. `QuizQuestion(questionData)` — `QuizLifecycleDAO` gọi constructor `QuizQuestion` để đóng gói dữ liệu thành đối tượng; Entity không tự xử lý hoặc ghi dữ liệu.
+40. `question: QuizQuestion` — Đối tượng `QuizQuestion` được đóng gói và trả về `QuizLifecycleDAO`.
+41. `question: QuizQuestion` — Lời gọi nội bộ của `QuizLifecycleDAO` hoàn tất và trả kết quả về DAO này.
+42. `saveQuestionSource(sourceData)` — `QuizLifecycleDAO` tự thực hiện xử lý hoặc lấy/kiểm tra/lưu dữ liệu; thao tác thuộc DAO.
+43. `QuizQuestionSource(sourceData)` — `QuizLifecycleDAO` gọi constructor `QuizQuestionSource` để đóng gói dữ liệu thành đối tượng; Entity không tự xử lý hoặc ghi dữ liệu.
+44. `questionSource: QuizQuestionSource` — Đối tượng `QuizQuestionSource` được đóng gói và trả về `QuizLifecycleDAO`.
+45. `questionSource: QuizQuestionSource` — Lời gọi nội bộ của `QuizLifecycleDAO` hoàn tất và trả kết quả về DAO này.
+46. `QuizDraft(REVIEW_REQUIRED) or contract error` — `QuizLifecycleDAO` trả kết quả về `QuizDAO`.
+47. `HTTP 200 QuizDraft or contract error` — `QuizDAO` trả kết quả về `QuizCreateView`.
+48. `displayError(errorCode)` — `QuizCreateView` hiển thị bản nháp hoặc lỗi tương ứng cho người dùng.
+49. `showQuestions(quiz)` — `QuizCreateView` gọi phương thức của `QuizReviewView` và chờ kết quả.
+50. `displayDraft(quiz)` — `QuizReviewView` hiển thị bản nháp hoặc lỗi tương ứng cho người dùng.
 
 ### 3.5.7. Luồng chuẩn bị tài liệu
 

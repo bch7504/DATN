@@ -11,6 +11,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { writeSvgPng } from "./svg-png.mjs";
 
 const diagramRoot = path.dirname(fileURLToPath(import.meta.url));
 const dependencyPrefix = path.resolve(process.argv[2] ?? "");
@@ -184,8 +185,7 @@ async function renderSource(browser, sourcePath) {
   await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 2 });
   await page.setContent('<style>body{margin:0;background:white}</style>' + svgMarkup);
   await page.evaluate(() => document.fonts.ready);
-  const svg = await page.$("svg");
-  await svg.screenshot({ path: outputStem + ".png" });
+  await writeSvgPng(page, svgMarkup, outputStem + ".png");
   if (splitSequence && source.includes("' Palette: sequence")) {
     await exportSequenceHalves(page, renderedSvg, outputStem, marginValues, source, moduleUrl);
   }

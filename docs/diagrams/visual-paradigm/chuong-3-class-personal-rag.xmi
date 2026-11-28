@@ -17,20 +17,32 @@
         </ownedParameter>
       </ownedOperation>
       <ownedOperation xmi:id="id_PersonalDocumentsView_operation_2" name="openAssistant" visibility="public">
+        <ownedParameter xmi:id="id_PersonalDocumentsView_operation_2_parameter_0" name="ids" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_PersonalDocumentsView_operation_2_parameter_0_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_PersonalDocumentsView_operation_2_parameter_0_upper" value="*"/>
+        </ownedParameter>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PersonalAssistantView" name="PersonalAssistantView">
       <ownedComment xmi:id="id_PersonalAssistantView_stereotype" body="stereotype: view"/>
-      <ownedOperation xmi:id="id_PersonalAssistantView_operation_0" name="submitPrompt" visibility="public">
-        <ownedParameter xmi:id="id_PersonalAssistantView_operation_0_parameter_0" name="message" direction="in">
+      <ownedOperation xmi:id="id_PersonalAssistantView_operation_0" name="open" visibility="public">
+        <ownedParameter xmi:id="id_PersonalAssistantView_operation_0_parameter_0" name="selectedDocumentIds" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_PersonalAssistantView_operation_0_parameter_0_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_PersonalAssistantView_operation_0_parameter_0_upper" value="*"/>
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_PersonalAssistantView_operation_1" name="submitPrompt" visibility="public">
+        <ownedParameter xmi:id="id_PersonalAssistantView_operation_1_parameter_0" name="message" direction="in">
           <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_PersonalAssistantView_operation_1" name="showAnswer" visibility="public">
-        <ownedParameter xmi:id="id_PersonalAssistantView_operation_1_parameter_0" name="response" direction="in" type="id_AssistantResponse">
+      <ownedOperation xmi:id="id_PersonalAssistantView_operation_2" name="showAnswer" visibility="public">
+        <ownedParameter xmi:id="id_PersonalAssistantView_operation_2_parameter_0" name="response" direction="in" type="id_AssistantResponse">
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_PersonalAssistantView_operation_2" name="showNoEvidence" visibility="public">
+      <ownedOperation xmi:id="id_PersonalAssistantView_operation_3" name="showNoEvidence" visibility="public">
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_CitationView" name="CitationView">
@@ -83,6 +95,13 @@
         <ownedParameter xmi:id="id_ConversationDAO_operation_0_return" name="return" direction="return" type="id_AssistantResponse">
         </ownedParameter>
       </ownedOperation>
+      <ownedOperation xmi:id="id_ConversationDAO_operation_1" name="saveMessage" visibility="private">
+        <ownedParameter xmi:id="id_ConversationDAO_operation_1_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatMessageData"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ConversationDAO_operation_1_return" name="return" direction="return" type="id_ChatMessage">
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_ConversationScopeDAO" name="ConversationScopeDAO">
       <ownedComment xmi:id="id_ConversationScopeDAO_stereotype" body="stereotype: DAO"/>
@@ -102,6 +121,23 @@
           <type xmi:type="uml:DataType" href="urn:studyflow:types#AuthorizedScope"/>
         </ownedParameter>
         <ownedParameter xmi:id="id_ConversationScopeDAO_operation_1_parameter_1" name="result" direction="in" type="id_AssistantResponse">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_ConversationScopeDAO_operation_2" name="loadConversation" visibility="private">
+        <ownedParameter xmi:id="id_ConversationScopeDAO_operation_2_parameter_0" name="studentId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ConversationScopeDAO_operation_2_parameter_1" name="conversationId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ConversationScopeDAO_operation_2_return" name="return" direction="return" type="id_ChatConversation">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_ConversationScopeDAO_operation_3" name="loadDocument" visibility="private">
+        <ownedParameter xmi:id="id_ConversationScopeDAO_operation_3_parameter_0" name="documentId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ConversationScopeDAO_operation_3_return" name="return" direction="return" type="id_PersonalDocument">
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -130,6 +166,15 @@
         </ownedParameter>
         <ownedParameter xmi:id="id_OrchestratorDAO_operation_1_return" name="return" direction="return">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#ToolName"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_OrchestratorDAO_operation_1_return_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_OrchestratorDAO_operation_1_return_upper" value="1"/>
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_OrchestratorDAO_operation_2" name="saveRun" visibility="private">
+        <ownedParameter xmi:id="id_OrchestratorDAO_operation_2_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#AgentRunData"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_OrchestratorDAO_operation_2_return" name="return" direction="return" type="id_AgentRun">
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -187,6 +232,31 @@
           <type xmi:type="uml:DataType" href="urn:studyflow:types#EvidenceSet"/>
         </ownedParameter>
       </ownedOperation>
+      <ownedOperation xmi:id="id_DocumentIndexDAO_operation_1" name="loadIndex" visibility="private">
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_1_parameter_0" name="documentId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_1_parameter_1" name="documentVersion" direction="in">
+          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_1_return" name="return" direction="return" type="id_DocumentIndex">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_DocumentIndexDAO_operation_2" name="findChunks" visibility="private">
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_parameter_0" name="scope" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#AuthorizedScope"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_parameter_1" name="query" direction="in">
+          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_parameter_2" name="queryVector" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QueryVector"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_return" name="return" direction="return" type="id_DocumentChunk">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_DocumentIndexDAO_operation_2_return_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_DocumentIndexDAO_operation_2_return_upper" value="*"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_GroundingValidationDAO" name="GroundingValidationDAO">
       <ownedComment xmi:id="id_GroundingValidationDAO_stereotype" body="stereotype: DAO"/>
@@ -202,6 +272,65 @@
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="id_AssistantResponseDAO" name="AssistantResponseDAO">
+      <ownedComment xmi:id="id_AssistantResponseDAO_stereotype" body="stereotype: DAO"/>
+      <ownedOperation xmi:id="id_AssistantResponseDAO_operation_0" name="createResponse" visibility="public">
+        <ownedParameter xmi:id="id_AssistantResponseDAO_operation_0_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#AssistantResponseData"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_AssistantResponseDAO_operation_0_return" name="return" direction="return" type="id_AssistantResponse">
+        </ownedParameter>
+      </ownedOperation>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="id_QuizDraftDAO" name="QuizDraftDAO">
+      <ownedComment xmi:id="id_QuizDraftDAO_stereotype" body="stereotype: DAO"/>
+      <ownedOperation xmi:id="id_QuizDraftDAO_operation_0" name="createDraft" visibility="public">
+        <ownedParameter xmi:id="id_QuizDraftDAO_operation_0_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizDraftData"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizDraftDAO_operation_0_return" name="return" direction="return" type="id_QuizDraft">
+        </ownedParameter>
+      </ownedOperation>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="id_QuizStorageDAO" name="QuizStorageDAO">
+      <ownedComment xmi:id="id_QuizStorageDAO_stereotype" body="stereotype: DAO"/>
+      <ownedOperation xmi:id="id_QuizStorageDAO_operation_0" name="saveDraft" visibility="public">
+        <ownedParameter xmi:id="id_QuizStorageDAO_operation_0_parameter_0" name="studentId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizStorageDAO_operation_0_parameter_1" name="scope" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#AuthorizedScope"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizStorageDAO_operation_0_parameter_2" name="draft" direction="in" type="id_QuizDraft">
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizStorageDAO_operation_0_return" name="return" direction="return" type="id_Quiz">
+        </ownedParameter>
+      </ownedOperation>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="id_Quiz" name="Quiz">
+      <ownedComment xmi:id="id_Quiz_stereotype" body="stereotype: entity"/>
+      <ownedAttribute xmi:id="id_Quiz_attribute_0" name="id" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_Quiz_attribute_1" name="createdBy" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_Quiz_attribute_2" name="generationType" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#GenerationType"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_Quiz_attribute_3" name="status" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizStatus"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_Quiz_attribute_4" name="questionCount" visibility="private">
+        <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
+      </ownedAttribute>
+      <ownedOperation xmi:id="id_Quiz_operation_5" name="Quiz" visibility="public">
+        <ownedComment xmi:id="id_Quiz_operation_5_constructor" body="constructor: packages typed QuizData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_Quiz_operation_5_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizData"/>
+        </ownedParameter>
+      </ownedOperation>
+    </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_Student" name="Student">
       <ownedComment xmi:id="id_Student_stereotype" body="stereotype: entity"/>
       <ownedAttribute xmi:id="id_Student_attribute_0" name="id" visibility="private">
@@ -213,6 +342,12 @@
       <ownedAttribute xmi:id="id_Student_attribute_2" name="status" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#UserStatus"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_Student_operation_3" name="Student" visibility="public">
+        <ownedComment xmi:id="id_Student_operation_3_constructor" body="constructor: packages typed StudentData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_Student_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#StudentData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PersonalDocument" name="PersonalDocument">
       <ownedComment xmi:id="id_PersonalDocument_stereotype" body="stereotype: entity"/>
@@ -228,6 +363,12 @@
       <ownedAttribute xmi:id="id_PersonalDocument_attribute_3" name="processingStatus" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#ProcessingStatus"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_PersonalDocument_operation_4" name="PersonalDocument" visibility="public">
+        <ownedComment xmi:id="id_PersonalDocument_operation_4_constructor" body="constructor: packages typed PersonalDocumentData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_PersonalDocument_operation_4_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#PersonalDocumentData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_ChatConversation" name="ChatConversation">
       <ownedComment xmi:id="id_ChatConversation_stereotype" body="stereotype: entity"/>
@@ -240,6 +381,12 @@
       <ownedAttribute xmi:id="id_ChatConversation_attribute_2" name="status" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#ConversationStatus"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_ChatConversation_operation_3" name="ChatConversation" visibility="public">
+        <ownedComment xmi:id="id_ChatConversation_operation_3_constructor" body="constructor: packages typed ChatConversationData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_ChatConversation_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatConversationData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_ConversationDocument" name="ConversationDocument">
       <ownedComment xmi:id="id_ConversationDocument_stereotype" body="stereotype: entity"/>
@@ -252,21 +399,39 @@
       <ownedAttribute xmi:id="id_ConversationDocument_attribute_2" name="documentVersion" visibility="private">
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_ConversationDocument_operation_3" name="ConversationDocument" visibility="public">
+        <ownedComment xmi:id="id_ConversationDocument_operation_3_constructor" body="constructor: packages typed ConversationDocumentData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_ConversationDocument_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#ConversationDocumentData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_ChatMessage" name="ChatMessage">
       <ownedComment xmi:id="id_ChatMessage_stereotype" body="stereotype: entity"/>
       <ownedAttribute xmi:id="id_ChatMessage_attribute_0" name="id" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
       </ownedAttribute>
-      <ownedAttribute xmi:id="id_ChatMessage_attribute_1" name="role" visibility="private">
+      <ownedAttribute xmi:id="id_ChatMessage_attribute_1" name="conversationId" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_ChatMessage_attribute_2" name="role" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#MessageRole"/>
       </ownedAttribute>
-      <ownedAttribute xmi:id="id_ChatMessage_attribute_2" name="capability" visibility="private">
+      <ownedAttribute xmi:id="id_ChatMessage_attribute_3" name="content" visibility="private">
+        <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_ChatMessage_attribute_4" name="capability" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#Capability"/>
       </ownedAttribute>
-      <ownedAttribute xmi:id="id_ChatMessage_attribute_3" name="answerStatus" visibility="private">
+      <ownedAttribute xmi:id="id_ChatMessage_attribute_5" name="answerStatus" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#AnswerStatus"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_ChatMessage_operation_6" name="ChatMessage" visibility="public">
+        <ownedComment xmi:id="id_ChatMessage_operation_6_constructor" body="constructor: packages typed ChatMessageData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_ChatMessage_operation_6_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatMessageData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_DocumentIndex" name="DocumentIndex">
       <ownedComment xmi:id="id_DocumentIndex_stereotype" body="stereotype: entity"/>
@@ -279,6 +444,12 @@
       <ownedAttribute xmi:id="id_DocumentIndex_attribute_2" name="status" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#IndexStatus"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_DocumentIndex_operation_3" name="DocumentIndex" visibility="public">
+        <ownedComment xmi:id="id_DocumentIndex_operation_3_constructor" body="constructor: packages typed DocumentIndexData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_DocumentIndex_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentIndexData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_DocumentChunk" name="DocumentChunk">
       <ownedComment xmi:id="id_DocumentChunk_stereotype" body="stereotype: entity"/>
@@ -293,6 +464,12 @@
         <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_DocumentChunk_attribute_2_lower" value="1024"/>
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_DocumentChunk_attribute_2_upper" value="1024"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_DocumentChunk_operation_3" name="DocumentChunk" visibility="public">
+        <ownedComment xmi:id="id_DocumentChunk_operation_3_constructor" body="constructor: packages typed DocumentChunkData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_DocumentChunk_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentChunkData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_AgentRun" name="AgentRun">
       <ownedComment xmi:id="id_AgentRun_stereotype" body="stereotype: entity"/>
@@ -301,10 +478,18 @@
       </ownedAttribute>
       <ownedAttribute xmi:id="id_AgentRun_attribute_1" name="selectedTool" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#ToolName"/>
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_AgentRun_attribute_1_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_AgentRun_attribute_1_upper" value="1"/>
       </ownedAttribute>
       <ownedAttribute xmi:id="id_AgentRun_attribute_2" name="status" visibility="private">
         <type xmi:type="uml:DataType" href="urn:studyflow:types#RunStatus"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_AgentRun_operation_3" name="AgentRun" visibility="public">
+        <ownedComment xmi:id="id_AgentRun_operation_3_constructor" body="constructor: packages typed AgentRunData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_AgentRun_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#AgentRunData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_MessageRequest" name="MessageRequest">
       <ownedComment xmi:id="id_MessageRequest_stereotype" body="stereotype: entity"/>
@@ -316,6 +501,12 @@
         <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_MessageRequest_attribute_1_lower" value="1"/>
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_MessageRequest_attribute_1_upper" value="10"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_MessageRequest_operation_2" name="MessageRequest" visibility="public">
+        <ownedComment xmi:id="id_MessageRequest_operation_2_constructor" body="constructor: packages typed MessageRequestData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_MessageRequest_operation_2_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#MessageRequestData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_AssistantResponse" name="AssistantResponse">
       <ownedComment xmi:id="id_AssistantResponse_stereotype" body="stereotype: entity"/>
@@ -338,6 +529,12 @@
         <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_AssistantResponse_attribute_4_lower" value="0"/>
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_AssistantResponse_attribute_4_upper" value="*"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_AssistantResponse_operation_5" name="AssistantResponse" visibility="public">
+        <ownedComment xmi:id="id_AssistantResponse_operation_5_constructor" body="constructor: packages typed AssistantResponseData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_AssistantResponse_operation_5_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#AssistantResponseData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PageCitation" name="PageCitation">
       <ownedComment xmi:id="id_PageCitation_stereotype" body="stereotype: entity"/>
@@ -350,6 +547,12 @@
       <ownedAttribute xmi:id="id_PageCitation_attribute_2" name="excerpt" visibility="public">
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_PageCitation_operation_3" name="PageCitation" visibility="public">
+        <ownedComment xmi:id="id_PageCitation_operation_3_constructor" body="constructor: packages typed PageCitationData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_PageCitation_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#PageCitationData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizDraft" name="QuizDraft">
       <ownedComment xmi:id="id_QuizDraft_stereotype" body="stereotype: entity"/>
@@ -358,6 +561,12 @@
         <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_QuizDraft_attribute_0_lower" value="0"/>
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizDraft_attribute_0_upper" value="*"/>
       </ownedAttribute>
+      <ownedOperation xmi:id="id_QuizDraft_operation_1" name="QuizDraft" visibility="public">
+        <ownedComment xmi:id="id_QuizDraft_operation_1_constructor" body="constructor: packages typed QuizDraftData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_QuizDraft_operation_1_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizDraftData"/>
+        </ownedParameter>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_0_PersonalDocumentsView_PersonalAssistantView" name="" memberEnd="id_relationship_0_PersonalDocumentsView_PersonalAssistantView_source id_relationship_0_PersonalDocumentsView_PersonalAssistantView_target">
       <ownedEnd xmi:id="id_relationship_0_PersonalDocumentsView_PersonalAssistantView_source" type="id_PersonalDocumentsView" association="id_relationship_0_PersonalDocumentsView_PersonalAssistantView" aggregation="none">
@@ -383,122 +592,131 @@
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_6_QuizDraftReviewView_QuizDraft" name="" client="id_QuizDraftReviewView" supplier="id_QuizDraft"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_7_PersonalAssistantDAO_ConversationDAO" name="" client="id_PersonalAssistantDAO" supplier="id_ConversationDAO"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_8_ConversationDAO_ConversationScopeDAO" name="" client="id_ConversationDAO" supplier="id_ConversationScopeDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_9_ConversationDAO_AiGatewayDAO" name="" client="id_ConversationDAO" supplier="id_AiGatewayDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_10_AiGatewayDAO_OrchestratorDAO" name="internal HTTP" client="id_AiGatewayDAO" supplier="id_OrchestratorDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_11_OrchestratorDAO_AskDocumentDAO" name="" client="id_OrchestratorDAO" supplier="id_AskDocumentDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_12_OrchestratorDAO_SummarizeDocumentDAO" name="" client="id_OrchestratorDAO" supplier="id_SummarizeDocumentDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_13_OrchestratorDAO_GenerateQuizDAO" name="" client="id_OrchestratorDAO" supplier="id_GenerateQuizDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_14_AskDocumentDAO_DocumentIndexDAO" name="" client="id_AskDocumentDAO" supplier="id_DocumentIndexDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_15_SummarizeDocumentDAO_DocumentIndexDAO" name="" client="id_SummarizeDocumentDAO" supplier="id_DocumentIndexDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_16_GenerateQuizDAO_DocumentIndexDAO" name="" client="id_GenerateQuizDAO" supplier="id_DocumentIndexDAO"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_17_DocumentIndexDAO_GroundingValidationDAO" name="" client="id_DocumentIndexDAO" supplier="id_GroundingValidationDAO"/>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_18_Student_PersonalDocument" name="owns" memberEnd="id_relationship_18_Student_PersonalDocument_source id_relationship_18_Student_PersonalDocument_target">
-      <ownedEnd xmi:id="id_relationship_18_Student_PersonalDocument_source" type="id_Student" association="id_relationship_18_Student_PersonalDocument" aggregation="none">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_18_Student_PersonalDocument_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_18_Student_PersonalDocument_source_upper" value="1"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_9_ConversationDAO_QuizStorageDAO" name="" client="id_ConversationDAO" supplier="id_QuizStorageDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_10_QuizStorageDAO_Quiz" name="constructs" client="id_QuizStorageDAO" supplier="id_Quiz"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_11_QuizStorageDAO_QuizDraft" name="" client="id_QuizStorageDAO" supplier="id_QuizDraft"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_12_ConversationDAO_AiGatewayDAO" name="" client="id_ConversationDAO" supplier="id_AiGatewayDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_13_AiGatewayDAO_OrchestratorDAO" name="internal HTTP" client="id_AiGatewayDAO" supplier="id_OrchestratorDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_14_OrchestratorDAO_AskDocumentDAO" name="" client="id_OrchestratorDAO" supplier="id_AskDocumentDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_15_OrchestratorDAO_SummarizeDocumentDAO" name="" client="id_OrchestratorDAO" supplier="id_SummarizeDocumentDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_16_OrchestratorDAO_GenerateQuizDAO" name="" client="id_OrchestratorDAO" supplier="id_GenerateQuizDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_17_AskDocumentDAO_DocumentIndexDAO" name="" client="id_AskDocumentDAO" supplier="id_DocumentIndexDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_18_SummarizeDocumentDAO_DocumentIndexDAO" name="" client="id_SummarizeDocumentDAO" supplier="id_DocumentIndexDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_19_GenerateQuizDAO_DocumentIndexDAO" name="" client="id_GenerateQuizDAO" supplier="id_DocumentIndexDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_20_AskDocumentDAO_GroundingValidationDAO" name="" client="id_AskDocumentDAO" supplier="id_GroundingValidationDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_21_SummarizeDocumentDAO_GroundingValidationDAO" name="" client="id_SummarizeDocumentDAO" supplier="id_GroundingValidationDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_22_GenerateQuizDAO_GroundingValidationDAO" name="" client="id_GenerateQuizDAO" supplier="id_GroundingValidationDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_23_GenerateQuizDAO_QuizDraftDAO" name="" client="id_GenerateQuizDAO" supplier="id_QuizDraftDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_24_QuizDraftDAO_QuizDraft" name="constructs" client="id_QuizDraftDAO" supplier="id_QuizDraft"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_25_OrchestratorDAO_AssistantResponseDAO" name="" client="id_OrchestratorDAO" supplier="id_AssistantResponseDAO"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_26_AssistantResponseDAO_AssistantResponse" name="constructs" client="id_AssistantResponseDAO" supplier="id_AssistantResponse"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_27_Student_PersonalDocument" name="owns" memberEnd="id_relationship_27_Student_PersonalDocument_source id_relationship_27_Student_PersonalDocument_target">
+      <ownedEnd xmi:id="id_relationship_27_Student_PersonalDocument_source" type="id_Student" association="id_relationship_27_Student_PersonalDocument" aggregation="none">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_27_Student_PersonalDocument_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_27_Student_PersonalDocument_source_upper" value="1"/>
       </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_18_Student_PersonalDocument_target" type="id_PersonalDocument" association="id_relationship_18_Student_PersonalDocument">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_18_Student_PersonalDocument_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_18_Student_PersonalDocument_target_upper" value="*"/>
-      </ownedEnd>
-    </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_19_Student_ChatConversation" name="" memberEnd="id_relationship_19_Student_ChatConversation_source id_relationship_19_Student_ChatConversation_target">
-      <ownedEnd xmi:id="id_relationship_19_Student_ChatConversation_source" type="id_Student" association="id_relationship_19_Student_ChatConversation" aggregation="none">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_19_Student_ChatConversation_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_19_Student_ChatConversation_source_upper" value="1"/>
-      </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_19_Student_ChatConversation_target" type="id_ChatConversation" association="id_relationship_19_Student_ChatConversation">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_19_Student_ChatConversation_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_19_Student_ChatConversation_target_upper" value="*"/>
-      </ownedEnd>
-    </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_20_ChatConversation_ConversationDocument" name="" memberEnd="id_relationship_20_ChatConversation_ConversationDocument_source id_relationship_20_ChatConversation_ConversationDocument_target">
-      <ownedEnd xmi:id="id_relationship_20_ChatConversation_ConversationDocument_source" type="id_ChatConversation" association="id_relationship_20_ChatConversation_ConversationDocument" aggregation="composite">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_20_ChatConversation_ConversationDocument_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_20_ChatConversation_ConversationDocument_source_upper" value="1"/>
-      </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_20_ChatConversation_ConversationDocument_target" type="id_ConversationDocument" association="id_relationship_20_ChatConversation_ConversationDocument">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_20_ChatConversation_ConversationDocument_target_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_20_ChatConversation_ConversationDocument_target_upper" value="*"/>
+      <ownedEnd xmi:id="id_relationship_27_Student_PersonalDocument_target" type="id_PersonalDocument" association="id_relationship_27_Student_PersonalDocument">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_27_Student_PersonalDocument_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_27_Student_PersonalDocument_target_upper" value="*"/>
       </ownedEnd>
     </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_21_PersonalDocument_ConversationDocument" name="" memberEnd="id_relationship_21_PersonalDocument_ConversationDocument_source id_relationship_21_PersonalDocument_ConversationDocument_target">
-      <ownedEnd xmi:id="id_relationship_21_PersonalDocument_ConversationDocument_source" type="id_PersonalDocument" association="id_relationship_21_PersonalDocument_ConversationDocument" aggregation="none">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_21_PersonalDocument_ConversationDocument_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_21_PersonalDocument_ConversationDocument_source_upper" value="1"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_28_Student_ChatConversation" name="" memberEnd="id_relationship_28_Student_ChatConversation_source id_relationship_28_Student_ChatConversation_target">
+      <ownedEnd xmi:id="id_relationship_28_Student_ChatConversation_source" type="id_Student" association="id_relationship_28_Student_ChatConversation" aggregation="none">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_28_Student_ChatConversation_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_28_Student_ChatConversation_source_upper" value="1"/>
       </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_21_PersonalDocument_ConversationDocument_target" type="id_ConversationDocument" association="id_relationship_21_PersonalDocument_ConversationDocument">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_21_PersonalDocument_ConversationDocument_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_21_PersonalDocument_ConversationDocument_target_upper" value="*"/>
-      </ownedEnd>
-    </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_22_ChatConversation_ChatMessage" name="" memberEnd="id_relationship_22_ChatConversation_ChatMessage_source id_relationship_22_ChatConversation_ChatMessage_target">
-      <ownedEnd xmi:id="id_relationship_22_ChatConversation_ChatMessage_source" type="id_ChatConversation" association="id_relationship_22_ChatConversation_ChatMessage" aggregation="composite">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_22_ChatConversation_ChatMessage_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_22_ChatConversation_ChatMessage_source_upper" value="1"/>
-      </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_22_ChatConversation_ChatMessage_target" type="id_ChatMessage" association="id_relationship_22_ChatConversation_ChatMessage">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_22_ChatConversation_ChatMessage_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_22_ChatConversation_ChatMessage_target_upper" value="*"/>
+      <ownedEnd xmi:id="id_relationship_28_Student_ChatConversation_target" type="id_ChatConversation" association="id_relationship_28_Student_ChatConversation">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_28_Student_ChatConversation_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_28_Student_ChatConversation_target_upper" value="*"/>
       </ownedEnd>
     </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_23_PersonalDocument_DocumentIndex" name="" memberEnd="id_relationship_23_PersonalDocument_DocumentIndex_source id_relationship_23_PersonalDocument_DocumentIndex_target">
-      <ownedEnd xmi:id="id_relationship_23_PersonalDocument_DocumentIndex_source" type="id_PersonalDocument" association="id_relationship_23_PersonalDocument_DocumentIndex" aggregation="none">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_23_PersonalDocument_DocumentIndex_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_23_PersonalDocument_DocumentIndex_source_upper" value="1"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_29_ChatConversation_ConversationDocument" name="" memberEnd="id_relationship_29_ChatConversation_ConversationDocument_source id_relationship_29_ChatConversation_ConversationDocument_target">
+      <ownedEnd xmi:id="id_relationship_29_ChatConversation_ConversationDocument_source" type="id_ChatConversation" association="id_relationship_29_ChatConversation_ConversationDocument" aggregation="composite">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_29_ChatConversation_ConversationDocument_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_29_ChatConversation_ConversationDocument_source_upper" value="1"/>
       </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_23_PersonalDocument_DocumentIndex_target" type="id_DocumentIndex" association="id_relationship_23_PersonalDocument_DocumentIndex">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_23_PersonalDocument_DocumentIndex_target_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_23_PersonalDocument_DocumentIndex_target_upper" value="1"/>
-      </ownedEnd>
-    </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_24_DocumentIndex_DocumentChunk" name="" memberEnd="id_relationship_24_DocumentIndex_DocumentChunk_source id_relationship_24_DocumentIndex_DocumentChunk_target">
-      <ownedEnd xmi:id="id_relationship_24_DocumentIndex_DocumentChunk_source" type="id_DocumentIndex" association="id_relationship_24_DocumentIndex_DocumentChunk" aggregation="composite">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_24_DocumentIndex_DocumentChunk_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_24_DocumentIndex_DocumentChunk_source_upper" value="1"/>
-      </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_24_DocumentIndex_DocumentChunk_target" type="id_DocumentChunk" association="id_relationship_24_DocumentIndex_DocumentChunk">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_24_DocumentIndex_DocumentChunk_target_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_24_DocumentIndex_DocumentChunk_target_upper" value="*"/>
+      <ownedEnd xmi:id="id_relationship_29_ChatConversation_ConversationDocument_target" type="id_ConversationDocument" association="id_relationship_29_ChatConversation_ConversationDocument">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_29_ChatConversation_ConversationDocument_target_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_29_ChatConversation_ConversationDocument_target_upper" value="*"/>
       </ownedEnd>
     </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_25_ChatConversation_AgentRun" name="" memberEnd="id_relationship_25_ChatConversation_AgentRun_source id_relationship_25_ChatConversation_AgentRun_target">
-      <ownedEnd xmi:id="id_relationship_25_ChatConversation_AgentRun_source" type="id_ChatConversation" association="id_relationship_25_ChatConversation_AgentRun" aggregation="none">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_25_ChatConversation_AgentRun_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_25_ChatConversation_AgentRun_source_upper" value="1"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_30_PersonalDocument_ConversationDocument" name="" memberEnd="id_relationship_30_PersonalDocument_ConversationDocument_source id_relationship_30_PersonalDocument_ConversationDocument_target">
+      <ownedEnd xmi:id="id_relationship_30_PersonalDocument_ConversationDocument_source" type="id_PersonalDocument" association="id_relationship_30_PersonalDocument_ConversationDocument" aggregation="none">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_30_PersonalDocument_ConversationDocument_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_30_PersonalDocument_ConversationDocument_source_upper" value="1"/>
       </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_25_ChatConversation_AgentRun_target" type="id_AgentRun" association="id_relationship_25_ChatConversation_AgentRun">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_25_ChatConversation_AgentRun_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_25_ChatConversation_AgentRun_target_upper" value="*"/>
-      </ownedEnd>
-    </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_26_AssistantResponse_PageCitation" name="" memberEnd="id_relationship_26_AssistantResponse_PageCitation_source id_relationship_26_AssistantResponse_PageCitation_target">
-      <ownedEnd xmi:id="id_relationship_26_AssistantResponse_PageCitation_source" type="id_AssistantResponse" association="id_relationship_26_AssistantResponse_PageCitation" aggregation="composite">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_26_AssistantResponse_PageCitation_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_26_AssistantResponse_PageCitation_source_upper" value="1"/>
-      </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_26_AssistantResponse_PageCitation_target" type="id_PageCitation" association="id_relationship_26_AssistantResponse_PageCitation">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_26_AssistantResponse_PageCitation_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_26_AssistantResponse_PageCitation_target_upper" value="*"/>
+      <ownedEnd xmi:id="id_relationship_30_PersonalDocument_ConversationDocument_target" type="id_ConversationDocument" association="id_relationship_30_PersonalDocument_ConversationDocument">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_30_PersonalDocument_ConversationDocument_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_30_PersonalDocument_ConversationDocument_target_upper" value="*"/>
       </ownedEnd>
     </packagedElement>
-    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_27_AssistantResponse_QuizDraft" name="" memberEnd="id_relationship_27_AssistantResponse_QuizDraft_source id_relationship_27_AssistantResponse_QuizDraft_target">
-      <ownedEnd xmi:id="id_relationship_27_AssistantResponse_QuizDraft_source" type="id_AssistantResponse" association="id_relationship_27_AssistantResponse_QuizDraft" aggregation="shared">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_27_AssistantResponse_QuizDraft_source_lower" value="1"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_27_AssistantResponse_QuizDraft_source_upper" value="1"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_31_ChatConversation_ChatMessage" name="" memberEnd="id_relationship_31_ChatConversation_ChatMessage_source id_relationship_31_ChatConversation_ChatMessage_target">
+      <ownedEnd xmi:id="id_relationship_31_ChatConversation_ChatMessage_source" type="id_ChatConversation" association="id_relationship_31_ChatConversation_ChatMessage" aggregation="composite">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_31_ChatConversation_ChatMessage_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_31_ChatConversation_ChatMessage_source_upper" value="1"/>
       </ownedEnd>
-      <ownedEnd xmi:id="id_relationship_27_AssistantResponse_QuizDraft_target" type="id_QuizDraft" association="id_relationship_27_AssistantResponse_QuizDraft">
-        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_27_AssistantResponse_QuizDraft_target_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_27_AssistantResponse_QuizDraft_target_upper" value="1"/>
+      <ownedEnd xmi:id="id_relationship_31_ChatConversation_ChatMessage_target" type="id_ChatMessage" association="id_relationship_31_ChatConversation_ChatMessage">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_31_ChatConversation_ChatMessage_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_31_ChatConversation_ChatMessage_target_upper" value="*"/>
       </ownedEnd>
     </packagedElement>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_28_ConversationScopeDAO_Student" name="" client="id_ConversationScopeDAO" supplier="id_Student"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_29_ConversationScopeDAO_PersonalDocument" name="" client="id_ConversationScopeDAO" supplier="id_PersonalDocument"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_30_ConversationScopeDAO_ChatConversation" name="" client="id_ConversationScopeDAO" supplier="id_ChatConversation"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_31_ConversationDAO_ChatMessage" name="" client="id_ConversationDAO" supplier="id_ChatMessage"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_32_ConversationDAO_AssistantResponse" name="" client="id_ConversationDAO" supplier="id_AssistantResponse"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_33_DocumentIndexDAO_DocumentIndex" name="" client="id_DocumentIndexDAO" supplier="id_DocumentIndex"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_34_DocumentIndexDAO_DocumentChunk" name="" client="id_DocumentIndexDAO" supplier="id_DocumentChunk"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_35_OrchestratorDAO_AgentRun" name="" client="id_OrchestratorDAO" supplier="id_AgentRun"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_32_PersonalDocument_DocumentIndex" name="" memberEnd="id_relationship_32_PersonalDocument_DocumentIndex_source id_relationship_32_PersonalDocument_DocumentIndex_target">
+      <ownedEnd xmi:id="id_relationship_32_PersonalDocument_DocumentIndex_source" type="id_PersonalDocument" association="id_relationship_32_PersonalDocument_DocumentIndex" aggregation="none">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_32_PersonalDocument_DocumentIndex_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_32_PersonalDocument_DocumentIndex_source_upper" value="1"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="id_relationship_32_PersonalDocument_DocumentIndex_target" type="id_DocumentIndex" association="id_relationship_32_PersonalDocument_DocumentIndex">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_32_PersonalDocument_DocumentIndex_target_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_32_PersonalDocument_DocumentIndex_target_upper" value="1"/>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_33_DocumentIndex_DocumentChunk" name="" memberEnd="id_relationship_33_DocumentIndex_DocumentChunk_source id_relationship_33_DocumentIndex_DocumentChunk_target">
+      <ownedEnd xmi:id="id_relationship_33_DocumentIndex_DocumentChunk_source" type="id_DocumentIndex" association="id_relationship_33_DocumentIndex_DocumentChunk" aggregation="composite">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_33_DocumentIndex_DocumentChunk_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_33_DocumentIndex_DocumentChunk_source_upper" value="1"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="id_relationship_33_DocumentIndex_DocumentChunk_target" type="id_DocumentChunk" association="id_relationship_33_DocumentIndex_DocumentChunk">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_33_DocumentIndex_DocumentChunk_target_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_33_DocumentIndex_DocumentChunk_target_upper" value="*"/>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_34_ChatConversation_AgentRun" name="" memberEnd="id_relationship_34_ChatConversation_AgentRun_source id_relationship_34_ChatConversation_AgentRun_target">
+      <ownedEnd xmi:id="id_relationship_34_ChatConversation_AgentRun_source" type="id_ChatConversation" association="id_relationship_34_ChatConversation_AgentRun" aggregation="none">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_34_ChatConversation_AgentRun_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_34_ChatConversation_AgentRun_source_upper" value="1"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="id_relationship_34_ChatConversation_AgentRun_target" type="id_AgentRun" association="id_relationship_34_ChatConversation_AgentRun">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_34_ChatConversation_AgentRun_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_34_ChatConversation_AgentRun_target_upper" value="*"/>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_35_AssistantResponse_PageCitation" name="" memberEnd="id_relationship_35_AssistantResponse_PageCitation_source id_relationship_35_AssistantResponse_PageCitation_target">
+      <ownedEnd xmi:id="id_relationship_35_AssistantResponse_PageCitation_source" type="id_AssistantResponse" association="id_relationship_35_AssistantResponse_PageCitation" aggregation="composite">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_35_AssistantResponse_PageCitation_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_35_AssistantResponse_PageCitation_source_upper" value="1"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="id_relationship_35_AssistantResponse_PageCitation_target" type="id_PageCitation" association="id_relationship_35_AssistantResponse_PageCitation">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_35_AssistantResponse_PageCitation_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_35_AssistantResponse_PageCitation_target_upper" value="*"/>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Association" xmi:id="id_relationship_36_AssistantResponse_QuizDraft" name="" memberEnd="id_relationship_36_AssistantResponse_QuizDraft_source id_relationship_36_AssistantResponse_QuizDraft_target">
+      <ownedEnd xmi:id="id_relationship_36_AssistantResponse_QuizDraft_source" type="id_AssistantResponse" association="id_relationship_36_AssistantResponse_QuizDraft" aggregation="shared">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_36_AssistantResponse_QuizDraft_source_lower" value="1"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_36_AssistantResponse_QuizDraft_source_upper" value="1"/>
+      </ownedEnd>
+      <ownedEnd xmi:id="id_relationship_36_AssistantResponse_QuizDraft_target" type="id_QuizDraft" association="id_relationship_36_AssistantResponse_QuizDraft">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_relationship_36_AssistantResponse_QuizDraft_target_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_relationship_36_AssistantResponse_QuizDraft_target_upper" value="1"/>
+      </ownedEnd>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_37_ConversationScopeDAO_Student" name="" client="id_ConversationScopeDAO" supplier="id_Student"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_38_ConversationScopeDAO_PersonalDocument" name="" client="id_ConversationScopeDAO" supplier="id_PersonalDocument"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_39_ConversationScopeDAO_ChatConversation" name="" client="id_ConversationScopeDAO" supplier="id_ChatConversation"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_40_ConversationDAO_ChatMessage" name="" client="id_ConversationDAO" supplier="id_ChatMessage"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_41_ConversationDAO_AssistantResponse" name="" client="id_ConversationDAO" supplier="id_AssistantResponse"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_42_DocumentIndexDAO_DocumentIndex" name="" client="id_DocumentIndexDAO" supplier="id_DocumentIndex"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_43_DocumentIndexDAO_DocumentChunk" name="" client="id_DocumentIndexDAO" supplier="id_DocumentChunk"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_44_OrchestratorDAO_AgentRun" name="" client="id_OrchestratorDAO" supplier="id_AgentRun"/>
   </uml:Model>
 </xmi:XMI>

@@ -32,6 +32,10 @@ Python AI Service xử lý PDF, hỏi đáp có nguồn, tóm tắt, Course Mate
 - Citation dựng từ nguồn đã truy xuất; có thể trả `NO_EVIDENCE` trước hoặc sau bước tạo nội dung.
 - Guardrails chặn mở rộng scope từ prompt, tách system rule khỏi prompt/PDF không đáng tin, giới hạn input/context, bắt buộc structured output và kiểm tra lại citation bằng code.
 - Quiz đúng 4 lựa chọn, 1 đáp án đúng, đúng số câu và nguồn; cache kết quả theo khóa yêu cầu.
+- Ảnh Quiz chỉ lấy từ hình/biểu đồ đã có trong PDF nguồn: model chọn evidence ID có
+  chú thích hình và trích dẫn ID đó; Java render/cắt đúng trang PDF thành PNG riêng tư.
+  Không sinh/vẽ lại ảnh, không lấy ảnh ngoài, không chấp nhận ảnh nhúng hoặc mã vẽ
+  trong nội dung câu hỏi/phương án/giải thích. Không cần hình thì để image null.
 - Trợ lý cá nhân chống chạy trùng theo `X-Request-Id`, kể cả khi công cụ được chọn là sinh Quiz.
 - OpenRouter adapter kiểm tra cấu trúc JSON, vector và thứ tự embedding; test dùng HTTP transport giả.
 - Kết quả bị cắt ngắn hoặc bị nhà cung cấp từ chối được coi là lỗi, không giả thành `NO_EVIDENCE`; chỉ mã truy vết đúng định dạng mới được trả lại trong response.

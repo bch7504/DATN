@@ -1,5 +1,6 @@
 """Typed authorization, evidence, citation, answer, and quiz contracts."""
 
+import re
 from enum import StrEnum
 from uuid import UUID
 
@@ -7,6 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from app.repositories.models import SourceType
+
+_INLINE_QUIZ_VISUAL = re.compile(
+    r"!\s*\[|<\s*(?:img|svg|picture|canvas)\b|data\s*:\s*image/"
+    r"|(?:```|~~~)\s*(?:mermaid|svg|dot|graphviz|plantuml)\b"
+    r"|\\begin\s*\{\s*(?:tikzpicture|circuitikz)\s*\}",
+    re.IGNORECASE,
+)
 
 
 class GroundingModel(BaseModel):
@@ -280,8 +288,18 @@ class GeneratedQuizQuestion(GroundingModel):
     correct_option_index: int = Field(ge=0, le=3)
     explanation: str = Field(min_length=1)
     cited_evidence_ids: tuple[str, ...] = Field(min_length=1)
-    image_evidence_id: str | None = Field(default=None, min_length=1, max_length=128)
-    image_alt_text: str | None = Field(default=None, min_length=1, max_length=300)
+    image_evidence_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        description="Existing visual evidence ID from the supplied PDF, never a new image or URL.",
+    )
+    image_alt_text: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=300,
+        description="Accessible description of the existing PDF visual, not a drawing prompt.",
+    )
 
     @field_validator("options")
     @classmethod
@@ -307,10 +325,19 @@ class GeneratedQuizQuestion(GroundingModel):
 
     @model_validator(mode="after")
     def validate_optional_image(self) -> "GeneratedQuizQuestion":
-        """Require image evidence ID and alt text together when a visual is needed."""
+        """Accept only source references, never inline images or drawing payloads.
+
+        Args: self: provider question with text, four options and optional image reference.
+        Input: untrusted structured provider output before grounding validation.
+        Returns: self, unchanged; image ID and alt text are both present or both absent.
+        Raises: ValueError for an incomplete reference or inline visual/drawing payload.
+        """
 
         if (self.image_evidence_id is None) != (self.image_alt_text is None):
             raise ValueError("image evidence ID and alt text must both be present or absent")
+        text_fields = (self.question, *self.options, self.explanation, self.image_alt_text or "")
+        if any(_INLINE_QUIZ_VISUAL.search(text) for text in text_fields):
+            raise ValueError("quiz images must reference existing PDF visuals, not inline media")
         return self
 
 

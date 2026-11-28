@@ -97,16 +97,6 @@ API duyệt yêu cầu vẫn thuộc Admin và giữ đường dẫn hiện có 
 
 Migration tiến `V32__assign_one_subject_to_teacher.sql` thêm liên kết môn vào tài khoản Teacher và chuyển loại kho cũ; không sửa V31 hoặc migration đã chạy. Ràng buộc tài khoản ngăn gán môn Teacher cho Student/Admin. Không chuyển hoặc xóa dữ liệu AI/vector trong migration này.
 
-## Điều chỉnh ảnh sequence trong cùng lần làm việc
-
-- Giữ source PUML, ảnh PNG toàn bộ và các XMI chuẩn của ba luồng: Personal RAG, Slide Tutor, Quiz.
-- Kiểm tra lời gọi và lời trả về khớp nhau, thanh thực thi tại các điểm nhận và tên phương thức khớp biểu đồ lớp/bước mô tả báo cáo.
-- Mỗi ảnh sequence có thêm hai ảnh cắt `-part-1.png` và `-part-2.png` trong `docs/diagrams/chuong-3/` để chèn báo cáo dễ đọc.
-- Chỉ cắt ảnh gốc thành hai phần; **không lặp lại tên cột, không thêm thuộc tính hoặc thay đổi nội dung** ở phần hai, theo yêu cầu chốt sau cùng của sếp.
-- Điều chỉnh sau khi chèn Google Docs: giãn khoảng cách giữa các bước, không phóng đều cả PNG vì Docs thu vừa chiều ngang sẽ làm mất hiệu quả phóng to. Chiều cao mỗi nửa khóa theo ảnh gốc ban đầu: RAG 7638 px, Tutor 3932 px, Quiz 7622 px. Không tăng mốc này theo ảnh toàn bộ đã đổi font. Chọn điểm cắt cân đối theo chiều cao và không cắt chữ, không chỉ thêm nền trắng để bù chiều cao.
-- Chốt mới nhất về cỡ chữ/hình: sửa trực tiếp font trong ba PUML thành 26; render lại cả ảnh toàn bộ và sáu ảnh nửa, dùng biểu tượng đầu cột 1,8 lần và mũi tên đậm hơn. Nhãn dài xuống dòng, giữ đủ tên lớp và nội dung. Hai nửa của mỗi luồng cùng canvas; bỏ lề trắng lớn, chỉ chừa 4 px mỗi phía ở hệ tọa độ render để chống cắt nét. Không thêm/bỏ bước hoặc đổi quan hệ.
-- XMI là đầu ra trao đổi mô hình; kiểm tra tự động không thay thế việc mở/import trực tiếp bằng Visual Paradigm.
-
 ## Nghiệm thu cần thực hiện
 
 - Admin tạo Teacher thành công; sai email/mật khẩu/môn, trùng định danh bị chặn; Student/Teacher không gọi được API tạo tài khoản.
@@ -128,11 +118,8 @@ Migration tiến `V32__assign_one_subject_to_teacher.sql` thêm liên kết môn
 | Database local | Flyway validate 32 migration và áp dụng V32 thành công. Bảy tài khoản có đúng bảy môn tương ứng, mỗi tài khoản quản lý một lớp hiện có; không còn kho SUBJECT |
 | Định danh Kỹ thuật số | Đổi thành `teacher.kts.local`, giữ UUID `969e67c2-d552-4911-8cb1-3df7daa99e80`; không thay mật khẩu/xóa tài nguyên. Chỉ chuyển các lớp khác môn không còn công bố hoạt động và không có bài tập/Quiz |
 | Đăng nhập local | Cả bảy tài khoản đăng nhập qua API thật trả 204; `GET /teacher/subject` trả đúng mã GT2, KTCT, KTS, ENG-C1, THCS2, VL-TN1, XSTK |
-| Sequence | `node docs/diagrams/validate-diagrams.mjs`: đạt; ba luồng lần lượt có 39, 20, 30 cặp gọi/trả về, khớp class/XMI/bước báo cáo |
-| Contract sequence | `node --test docs/diagrams/tests/sequence-contract.test.mjs`: 9 test đạt |
-| Kích thước ảnh nửa sequence | Sáu PNG dùng chữ 26/biểu tượng 1,8 lần: mỗi nửa Personal RAG 8528 × 7638 px, Slide Tutor 6486 × 3932 px, Quiz 8292 × 7622 px. Chiều cao giữ mốc ảnh gốc ban đầu; mỗi cặp bằng nhau, nền trắng và sát nội dung. Renderer kiểm font thực tế 26, đủ biểu tượng, điểm cắt an toàn và số bước |
 
-Còn kiểm tra trực quan các màn mới, toàn bộ luồng học liệu sau đổi định danh và import trực tiếp bằng Visual Paradigm. Lần chạy local này chỉ kiểm tài khoản/môn/lớp; chưa thay thế nghiệm thu AI với tài liệu thật hoặc E2E giao diện toàn hệ thống.
+Còn kiểm tra trực quan các màn mới và toàn bộ luồng học liệu sau đổi định danh. Lần chạy local này chỉ kiểm tài khoản/môn/lớp; chưa thay thế nghiệm thu AI với tài liệu thật hoặc E2E giao diện toàn hệ thống.
 
 ## Tài liệu cùng cập nhật
 

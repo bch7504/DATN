@@ -15,7 +15,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateSequenceContract } from "./sequence-contract.mjs";
+import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage } from "./sequence-contract.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const outputDirectory = path.join(root, "visual-paradigm");
@@ -178,6 +178,9 @@ function classXmi(source, name) {
         continue;
       }
       lines.push(`      <ownedOperation xmi:id="${memberId}" name="${xml(member.name)}" visibility="${member.visibility}">`);
+      if (member.name === className) {
+        lines.push(`        <ownedComment xmi:id="${memberId}_constructor" body="constructor: packages typed ${xml(className)}Data; no query, validation or persistence"/>`);
+      }
       member.parameters.forEach((parameter, parameterIndex) => {
         const parameterId = `${memberId}_parameter_${parameterIndex}`;
         const descriptor = typeDescriptor(parameter.type);
@@ -636,6 +639,13 @@ for (const [kind, sourceRelative, outputName, modelName] of specifications) {
   const source = await fs.readFile(sourcePath, "utf8");
   if (!source.trimStart().startsWith("@startuml") || !source.trimEnd().endsWith("@enduml")) {
     throw new Error(`Invalid PlantUML source: ${sourceRelative}`);
+  }
+  if (kind === "sequence") {
+    const classSpec = specifications.find(([candidateKind, , , candidateName]) => candidateKind === "class" && candidateName === modelName);
+    if (!classSpec) throw new Error(`No class model for ${modelName}`);
+    const classSource = await fs.readFile(path.join(root, classSpec[1]), "utf8");
+    validateDaoEntityResponsibilities(source, classSource);
+    validateDaoSequenceCoverage(source, classSource);
   }
   const result = kind === "usecase" ? useCaseXmi(source, modelName)
     : kind === "class" ? classXmi(source, modelName)

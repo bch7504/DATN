@@ -590,6 +590,56 @@ async def test_quiz_has_four_options_one_answer_and_grounded_citation() -> None:
     assert len(result.questions[0].options) == 4
     assert result.questions[0].correct_option_index == 0
     assert result.questions[0].citations[0].page_number == 2
+    assert result.questions[0].image is None
+
+
+@pytest.mark.parametrize("field", ("question", "option", "explanation", "image_alt_text"))
+@pytest.mark.parametrize(
+    "visual",
+    (
+        "![new image](https://images.invalid/generated.png)",
+        '<img src="https://images.invalid/new.png">',
+        '<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>',
+        "data:image/png;base64,c3ludGhldGlj",
+        "```mermaid\ngraph LR; A-->B;\n```",
+        "~~~graphviz\ndigraph {a -> b}\n~~~",
+        r"\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}",
+    ),
+)
+def test_pdf_quiz_rejects_inline_media_and_generated_diagrams(field: str, visual: str) -> None:
+    """Args: text field and synthetic visual. Output: rejection; errors: assertion failure."""
+    payload = GeneratedQuizQuestion(
+        question="Cổng nào có trong tài liệu?",
+        options=("AND", "OR", "XOR", "NOT"),
+        correct_option_index=0,
+        explanation="Theo sơ đồ nguồn.",
+        cited_evidence_ids=("visual-1",),
+        image_evidence_id="visual-1",
+        image_alt_text="Sơ đồ nguồn",
+    ).model_dump(by_alias=False)
+    if field == "option":
+        payload["options"] = (visual, "OR", "XOR", "NOT")
+    else:
+        payload[field] = visual
+
+    with pytest.raises(ValidationError, match="existing PDF visuals"):
+        GeneratedQuizQuestion.model_validate(payload)
+
+
+@pytest.mark.parametrize("field", ("imageUrl", "imageBase64", "svg", "image"))
+def test_pdf_quiz_cannot_supply_a_new_image_payload(field: str) -> None:
+    """Args: unsupported media field. Output: schema rejection; errors: assertion failure."""
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        GeneratedQuizQuestion.model_validate(
+            {
+                "question": "Cổng nào có trong tài liệu?",
+                "options": ["AND", "OR", "XOR", "NOT"],
+                "correctOptionIndex": 0,
+                "explanation": "Theo tài liệu.",
+                "citedEvidenceIds": ["visual-1"],
+                field: "https://images.invalid/generated.png",
+            }
+        )
 
 
 @pytest.mark.anyio

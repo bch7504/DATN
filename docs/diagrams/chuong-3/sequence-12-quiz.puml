@@ -1,9 +1,11 @@
 @startuml
 ' Palette: sequence; monochrome Visual Paradigm-style interaction.
 ' Monochrome: true
-' Interaction: Sinh và duyệt Quiz AI
+' Interaction: Sinh Quiz AI
 ' InteractionFrame: none
 ' ActivationPolicy: full
+' EntityPolicy: constructor-only
+' DaoScope: quiz-generation
 ' Split PNG height: 7622
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
@@ -37,180 +39,130 @@ autonumber
 
 actor "Student / Teacher" as User
 boundary "«view»\n:QuizCreateView" as CreateForm
-boundary "«view»\n:QuizStatusView" as StatusView
 boundary "«view»\n:QuizReviewView" as ReviewView
 control "QuizDAO" as Controller
 control "QuizLifecycleDAO" as Service
 control "QuizAccessDAO" as AccessPolicy
-control "QuizGenerationJobDAO" as Job
 control "AiGatewayDAO" as AiClient
 control "QuizGeneratorDAO" as Generator
 control "DocumentIndexDAO" as Retriever
 control "QuizValidationDAO" as Validator
+control "QuizDraftDAO" as DraftDAO
 entity ":Document" as Document
 entity ":Quiz" as Quiz
 entity ":QuizSource" as Source
 entity ":QuizQuestion" as Question
 entity ":QuizQuestionSource" as QuestionSource
+entity ":QuizDraft" as Draft
 boundary "«external system»\nModel Provider" as Model
 
 activate User
 activate CreateForm
-User ->> CreateForm : selectDocuments(ids)
-User ->> CreateForm : setConstraints(count, difficulty, topic)
+User ->> CreateForm : submit(QuizRequest)
+note over User, CreateForm
+Select documents and set count,
+difficulty and optional topic, then submit.
+end note
 CreateForm -> Controller ++ : generate(QuizRequest)
 Controller -> Service ++ : create(actorId, request)
 Service -> AccessPolicy ++ : authorizeGeneration(actorId, request)
-loop Mỗi tài liệu nguồn
-AccessPolicy -> Document ++ : đọc owner, publication, READY và version
-Document --> AccessPolicy -- : DocumentSnapshot
+loop Each selected source document
+AccessPolicy -> AccessPolicy ++ : loadDocument(documentId)
+AccessPolicy -> Document ++ : Document(documentData)
+Document --> AccessPolicy -- : document: Document
+AccessPolicy --> AccessPolicy -- : document: Document
 end
-AccessPolicy --> Service -- : AuthorizedScope hoặc lỗi validation/access
-alt Phạm vi hoặc cấu hình không hợp lệ
+AccessPolicy --> Service -- : AuthorizedScope or access/validation error
+alt Invalid scope or constraints
 note right of Service
-Đặt kết quả lỗi; không tạo công việc AI.
+Set an error; do not call AI or save a draft.
 end note
-else Hợp lệ
-Service -> Quiz ++ : tạo GENERATING + runId
-Quiz --> Service -- : quizId + GENERATING
-Service -> Source ++ : lưu snapshot tài liệu/phiên bản/phạm vi trang
-Source --> Service -- : đã lưu QuizSource
-Service ->> Job ++ : execute(quizId, runId)
-deactivate Job
-end
-Service --> Controller -- : AcceptedQuiz(202) hoặc lỗi theo contract
-Controller --> CreateForm -- : quizId + GENERATING hoặc lỗi
-CreateForm ->> User : hiển thị tiếp nhận hoặc lỗi
-opt Yêu cầu được tiếp nhận (202)
-CreateForm ->> StatusView ++ : mở theo dõi quizId
-opt Có công việc sinh Quiz được tiếp nhận
-note right of Job
-Worker chạy độc lập với HTTP ban đầu.
-Polling có thể diễn ra trong lúc worker xử lý.
-end note
-activate Job
-Job -> AiClient ++ : generate(InternalQuizRequest)
+else Authorized scope and valid constraints
+Service -> AiClient ++ : generate(InternalQuizRequest)
 AiClient -> Generator ++ : generate(scope, constraints)
 Generator -> Retriever ++ : search(scope, constraints)
 Retriever -> Model ++ : embedding(query)
 Model --> Retriever -- : QueryVector
 note right of Retriever
-Tìm trên chỉ mục AI, đúng document/version/scope.
-Kết hợp từ khóa và vector; không đọc bảng Java.
+Hybrid keyword/vector search produces CandidateChunks
+within the authorized document/version/page scope.
 end note
 Retriever -> Model ++ : rerank(query, CandidateChunks)
 Model --> Retriever -- : RankedEvidence
-Retriever --> Generator -- : EvidenceSet theo trang
-alt Không đủ bằng chứng
+Retriever --> Generator -- : EvidenceSet by page
+alt Insufficient evidence
 note right of Generator
-Đặt kết quả NO_EVIDENCE; không sinh câu hỏi.
+Set NO_EVIDENCE; do not generate questions.
 end note
-else Có bằng chứng
-Generator -> Model ++ : sinh MCQ_SINGLE theo JSON Schema + evidence
-Model --> Generator -- : QuizDraft
-Generator -> Validator ++ : validate(draft, evidence)
+else Evidence available
+Generator -> Model ++ : generate MCQ_SINGLE using JSON Schema and evidence
+Model --> Generator -- : generatedData: QuizDraftData
+Generator -> Validator ++ : validate(generatedData, evidence)
 Validator --> Generator -- : ValidationResult
+alt Structure and citations are valid
+Generator -> DraftDAO ++ : createDraft(generatedData)
+DraftDAO -> Draft ++ : QuizDraft(generatedData)
+Draft --> DraftDAO -- : draft: QuizDraft
+DraftDAO --> Generator -- : draft: QuizDraft
+else Invalid generated data
 note right of Generator
-Bản nháp đạt: QuizDraft.
-Không đạt: lỗi validation.
+Set the generation error; do not create an accepted draft.
 end note
 end
-Generator --> AiClient -- : QuizDraft hoặc lỗi sinh nội dung
-AiClient --> Job -- : QuizDraft hoặc lỗi sinh nội dung
-note right of Job
-Java kiểm tra lại quyền, cấu trúc và nguồn trước khi lưu.
-end note
-alt Lỗi sinh nội dung hoặc Java không chấp nhận
-Job -> Quiz ++ : cập nhật GENERATION_FAILED
-Quiz --> Job -- : đã lưu trạng thái thất bại
-else Bản nháp hợp lệ và quyền còn hiệu lực
-loop Mỗi câu trong draft
-Job -> Question ++ : lưu MCQ_SINGLE: 4 options, 1 đáp án
-Question --> Job -- : questionId
-Job -> QuestionSource ++ : lưu documentId/pageNumber/excerpt
-QuestionSource --> Job -- : đã lưu nguồn câu hỏi
 end
-Job -> Quiz ++ : cập nhật REVIEW_REQUIRED
-Quiz --> Job -- : đã lưu trạng thái chờ duyệt
-end
-note right of Job
-Kết thúc công việc nền, lưu JobResult.
-Không trả kết quả vào HTTP 202 đã đóng.
-end note
-deactivate Job
-end
-opt Có quizId hợp lệ
-loop Định kỳ đến khi không còn GENERATING hoặc hết lượt chờ
-StatusView ->> StatusView : poll(quizId)
-StatusView -> Controller ++ : getStatus(quizId)
-Controller -> Quiz ++ : đọc trạng thái và câu hỏi được phép
-Quiz --> Controller -- : QuizSummary
-Controller --> StatusView -- : QuizSummary
-end
-alt GENERATION_FAILED hoặc hết lượt chờ
-StatusView -> StatusView ++ : showFailure(errorCode)
-StatusView --> StatusView -- : void - đã hiển thị thông báo
-else REVIEW_REQUIRED
-StatusView -> ReviewView ++ : showQuestions(quiz)
-ReviewView --> StatusView -- : void - đã hiển thị bản nháp
-alt Student chấp nhận Quiz cá nhân
-User ->> ReviewView ++ : acceptStudent()
-ReviewView -> Controller ++ : accept(quizId, AcceptQuizRequest)
-Controller -> Service ++ : acceptStudent(studentId, quizId)
-alt Được phép và Quiz còn chờ duyệt
-Service -> Quiz ++ : cập nhật READY
-Quiz --> Service -- : QuizSummary
-else Không còn quyền hoặc trạng thái đã thay đổi
+Generator --> AiClient -- : QuizDraft or NO_EVIDENCE/generation error
+AiClient --> Service -- : QuizDraft or generation error
+alt Generation failed or NO_EVIDENCE
 note right of Service
-Trả lỗi; giữ nguyên Quiz.
+Set the contract error; do not save invalid questions.
 end note
-end
-Service --> Controller -- : QuizSummary hoặc lỗi quyền/trạng thái
-Controller --> ReviewView -- : QuizSummary hoặc lỗi quyền/trạng thái
-ReviewView ->> User : hiển thị kết quả quyết định
-deactivate ReviewView
-else Teacher công bố Quiz lớp
-User ->> ReviewView ++ : publishTeacher()
-ReviewView -> Controller ++ : publish(quizId, PublishQuizRequest)
-Controller -> Service ++ : publishTeacher(teacherId, quizId)
-alt Được phép và Quiz còn chờ duyệt
-Service -> Quiz ++ : cập nhật PUBLISHED
-Quiz --> Service -- : QuizSummary
-else Không còn quyền hoặc trạng thái đã thay đổi
+else Draft generated
+Service -> Service ++ : validateQuizOutput(draft, documents, scope, expectedCount)
+Service --> Service -- : void or output-validation error
+alt Invalid structure or citations
 note right of Service
-Trả lỗi; giữ nguyên Quiz.
+Set the validation error; do not save an invalid draft.
 end note
+else Validated draft
+Service -> Service ++ : saveQuiz(quizData)
+Service -> Quiz ++ : Quiz(quizData)
+Quiz --> Service -- : quiz: Quiz
+Service --> Service -- : quiz: Quiz
+Service -> Service ++ : saveSource(sourceData)
+Service -> Source ++ : QuizSource(sourceData)
+Source --> Service -- : source: QuizSource
+Service --> Service -- : source: QuizSource
+loop Each generated question
+Service -> Service ++ : saveQuestion(questionData)
+Service -> Question ++ : QuizQuestion(questionData)
+Question --> Service -- : question: QuizQuestion
+Service --> Service -- : question: QuizQuestion
+Service -> Service ++ : saveQuestionSource(sourceData)
+Service -> QuestionSource ++ : QuizQuestionSource(sourceData)
+QuestionSource --> Service -- : questionSource: QuizQuestionSource
+Service --> Service -- : questionSource: QuizQuestionSource
 end
-Service --> Controller -- : QuizSummary hoặc lỗi quyền/trạng thái
-Controller --> ReviewView -- : QuizSummary hoặc lỗi quyền/trạng thái
-ReviewView ->> User : hiển thị kết quả quyết định
-deactivate ReviewView
-else Người tạo từ chối bản nháp
-User ->> ReviewView ++ : reject()
-ReviewView -> Controller ++ : reject(quizId)
-Controller -> Service ++ : reject(actorId, quizId)
-alt Được phép và Quiz còn chờ duyệt
-Service -> Quiz ++ : cập nhật REJECTED
-Quiz --> Service -- : QuizSummary
-else Không còn quyền hoặc trạng thái đã thay đổi
-note right of Service
-Trả lỗi; giữ nguyên Quiz.
-end note
 end
-Service --> Controller -- : QuizSummary hoặc lỗi quyền/trạng thái
-Controller --> ReviewView -- : QuizSummary hoặc lỗi quyền/trạng thái
-ReviewView ->> User : hiển thị kết quả quyết định
+end
+end
+Service --> Controller -- : QuizDraft(REVIEW_REQUIRED) or contract error
+Controller --> CreateForm -- : HTTP 200 QuizDraft or contract error
+alt Generation failed
+CreateForm ->> User : displayError(errorCode)
+else REVIEW_REQUIRED draft available
+CreateForm ->> ReviewView ++ : showQuestions(quiz)
+ReviewView ->> User : displayDraft(quiz)
 deactivate ReviewView
 end
-end
-end
-deactivate StatusView
-end
-note right of Job
-Python chỉ trả bản nháp; Java sở hữu vòng đời Quiz.
-Student không sinh Quiz trực tiếp từ học liệu lớp.
-Teacher công bố Quiz trước khi giao thành bài tập.
-end note
 deactivate CreateForm
+
+note right of Service
+Synchronous generation ends after Java validates and saves REVIEW_REQUIRED.
+The draft and citations are displayed to its owner.
+end note
 deactivate User
+note right of AccessPolicy
+DAO performs authorization, querying, validation and persistence.
+Entity constructor calls only package typed data and return objects.
+end note
 @enduml

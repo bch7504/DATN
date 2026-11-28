@@ -1,6 +1,6 @@
 # StudyFlow Feature Specifications
 
-Thư mục này chứa specification có thể dùng trực tiếp cho implementation, test và báo cáo đồ án. Bắt đầu từ [`../specification.md`](../specification.md) để đọc phạm vi, kiến trúc và release criteria.
+Thư mục này mô tả chức năng, luồng sử dụng và các lần thay đổi mã nguồn, API, dữ liệu hoặc cấu hình của hệ thống. Bắt đầu từ [`../specification.md`](../specification.md) để đọc phạm vi, kiến trúc và release criteria.
 
 ## Thứ tự đọc
 
@@ -25,6 +25,8 @@ Thư mục này chứa specification có thể dùng trực tiếp cho implement
 19. [`18-google-calendar-integration-plan.md`](18-google-calendar-integration-plan.md) — phương án Student kết nối Google Calendar và đồng bộ lịch một chiều; chưa triển khai
 20. [`19-review-fixes-quiz-pdf-and-plan-timezone.md`](19-review-fixes-quiz-pdf-and-plan-timezone.md) — sửa sáu lỗi sau review, commit riêng từng lỗi; quyền Quiz, ảnh, khóa lớp, giới hạn raster PDF và múi giờ lịch; ghi rõ test SQL còn chờ Docker
 
+21. [`30-quiz-existing-pdf-visuals-only.md`](30-quiz-existing-pdf-visuals-only.md) — Quiz chỉ dùng hình/biểu đồ có sẵn trong PDF; chặn ảnh nhúng, ảnh ngoài và mã vẽ do model trả về; kiểm tra PNG trích từ nguồn
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.
@@ -38,6 +40,7 @@ Thư mục này chứa specification có thể dùng trực tiếp cho implement
 
 - Các file `00`–`08` là bộ đặc tả nền, mô tả chức năng và quy tắc ổn định của hệ thống.
 - Từ `09` trở đi, mỗi file spec tương ứng với **một lần triển khai hoặc một nhóm thay đổi có cùng mục tiêu**; không dùng file mới để chép lại toàn bộ đặc tả nền.
+- Chỉ ghi nhận thay đổi hệ thống: mã nguồn, API/contract, dữ liệu, cấu hình, kiểm thử và luồng chức năng. Không tạo spec hoặc chèn lịch sử chỉnh biểu đồ, cỡ ảnh, ký pháp UML hay cách trình bày báo cáo. Số hiệu spec hệ thống đã có được giữ ổn định khi loại các mục ngoài phạm vi.
 - Mỗi spec theo lần thực hiện phải ghi ngày chốt, mục tiêu, hiện trạng ban đầu, phạm vi thay đổi, kết quả kiểm tra, phần chưa hoàn thành và việc bàn giao tiếp theo.
 - Trạng thái `Đã có mã` không đồng nghĩa với `Đã nghiệm thu`. Chỉ ghi `Đã kiểm tra` khi có lệnh, endpoint hoặc kịch bản kiểm thử cụ thể trong chính lần thực hiện đó.
 - Khi bắt đầu một lần thay đổi mới, tạo spec số tiếp theo thay vì sửa lịch sử của lần trước; chỉ sửa spec cũ để đính chính sai sót thực tế.

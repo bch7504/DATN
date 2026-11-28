@@ -8,8 +8,92 @@ import pytest
 
 from app.clients.openrouter import OpenRouterClient
 from app.repositories.models import SourceType
-from app.schemas.grounding import RetrievedEvidence
+from app.schemas.grounding import QuizDifficulty, QuizGenerationArgs, RetrievedEvidence
 from app.schemas.orchestration import AssistantTool, ConversationRole, ConversationTurn
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("inline_media", (False, True))
+async def test_quiz_requests_only_existing_pdf_visual_references(inline_media: bool) -> None:
+    """Args: provider media violation. Output: source ref or rejection; errors: assertions."""
+    evidence = RetrievedEvidence(
+        evidence_id="visual-1",
+        document_id=uuid4(),
+        document_version=1,
+        owner_id=uuid4(),
+        source_type=SourceType.PERSONAL_PDF,
+        page_number=2,
+        chunk_index=0,
+        excerpt="[Sơ đồ/Hình ảnh trang 2]: Cổng AND trong PDF.",
+        relevance_score=0.9,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Args: chat request. Returns: selected source ID; raises: assertion errors."""
+        assert request.url.path == "/v1/chat/completions"
+        body = json.loads(request.content)
+        system_message, user_message = body["messages"]
+        assert "Never generate, redraw, reconstruct, or fetch an image" in system_message["content"]
+        assert "never invent a replacement visual" in system_message["content"]
+        assert "never a drawing instruction" in system_message["content"]
+        assert "visual-1" in user_message["content"]
+        response = {
+            "title": "Sơ đồ nguồn",
+            "questions": [
+                {
+                    "question": (
+                        "![New image](https://images.invalid/generated.png)"
+                        if inline_media
+                        else "Hình trong tài liệu có cổng nào?"
+                    ),
+                    "options": ["AND", "OR", "XOR", "NOT"],
+                    "correctOptionIndex": 0,
+                    "explanation": "Theo hình nguồn.",
+                    "citedEvidenceIds": ["visual-1"],
+                    "imageEvidenceId": "visual-1",
+                    "imageAltText": "Cổng AND có sẵn trong PDF",
+                }
+            ],
+        }
+        return httpx.Response(
+            200,
+            json={
+                "id": "quiz-source-test",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "chat-test",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": json.dumps(response)},
+                    }
+                ],
+            },
+        )
+
+    provider = OpenRouterClient(
+        api_key="synthetic-test-key",
+        base_url="https://provider.invalid/v1",
+        chat_model="chat-test",
+        embedding_model="embedding-test",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    try:
+        if inline_media:
+            with pytest.raises(RuntimeError, match="invalid structured content"):
+                await provider.generate_quiz(
+                    args=QuizGenerationArgs(question_count=1, difficulty=QuizDifficulty.MEDIUM),
+                    evidence=(evidence,),
+                )
+        else:
+            result = await provider.generate_quiz(
+                args=QuizGenerationArgs(question_count=1, difficulty=QuizDifficulty.MEDIUM),
+                evidence=(evidence,),
+            )
+            assert result.questions[0].image_evidence_id == "visual-1"
+    finally:
+        await provider.close()
 
 
 @pytest.mark.anyio

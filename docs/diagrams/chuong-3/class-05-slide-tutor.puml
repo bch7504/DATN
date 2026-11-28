@@ -59,6 +59,9 @@ class PageNoteDAO <<DAO>> {
 class MaterialAccessDAO <<DAO>> {
   +authorizeView(studentId: UUID, documentId: UUID, pageNumber: Integer): PageScope
   +authorizeTutor(studentId: UUID, documentId: UUID, pageNumber: Integer): PageScope
+  -loadEnrollment(studentId: UUID, courseOfferingId: UUID): CourseEnrollment
+  -loadPublication(documentId: UUID, courseOfferingId: UUID): DocumentPublication
+  -loadMaterial(documentId: UUID): CourseMaterial
 }
 class TutorConversationDAO <<DAO>> {
   +ask(studentId: UUID, documentId: UUID, pageNumber: Integer, question: String): AnswerResponse
@@ -71,23 +74,32 @@ class TutorPipelineDAO <<DAO>> {
 }
 class DocumentIndexDAO <<DAO>> {
   +search(scope: PageScope, query: String): EvidenceSet
+  -loadIndex(documentId: UUID, documentVersion: Integer): DocumentIndex
+  -findChunks(scope: PageScope, query: String, queryVector: QueryVector): DocumentChunk[]
 }
 class GroundingValidationDAO <<DAO>> {
   +validate(answer: GeneratedAnswer, evidence: EvidenceSet): ValidationResult
 }
 
+class AnswerResponseDAO <<DAO>> {
+  +createResponse(data: AnswerResponseData): AnswerResponse
+}
+
 class Student <<entity>> {
   -id: UUID
   -status: UserStatus
+  +Student(data: StudentData)
 }
 class CourseOffering <<entity>> {
   -id: UUID
   -status: OfferingStatus
+  +CourseOffering(data: CourseOfferingData)
 }
 class CourseEnrollment <<entity>> {
   -studentId: UUID
   -courseOfferingId: UUID
   -status: EnrollmentStatus
+  +CourseEnrollment(data: CourseEnrollmentData)
 }
 class CourseMaterial <<entity>> {
   -id: UUID
@@ -95,40 +107,48 @@ class CourseMaterial <<entity>> {
   -materialType: MaterialType
   -version: Integer
   -processingStatus: ProcessingStatus
+  +CourseMaterial(data: CourseMaterialData)
 }
 class DocumentPublication <<entity>> {
   -documentId: UUID
   -courseOfferingId: UUID
   -status: PublicationStatus
+  +DocumentPublication(data: DocumentPublicationData)
 }
 class DocumentPage <<entity>> {
   -documentId: UUID
   -pageNumber: Integer
+  +DocumentPage(data: DocumentPageData)
 }
 class PageNote <<entity>> {
   -studentId: UUID
   -documentId: UUID
   -pageNumber: Integer
   -content: Text
+  +PageNote(data: PageNoteData)
 }
 class LearningProgress <<entity>> {
   -studentId: UUID
   -documentId: UUID
   -lastPage: Integer
   -progressPercent: Decimal
+  +LearningProgress(data: LearningProgressData)
 }
 class DocumentIndex <<entity>> {
   -documentId: UUID
   -documentVersion: Integer
   -status: IndexStatus
+  +DocumentIndex(data: DocumentIndexData)
 }
 class DocumentChunk <<entity>> {
   -pageNumber: Integer
   -chunkIndex: Integer
   -embedding: Vector[1024]
+  +DocumentChunk(data: DocumentChunkData)
 }
 class PageQuestion <<entity>> {
   +question: String
+  +PageQuestion(data: PageQuestionData)
 }
 class PageScope <<entity>> {
   +documentId: UUID
@@ -136,16 +156,19 @@ class PageScope <<entity>> {
   +courseOfferingId: UUID
   +currentPage: Integer
   +allowedPageNumbers: Integer[]
+  +PageScope(data: PageScopeData)
 }
 class AnswerResponse <<entity>> {
   +status: AnswerStatus
   +answer: String?
   +citations: PageCitation[]
+  +AnswerResponse(data: AnswerResponseData)
 }
 class PageCitation <<entity>> {
   +documentId: UUID
   +pageNumber: Integer
   +excerpt: String
+  +PageCitation(data: PageCitationData)
 }
 
 ' Giữ ba vùng thị giác như mẫu: View trên, DAO giữa, Entity dưới.
@@ -182,6 +205,9 @@ PageNoteDAO ..> MaterialAccessDAO
 AiGatewayDAO ..> TutorPipelineDAO : internal HTTP
 TutorPipelineDAO ..> DocumentIndexDAO
 TutorPipelineDAO ..> GroundingValidationDAO
+TutorPipelineDAO ..> AnswerResponseDAO
+AnswerResponseDAO ..> AnswerResponse : constructs
+GroundingValidationDAO -[hidden]right- AnswerResponseDAO
 
 ' Entity associations, aggregation and composition.
 Student "1" -- "0..*" CourseEnrollment
@@ -202,6 +228,7 @@ MaterialAccessDAO ..> CourseEnrollment
 MaterialAccessDAO ..> DocumentPublication
 MaterialAccessDAO ..> CourseMaterial
 MaterialAccessDAO ..> PageScope
+StudentMaterialDAO ..> CourseMaterial : constructs
 StudentMaterialDAO ..> DocumentPage
 PageNoteDAO ..> PageNote
 StudentMaterialDAO ..> LearningProgress
@@ -220,4 +247,5 @@ note right of TutorPipelineDAO
   Thiếu bằng chứng trả NO_EVIDENCE;
   trích dẫn phải đúng trang PDF.
 end note
+note "DAO methods own querying, validation and persistence.\nEntity constructors only package typed data into objects.\nEach XxxData record has exactly the fields of Xxx shown here.\nResponse DAO is a logical object assembler, not a new database table.\nThis is the report design; no runtime class or API is added." as ResponsibilityContract
 @enduml

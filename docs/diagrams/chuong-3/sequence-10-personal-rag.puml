@@ -4,6 +4,7 @@
 ' Interaction: Trợ lý tài liệu cá nhân
 ' InteractionFrame: none
 ' ActivationPolicy: full
+' EntityPolicy: constructor-only
 ' Split PNG height: 7638
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
@@ -43,6 +44,7 @@ boundary "«view»\n:QuizDraftReviewView" as QuizReview
 control "PersonalAssistantDAO" as Controller
 control "ConversationDAO" as Service
 control "ConversationScopeDAO" as ScopeService
+control "QuizStorageDAO" as QuizStore
 control "AiGatewayDAO" as AiClient
 control "OrchestratorDAO" as Agent
 control "AskDocumentDAO" as AskTool
@@ -50,32 +52,44 @@ control "SummarizeDocumentDAO" as SummaryTool
 control "GenerateQuizDAO" as QuizTool
 control "DocumentIndexDAO" as Retriever
 control "GroundingValidationDAO" as Validator
+control "AssistantResponseDAO" as ResponseDAO
+control "QuizDraftDAO" as DraftDAO
 entity ":PersonalDocument" as Document
 entity ":ChatConversation" as Conversation
 entity ":DocumentIndex" as Index
 entity ":DocumentChunk" as Chunk
 entity ":ChatMessage" as Message
 entity ":AgentRun" as Run
+entity ":AssistantResponse" as Response
+entity ":QuizDraft" as Draft
+entity ":Quiz" as SavedQuiz
 boundary "«external system»\nModel Provider" as Model
 
 activate Student
 activate DocumentsPage
-Student ->> DocumentsPage : selectDocuments(ids)
-Student ->> DocumentsPage : openAssistant()
+Student -> DocumentsPage ++ : openAssistant(ids)
+note over Student, DocumentsPage
+Select documents and open the assistant.
+end note
 DocumentsPage -> AssistantPanel ++ : open(ids)
-AssistantPanel --> DocumentsPage -- : void - đã mở hội thoại
+AssistantPanel --> DocumentsPage -- : void
+DocumentsPage --> Student -- : void - assistant displayed
 deactivate DocumentsPage
 Student ->> AssistantPanel ++ : submitPrompt(message)
 AssistantPanel -> Controller ++ : postMessage(conversationId, MessageRequest)
 Controller -> Service ++ : run(studentId, conversationId, request)
 Service -> ScopeService ++ : loadAuthorizedSnapshot(studentId, conversationId)
-ScopeService -> Conversation ++ : đọc hội thoại thuộc Student
-Conversation --> ScopeService -- : ConversationSnapshot
+ScopeService -> ScopeService ++ : loadConversation(studentId, conversationId)
+ScopeService -> Conversation ++ : ChatConversation(conversationData)
+Conversation --> ScopeService -- : conversation: ChatConversation
+ScopeService --> ScopeService -- : conversation: ChatConversation
 loop Mỗi tài liệu đã chọn
-ScopeService -> Document ++ : đọc owner, READY và version
-Document --> ScopeService -- : DocumentSnapshot
+ScopeService -> ScopeService ++ : loadDocument(documentId)
+ScopeService -> Document ++ : PersonalDocument(documentData)
+Document --> ScopeService -- : document: PersonalDocument
+ScopeService --> ScopeService -- : document: PersonalDocument
 end
-ScopeService --> Service -- : AuthorizedScope hoặc lỗi truy cập
+ScopeService --> Service -- : AuthorizedScope or access error
 alt Phạm vi không hợp lệ
 note right of Service
 Đặt kết quả lỗi; không gọi AI.
@@ -84,9 +98,11 @@ else Phạm vi hợp lệ
 Service -> AiClient ++ : runAssistant(InternalAssistantRequest)
 AiClient -> Agent ++ : run(request)
 Agent -> Agent ++ : selectTool(message)
-Agent --> Agent -- : ToolName
-Agent -> Run ++ : ghi selectedTool và RUNNING
-Run --> Agent -- : đã lưu AgentRun
+Agent --> Agent -- : ToolName or null
+Agent -> Agent ++ : saveRun(runData)
+Agent -> Run ++ : AgentRun(runData)
+Run --> Agent -- : run: AgentRun
+Agent --> Agent -- : run: AgentRun
 alt Ý định chưa rõ
 note right of Agent
 Đặt kết quả NEEDS_CLARIFICATION
@@ -95,22 +111,28 @@ end note
 else Tool hỏi đáp
 Agent -> AskTool ++ : execute(AskArgs, scope)
 AskTool -> Retriever ++ : search(scope, query)
-Retriever -> Index ++ : đọc chỉ mục theo document/version
-Index --> Retriever -- : IndexSnapshot
+Retriever -> Retriever ++ : loadIndex(documentId, documentVersion)
+Retriever -> Index ++ : DocumentIndex(indexData)
+Index --> Retriever -- : index: DocumentIndex
+Retriever --> Retriever -- : index: DocumentIndex
 Retriever -> Model ++ : embedding(query)
 Model --> Retriever -- : QueryVector
-Retriever -> Chunk ++ : tìm từ khóa + vector trong scope
-Chunk --> Retriever -- : CandidateChunks
+Retriever -> Retriever ++ : findChunks(scope, query, QueryVector)
+loop Each retrieved chunk row
+Retriever -> Chunk ++ : DocumentChunk(chunkData)
+Chunk --> Retriever -- : chunk: DocumentChunk
+end
+Retriever --> Retriever -- : CandidateChunks: DocumentChunk[]
 Retriever -> Model ++ : rerank(query, CandidateChunks)
 Model --> Retriever -- : RankedEvidence
-Retriever --> AskTool -- : EvidenceSet theo trang
+Retriever --> AskTool -- : EvidenceSet by page
 alt Không đủ bằng chứng
 note right of AskTool
 Đặt kết quả NO_EVIDENCE.
 Không gọi model sinh nội dung.
 end note
 else Có bằng chứng
-AskTool -> Model ++ : sinh nội dung từ EvidenceSet
+AskTool -> Model ++ : generate content from EvidenceSet
 Model --> AskTool -- : AnswerResult
 AskTool -> Validator ++ : validate(result, evidence)
 Validator --> AskTool -- : ValidationResult
@@ -118,26 +140,32 @@ note right of AskTool
 Nguồn hoặc cấu trúc không đạt: NO_EVIDENCE.
 end note
 end
-AskTool --> Agent -- : ANSWERED hoặc NO_EVIDENCE
+AskTool --> Agent -- : ANSWERED or NO_EVIDENCE
 else Tool tóm tắt
 Agent -> SummaryTool ++ : execute(SummaryArgs, scope)
 SummaryTool -> Retriever ++ : search(scope, query)
-Retriever -> Index ++ : đọc chỉ mục theo document/version
-Index --> Retriever -- : IndexSnapshot
+Retriever -> Retriever ++ : loadIndex(documentId, documentVersion)
+Retriever -> Index ++ : DocumentIndex(indexData)
+Index --> Retriever -- : index: DocumentIndex
+Retriever --> Retriever -- : index: DocumentIndex
 Retriever -> Model ++ : embedding(query)
 Model --> Retriever -- : QueryVector
-Retriever -> Chunk ++ : tìm từ khóa + vector trong scope
-Chunk --> Retriever -- : CandidateChunks
+Retriever -> Retriever ++ : findChunks(scope, query, QueryVector)
+loop Each retrieved chunk row
+Retriever -> Chunk ++ : DocumentChunk(chunkData)
+Chunk --> Retriever -- : chunk: DocumentChunk
+end
+Retriever --> Retriever -- : CandidateChunks: DocumentChunk[]
 Retriever -> Model ++ : rerank(query, CandidateChunks)
 Model --> Retriever -- : RankedEvidence
-Retriever --> SummaryTool -- : EvidenceSet theo trang
+Retriever --> SummaryTool -- : EvidenceSet by page
 alt Không đủ bằng chứng
 note right of SummaryTool
 Đặt kết quả NO_EVIDENCE.
 Không gọi model sinh nội dung.
 end note
 else Có bằng chứng
-SummaryTool -> Model ++ : sinh nội dung từ EvidenceSet
+SummaryTool -> Model ++ : generate content from EvidenceSet
 Model --> SummaryTool -- : SummaryResult
 SummaryTool -> Validator ++ : validate(result, evidence)
 Validator --> SummaryTool -- : ValidationResult
@@ -145,66 +173,108 @@ note right of SummaryTool
 Nguồn hoặc cấu trúc không đạt: NO_EVIDENCE.
 end note
 end
-SummaryTool --> Agent -- : SUMMARIZED hoặc NO_EVIDENCE
+SummaryTool --> Agent -- : SUMMARIZED or NO_EVIDENCE
 else Tool tạo Quiz có nguồn
 Agent -> QuizTool ++ : execute(QuizArgs, scope)
 QuizTool -> Retriever ++ : search(scope, query)
-Retriever -> Index ++ : đọc chỉ mục theo document/version
-Index --> Retriever -- : IndexSnapshot
+Retriever -> Retriever ++ : loadIndex(documentId, documentVersion)
+Retriever -> Index ++ : DocumentIndex(indexData)
+Index --> Retriever -- : index: DocumentIndex
+Retriever --> Retriever -- : index: DocumentIndex
 Retriever -> Model ++ : embedding(query)
 Model --> Retriever -- : QueryVector
-Retriever -> Chunk ++ : tìm từ khóa + vector trong scope
-Chunk --> Retriever -- : CandidateChunks
+Retriever -> Retriever ++ : findChunks(scope, query, QueryVector)
+loop Each retrieved chunk row
+Retriever -> Chunk ++ : DocumentChunk(chunkData)
+Chunk --> Retriever -- : chunk: DocumentChunk
+end
+Retriever --> Retriever -- : CandidateChunks: DocumentChunk[]
 Retriever -> Model ++ : rerank(query, CandidateChunks)
 Model --> Retriever -- : RankedEvidence
-Retriever --> QuizTool -- : EvidenceSet theo trang
+Retriever --> QuizTool -- : EvidenceSet by page
 alt Không đủ bằng chứng
 note right of QuizTool
 Đặt kết quả NO_EVIDENCE.
 Không gọi model sinh nội dung.
 end note
 else Có bằng chứng
-QuizTool -> Model ++ : sinh nội dung từ EvidenceSet
-Model --> QuizTool -- : QuizDraft
-QuizTool -> Validator ++ : validate(result, evidence)
+QuizTool -> Model ++ : generate content from EvidenceSet
+Model --> QuizTool -- : generatedData: QuizDraftData
+QuizTool -> Validator ++ : validate(generatedData, evidence)
 Validator --> QuizTool -- : ValidationResult
+alt Structure and citations are valid
+QuizTool -> DraftDAO ++ : createDraft(generatedData)
+DraftDAO -> Draft ++ : QuizDraft(generatedData)
+Draft --> DraftDAO -- : draft: QuizDraft
+DraftDAO --> QuizTool -- : draft: QuizDraft
+else Invalid generated data
+note right of QuizTool
+Set NO_EVIDENCE; do not create an accepted draft.
+end note
+end
 note right of QuizTool
 Nguồn hoặc cấu trúc không đạt: NO_EVIDENCE.
 end note
 end
-QuizTool --> Agent -- : QUIZ_CREATED hoặc NO_EVIDENCE
+QuizTool --> Agent -- : QUIZ_CREATED or NO_EVIDENCE
 end
-Agent -> Run ++ : ghi kết quả thực hiện
-Run --> Agent -- : đã lưu AgentRun
+Agent -> Agent ++ : saveRun(runData)
+Agent -> Run ++ : AgentRun(runData)
+Run --> Agent -- : run: AgentRun
+Agent --> Agent -- : run: AgentRun
+Agent -> ResponseDAO ++ : createResponse(responseData)
+ResponseDAO -> Response ++ : AssistantResponse(responseData)
+Response --> ResponseDAO -- : response: AssistantResponse
+ResponseDAO --> Agent -- : response: AssistantResponse
 Agent --> AiClient -- : AssistantResponse
 AiClient --> Service -- : AssistantResponse
 Service -> ScopeService ++ : validateResult(scope, response)
-ScopeService --> Service -- : void hoặc lỗi quyền/nguồn
+ScopeService --> Service -- : void or access/citation error
 alt Kết quả được Java chấp nhận
-Service -> Message ++ : lưu hội thoại và liên kết Quiz nháp
-Message --> Service -- : đã lưu ChatMessage
+opt Response contains a validated QuizDraft
+Service -> QuizStore ++ : saveDraft(studentId, scope, response.quizDraft)
+QuizStore -> SavedQuiz ++ : Quiz(quizData)
+SavedQuiz --> QuizStore -- : quiz: Quiz
+QuizStore --> Service -- : quiz: Quiz
+note right of QuizStore
+Java allocates the Quiz id and persists draft/questions/sources.
+Initial status is REVIEW_REQUIRED; no automatic acceptance.
+end note
+end
+Service -> Service ++ : saveMessage(messageData)
+Service -> Message ++ : ChatMessage(messageData)
+Message --> Service -- : message: ChatMessage
+Service --> Service -- : message: ChatMessage
 else Quyền hoặc nguồn không còn hợp lệ
 note right of Service
 Đặt kết quả lỗi; không lưu nội dung không hợp lệ.
 end note
 end
 end
-Service --> Controller -- : AssistantResponse hoặc lỗi theo contract
-Controller --> AssistantPanel -- : AssistantResponse hoặc lỗi theo contract
-AssistantPanel ->> Student : hiển thị kết quả hoặc câu hỏi làm rõ
+Service --> Controller -- : AssistantResponse or contract error
+Controller --> AssistantPanel -- : AssistantResponse or contract error
+AssistantPanel ->> Student : display result or clarification
 opt Có citation và Student chọn xem nguồn
-Student ->> AssistantPanel : chọn citation
+Student ->> AssistantPanel : select citation
 AssistantPanel -> CitationPanel ++ : open(citation)
-CitationPanel --> AssistantPanel -- : void - đã mở nguồn
+CitationPanel --> AssistantPanel -- : void
 end
 opt Có QuizDraft hợp lệ
 AssistantPanel -> QuizReview ++ : showDraft(response.quizDraft)
-QuizReview --> AssistantPanel -- : void - đã hiển thị bản nháp
+QuizReview --> AssistantPanel -- : void
 end
 note right of Agent
+AgentRun stores safe execution metadata in schema ai.
+Java owns conversations, quiz lifecycle and business data.
 Sơ đồ mô tả ba công cụ dùng PDF.
 Nhập Quiz từ văn bản là luồng riêng, không truy xuất PDF.
 end note
 deactivate AssistantPanel
 deactivate Student
+note right of ScopeService
+DAO loads typed data before calling an entity constructor.
+DAO performs validation and persistence; entities do not query or save.
+Entity constructor calls package data and return objects only.
+Existing headers represent class roles, not database services.
+end note
 @enduml
