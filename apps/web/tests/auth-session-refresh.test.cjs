@@ -5,6 +5,21 @@ const loadApiClient = require("./helpers/load-api-client.cjs");
 const apiBase = "https://java.test/api/v1";
 const user = { id: "synthetic-student", displayName: "Sinh viên thử", role: "STUDENT" };
 
+test("cookie-only login loads the profile with credentials and no bearer or refresh", async () => {
+  const calls = [];
+  const client = loadApiClient(async (url, options) => {
+    calls.push(url.slice(apiBase.length));
+    assert.equal(options.credentials, "include");
+    assert.equal(options.headers.has("Authorization"), false);
+    if (url.endsWith("/auth/login")) return new Response(null, { status: 204 });
+    if (url.endsWith("/me")) return Response.json(user);
+    throw new Error(`Unexpected request ${url}`);
+  }, apiBase);
+
+  assert.equal((await client.authApi.login({ identifier: "student@example.test", password: "synthetic" })).id, user.id);
+  assert.deepEqual(calls, ["/auth/login", "/me"]);
+});
+
 test("an expired access token refreshes once and retries the protected request", async () => {
   const calls = [];
   const client = loadApiClient(async (url, options) => {

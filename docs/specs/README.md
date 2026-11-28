@@ -27,6 +27,8 @@ Thư mục này mô tả chức năng, luồng sử dụng và các lần thay �
 
 21. [`30-quiz-existing-pdf-visuals-only.md`](30-quiz-existing-pdf-visuals-only.md) — Quiz chỉ dùng hình/biểu đồ có sẵn trong PDF; chặn ảnh nhúng, ảnh ngoài và mã vẽ do model trả về; kiểm tra PNG trích từ nguồn
 
+22. [`31-local-login-cookie-hostname.md`](31-local-login-cookie-hostname.md) — sửa cookie đăng nhập khi mở Web bằng 127.0.0.1 còn Java API dùng localhost; giữ phiên sau tải lại trang
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.

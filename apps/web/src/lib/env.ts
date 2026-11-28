@@ -60,15 +60,29 @@ export function getEnv(): EnvConfig {
  *
  * Contract:
  * - args: none
- * - input: getEnv() output
- * - output: string (URL ending without trailing slash)
+ * - input: getEnv() output and, in a browser, window.location.hostname
+ * - output: Java API URL without a trailing slash. When both hosts are local
+ *   loopback aliases, use the browser hostname so HttpOnly SameSite cookies
+ *   remain on the same site. Preserve the configured protocol, port and path.
+ *   Server-side calls and non-loopback hosts keep the configured destination.
  * - errors: none (falls back to default URL)
  *
  * @returns {string} Java API URL
  */
 export function getApiUrl(): string {
   try {
-    const url = getEnv().NEXT_PUBLIC_API_URL;
+    let url = getEnv().NEXT_PUBLIC_API_URL;
+    if (typeof window !== "undefined") {
+      const apiUrl = new URL(url);
+      const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+      if (
+        loopbackHosts.has(apiUrl.hostname) &&
+        loopbackHosts.has(window.location.hostname)
+      ) {
+        apiUrl.hostname = window.location.hostname;
+        url = apiUrl.toString();
+      }
+    }
     return url.endsWith("/") ? url.slice(0, -1) : url;
   } catch {
     return "http://localhost:8088/api/v1";

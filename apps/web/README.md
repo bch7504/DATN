@@ -17,6 +17,11 @@ kiểm chứng, vì Turbopack của Next.js 16.3.6 từng dừng khi xử lý `g
 route `/login` trả HTTP 500 trên môi trường Windows local. Giao diện mặc định mở tại
 `http://localhost:3000`.
 
+Khi mở Web bằng `127.0.0.1` thay vì `localhost` (hoặc ngược lại), API client tự
+đồng bộ hostname của URL Java nếu cả hai đều là loopback. Cổng, giao thức và đường
+dẫn API giữ nguyên để cookie HttpOnly/SameSite đi cùng phiên đăng nhập. Không đổi
+đích API khi cấu hình trỏ tới server từ xa; không cần nới cookie hoặc CORS.
+
 ## Cấu trúc mục tiêu
 
 ```text
