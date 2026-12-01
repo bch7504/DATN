@@ -31,8 +31,8 @@ public class TeacherAccountService {
     /**
      * Args: authenticated Admin UUID, full account input and safe request trace.
      * Input: valid unique email, matching-email username or legacy short username for compatibility,
-     * password 8..72 UTF-8 bytes and existing ACTIVE subject.
-     * Output: safe ACTIVE/TEACHER User with username equal to normalized email and one subject;
+     * password 8..72 UTF-8 bytes, existing ACTIVE subject and optional AI grant (null defaults false).
+     * Output: safe ACTIVE/TEACHER User with username equal to normalized email, one subject and aiEnabled;
      * inserts account and audit atomically. A different email in username is rejected.
      * Errors: 422 INVALID_TEACHER_ACCOUNT, 404 SUBJECT_NOT_FOUND,
      * 409 SUBJECT_INACTIVE/ACCOUNT_IDENTIFIER_EXISTS; no plaintext password in output/audit.
@@ -58,6 +58,7 @@ public class TeacherAccountService {
         UUID id=UUID.randomUUID();
         try {
             store.insertTeacher(id,email,username,input.fullName().strip(),hasher.hash(input.password()),subject.id(),clock.instant());
+            if (Boolean.TRUE.equals(input.aiEnabled())) store.updateAiAccess(id,true,clock.instant());
         } catch (DuplicateKeyException error) { throw duplicate(); }
         store.audit(actor,"TEACHER_CREATED","USER",id,"SUCCESS",traceId,clock.instant());
         return store.user(id).orElseThrow();

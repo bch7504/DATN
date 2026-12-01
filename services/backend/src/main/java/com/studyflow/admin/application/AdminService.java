@@ -44,9 +44,9 @@ public class AdminService {
     }
 
     /**
-     * Args: Admin actor, target account, optional role/status and request trace.
+     * Args: Admin actor, target account, optional status/aiEnabled (null leaves unchanged), rejected role and request trace.
      * Input: target exists, mutation does not lock/demote current Admin or strand active Teacher classes.
-     * Output: updated safe User; side effects revoke refresh sessions and append audit only on change.
+     * Output: updated safe User; status changes revoke sessions; AI changes take effect next request and audit.
      * Errors: 404 USER_NOT_FOUND, 409 SELF_ACCOUNT_CHANGE/TEACHER_HAS_ACTIVE_CLASSES,
      * 422 INVALID_USER_UPDATE, database failure.
      */
@@ -54,8 +54,8 @@ public class AdminService {
         if (input != null && input.role() != null) {
             throw new ValidationException("ROLE_CHANGE_NOT_ALLOWED", "Không đổi vai trò tài khoản. Hãy dùng chức năng Tạo tài khoản Giảng viên.");
         }
-        if (input == null || (input.role() == null && input.status() == null)) {
-            throw new ValidationException("INVALID_USER_UPDATE", "Cần chọn trạng thái tài khoản.");
+        if (input == null || (input.status() == null && input.aiEnabled() == null)) {
+            throw new ValidationException("INVALID_USER_UPDATE", "Cần chọn trạng thái hoặc quyền sử dụng AI.");
         }
         AdminModels.User previous = store.user(id).orElseThrow(() -> missing("USER_NOT_FOUND", "Không tìm thấy tài khoản."));
         String role = input.role() == null ? previous.role() : input.role();
@@ -63,16 +63,27 @@ public class AdminService {
         if (!ROLES.contains(role) || !USER_STATUSES.contains(status)) {
             throw new ValidationException("INVALID_USER_UPDATE", "Vai trò hoặc trạng thái không hợp lệ.");
         }
-        if (role.equals(previous.role()) && status.equals(previous.status())) return previous;
+        if (input.aiEnabled()!=null && !Set.of("STUDENT","TEACHER").contains(previous.role())) {
+            throw new ValidationException("AI_ACCESS_NOT_APPLICABLE","Quyền AI chỉ áp dụng cho sinh viên và giảng viên.");
+        }
+        boolean statusChanged=!status.equals(previous.status());
+        boolean aiChanged=input.aiEnabled()!=null && input.aiEnabled()!=previous.aiEnabled();
+        if (!statusChanged && !aiChanged) return previous;
         if (actor.equals(id)) throw conflict("SELF_ACCOUNT_CHANGE", "Không thể tự đổi vai trò hoặc khóa tài khoản của mình.");
-        if ("TEACHER".equals(previous.role()) && store.hasActiveTeacherClasses(id)
+        if (statusChanged && "TEACHER".equals(previous.role()) && store.hasActiveTeacherClasses(id)
                 && (!"TEACHER".equals(role) || "LOCKED".equals(status))) {
             throw conflict("TEACHER_HAS_ACTIVE_CLASSES", "Giảng viên còn lớp đang hoạt động.");
         }
         Instant now = clock.instant();
-        store.updateUser(id, role, status, now);
-        store.revokeRefreshTokens(id, now);
-        audit(actor, "USER_UPDATED", "USER", id, traceId);
+        if (statusChanged) {
+            store.updateUser(id, role, status, now);
+            store.revokeRefreshTokens(id, now);
+            audit(actor, "USER_UPDATED", "USER", id, traceId);
+        }
+        if (aiChanged) {
+            store.updateAiAccess(id,input.aiEnabled(),now);
+            audit(actor,input.aiEnabled()?"USER_AI_GRANTED":"USER_AI_REVOKED","USER",id,traceId);
+        }
         return store.user(id).orElseThrow(() -> missing("USER_NOT_FOUND", "Không tìm thấy tài khoản."));
     }
 

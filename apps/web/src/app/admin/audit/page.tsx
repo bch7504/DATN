@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { adminApi } from "@/lib/api-client";
 import type { AdminPage, AdminSystemLog } from "@/types/admin";
-import { AdminHeader, AdminPagination, adminDate, adminErrorMessage, adminTable, adminTd, adminTh } from "@/components/admin/admin-ui";
+import { AdminHeader, adminLabel, AdminPagination, adminDate, adminErrorMessage, adminTable, adminTd, adminTh } from "@/components/admin/admin-ui";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,9 +25,9 @@ export default function AdminAuditPage(): React.JSX.Element {
   }, [page, reload]);
 
   return <div className="space-y-5">
-    <AdminHeader title="Nhật ký hệ thống" description="Chỉ hiển thị metadata thao tác quản trị; không có tài liệu, prompt hay thông tin đăng nhập." />
+    <AdminHeader title="Nhật ký hệ thống" description="Chỉ hiển thị thông tin thao tác quản trị; không có tài liệu, prompt hay thông tin đăng nhập." />
     {error && <ErrorAlert message={error} onRetry={() => { setError(null); setLoading(true); setReload((value) => value + 1); }} />}
-    {loading && !error ? <div className="py-12"><LoadingSpinner size="lg" text="Đang tải nhật ký..." /></div> : !error && data && (data.items.length === 0 ? <EmptyState title="Chưa có nhật ký" description="Thao tác quản trị mới sẽ được ghi tại đây." /> : <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className={adminTable}><thead><tr>{["Thời gian", "Tác nhân", "Hành động", "Đối tượng", "Kết quả", "Trace ID"].map((heading) => <th className={adminTh} key={heading}>{heading}</th>)}</tr></thead><tbody>{data.items.map((entry) => <tr key={entry.id}><td className={adminTd}>{adminDate(entry.createdAt)}</td><td className={`${adminTd} font-mono text-xs`}>{entry.actorId}</td><td className={adminTd}>{entry.action}</td><td className={`${adminTd} font-mono text-xs`}>{entry.targetType}: {entry.targetId}</td><td className={adminTd}>{entry.status}</td><td className={`${adminTd} font-mono text-xs`}>{entry.traceId || "—"}</td></tr>)}</tbody></table></div>)}
+    {loading && !error ? <div className="py-12"><LoadingSpinner size="lg" text="Đang tải nhật ký..." /></div> : !error && data && (data.items.length === 0 ? <EmptyState title="Chưa có nhật ký" description="Thao tác quản trị mới sẽ được ghi tại đây." /> : <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className={adminTable}><thead><tr>{["Thời gian", "Tác nhân", "Hành động", "Đối tượng", "Kết quả", "Mã truy vết"].map((heading) => <th className={adminTh} key={heading}>{heading}</th>)}</tr></thead><tbody>{data.items.map((entry) => <tr key={entry.id}><td className={adminTd}>{adminDate(entry.createdAt)}</td><td className={`${adminTd} font-mono text-xs`}>{entry.actorId}</td><td className={adminTd}>{adminLabel(entry.action)}</td><td className={`${adminTd} font-mono text-xs`}>{adminLabel(entry.targetType)}: {entry.targetId}</td><td className={adminTd}>{adminLabel(entry.status)}</td><td className={`${adminTd} font-mono text-xs`}>{entry.traceId || "—"}</td></tr>)}</tbody></table></div>)}
     {data && !error && !loading && <AdminPagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} onChange={(next) => { setPage(next); setLoading(true); }} />}
   </div>;
 }

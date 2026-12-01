@@ -7,7 +7,7 @@ import { useAuth } from "@/context/auth-context";
 import { parentRoute } from "@/lib/navigation";
 import { PtitLogo } from "@/components/ui/ptit-logo";
 import { NotificationBell } from "@/components/layout/student-notification-bell";
-import { SemesterScopeBar } from "@/components/layout/semester-scope-bar";
+import { FeedbackButton } from "@/components/layout/feedback-button";
 import {
   LayoutDashboard,
   GraduationCap,
@@ -58,8 +58,8 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Người dùng & Vai trò", href: "/admin/users", icon: Users },
   { label: "Môn học & Học kỳ", href: "/admin/catalog", icon: Layers },
   { label: "Lớp học phần", href: "/admin/course-offerings", icon: GraduationCap },
-  { label: "Feedback & Reports", href: "/admin/feedback", icon: ShieldAlert },
-  { label: "Logs & Audit", href: "/admin/audit", icon: FileClock },
+  { label: "Phản hồi hệ thống", href: "/admin/feedback", icon: ShieldAlert },
+  { label: "Nhật ký hệ thống", href: "/admin/audit", icon: FileClock },
   { label: "Cấu hình", href: "/admin/settings", icon: Settings },
 ];
 
@@ -398,7 +398,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <div className="flex items-center gap-3">
               {(role === "STUDENT" || role === "TEACHER") && user?.id && (
-                <NotificationBell key={`${role}:${user.id}`} userId={user.id} role={role} />
+                <>
+                  <FeedbackButton key={`feedback:${role}:${user.id}`} role={role} />
+                  <NotificationBell key={`${role}:${user.id}`} userId={user.id} role={role} />
+                </>
               )}
 
               <button
@@ -411,8 +414,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           </header>
-
-          <SemesterScopeBar teacher={role === "TEACHER"} />
 
           {/* Page Body */}
           <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">

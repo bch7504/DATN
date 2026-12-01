@@ -13,20 +13,21 @@ import {
   Target,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { catalogApi, reviewApi, studentApi } from "@/lib/api-client";
-import type { CourseOffering, Semester, Subject } from "@/types/course-offering";
+import { reviewApi, studentApi } from "@/lib/api-client";
+import type { CourseOffering } from "@/types/course-offering";
 import type { DailyGoalProgress, StudyStreak } from "@/types/review";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { StatusBadge } from "@/components/ui/status-badge";
 
-/** Student dashboard backed exclusively by Java APIs for the active semester. */
+/** Args: none. Input: authenticated Student's APPROVED classes from Java, goals and streak.
+ * Output: own active classes and distinct enrolled-subject totals; no shared catalog counts.
+ * Errors: failed class loading stays unavailable, optional aggregates fail independently. */
 export default function StudentDashboardPage(): React.JSX.Element {
   const { user } = useAuth();
   const [offerings, setOfferings] = useState<CourseOffering[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [semester, setSemester] = useState<Semester | null>(null);
+  const [offeringsAvailable, setOfferingsAvailable] = useState(false);
   const [dailyGoal, setDailyGoal] = useState<DailyGoalProgress | null>(null);
   const [streak, setStreak] = useState<StudyStreak | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,10 +49,8 @@ export default function StudentDashboardPage(): React.JSX.Element {
      * Errors: a failed optional aggregate never hides successfully loaded Course Offerings.
      */
     async function loadDashboard(): Promise<void> {
-      const [offeringResult, subjectResult, semesterResult, goalResult, streakResult] = await Promise.allSettled([
+      const [offeringResult, goalResult, streakResult] = await Promise.allSettled([
         studentApi.getOfferings(),
-        catalogApi.getSubjects(),
-        catalogApi.getSemesters(),
         reviewApi.getDailyGoalProgress(),
         reviewApi.getStudyStreak(),
       ]);
@@ -59,14 +58,9 @@ export default function StudentDashboardPage(): React.JSX.Element {
 
       if (offeringResult.status === "fulfilled") {
         setOfferings(offeringResult.value.filter((item) => item.status === "ACTIVE"));
+        setOfferingsAvailable(true);
       } else {
         setLoadError(offeringResult.reason instanceof Error ? offeringResult.reason.message : "Không thể tải lớp học phần.");
-      }
-      if (subjectResult.status === "fulfilled") {
-        setSubjects(subjectResult.value.filter((item) => item.status === "ACTIVE"));
-      }
-      if (semesterResult.status === "fulfilled") {
-        setSemester(semesterResult.value.find((item) => item.status === "ACTIVE") ?? null);
       }
       if (goalResult.status === "fulfilled") {
         setDailyGoal(goalResult.value);
@@ -90,6 +84,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
     () => offerings.reduce((total, offering) => total + (offering.materialsCount ?? 0), 0),
     [offerings],
   );
+  const subjectCount = useMemo(() => new Set(offerings.map(offering => offering.subjectId)).size, [offerings]);
 
   /**
    * Args: form submit event.
@@ -118,7 +113,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
   }
 
   if (isLoading) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><LoadingSpinner size="lg" text="Đang tải tổng quan học kỳ..." /></div>;
+    return <div className="flex min-h-[60vh] items-center justify-center"><LoadingSpinner size="lg" text="Đang tải tổng quan học tập..." /></div>;
   }
 
   return (
@@ -126,14 +121,16 @@ export default function StudentDashboardPage(): React.JSX.Element {
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-red-700 via-red-600 to-red-500 p-6 text-white shadow-sm lg:p-8">
         <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" />
         <div className="relative max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-100">{semester?.name ?? "Chưa có học kỳ ACTIVE"}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-100">Tổng quan học tập</p>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight lg:text-3xl">Xin chào, {user?.displayName ?? "Sinh viên PTIT"}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-red-50">
-            Theo dõi một học kỳ thống nhất gồm {subjects.length} môn. Tất cả lớp, học liệu, Quiz và tiến độ dưới đây được lấy trực tiếp từ hệ thống.
+            {!offeringsAvailable ? "Chưa tải được danh sách lớp học phần của bạn." : offerings.length === 0
+              ? "Bạn chưa tham gia lớp học phần nào. Nhập mã lớp do giảng viên cung cấp và chờ duyệt để bắt đầu học."
+              : `Bạn đang học ${subjectCount} môn trong ${offerings.length} lớp học phần đã được duyệt. Theo dõi tài liệu, bài trắc nghiệm và hoạt động học tập của bạn tại đây.`}
           </p>
           <div className="mt-5 flex flex-wrap gap-2.5">
             <Link href="/course-offerings" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-red-700 shadow-sm">
-              <GraduationCap className="h-4 w-4" /> Mở danh sách môn học
+              <GraduationCap className="h-4 w-4" /> {offerings.length ? "Mở lớp học phần" : "Tham gia lớp học phần"}
             </Link>
             <Link href="/review" className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-red-800/30 px-4 py-2.5 text-xs font-bold text-white">
               <RotateCcw className="h-4 w-4" /> Không gian ôn tập
@@ -144,25 +141,25 @@ export default function StudentDashboardPage(): React.JSX.Element {
 
       {loadError && <ErrorAlert message={loadError} onRetry={() => window.location.reload()} />}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Số liệu học kỳ">
-        <MetricCard icon={BookOpen} label="Môn học" value={`${subjects.length} môn`} detail="Môn học đang hoạt động" />
-        <MetricCard icon={GraduationCap} label="Đã tham gia" value={`${offerings.length} lớp`} detail="Enrollment đã được duyệt" />
-        <MetricCard icon={CalendarDays} label="Học liệu đã công bố" value={`${materialCount} PDF`} detail="Theo dữ liệu lớp học phần" />
-        <MetricCard icon={Flame} label="Study Streak" value={streak ? `${streak.currentStreak} ngày` : "Chưa có"} detail={streak ? `Kỷ lục ${streak.longestStreak} ngày` : "Chưa có dữ liệu hoạt động"} />
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Số liệu học tập">
+        <MetricCard icon={BookOpen} label="Môn đang học" value={offeringsAvailable ? `${subjectCount} môn` : "Chưa tải được"} detail="Theo các lớp đã được duyệt tham gia" />
+        <MetricCard icon={GraduationCap} label="Đã tham gia" value={offeringsAvailable ? `${offerings.length} lớp` : "Chưa tải được"} detail="Lớp học phần đã được duyệt" />
+        <MetricCard icon={CalendarDays} label="Học liệu đã công bố" value={offeringsAvailable ? `${materialCount} PDF` : "Chưa tải được"} detail="Trong các lớp đang tham gia" />
+        <MetricCard icon={Flame} label="Chuỗi ngày học" value={streak ? `${streak.currentStreak} ngày` : "Chưa có"} detail={streak ? `Kỷ lục ${streak.longestStreak} ngày` : "Chưa có dữ liệu hoạt động"} />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">Môn học trong học kỳ</h2>
+              <h2 className="text-lg font-extrabold text-slate-900">Lớp học phần đang tham gia</h2>
               <p className="mt-1 text-xs text-slate-500">Chỉ hiển thị lớp thật mà tài khoản hiện tại đã được duyệt.</p>
             </div>
             <Link href="/course-offerings" className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600">Quản lý lớp <ArrowRight className="h-3.5 w-3.5" /></Link>
           </div>
 
-          {offerings.length === 0 ? (
-            <EmptyState title="Chưa tham gia lớp học phần" description="Nhập mã do Giảng viên cung cấp để tham gia một trong các môn của học kỳ." />
+          {!offeringsAvailable ? <p className="text-sm text-slate-500">Không thể hiển thị danh sách lớp. Vui lòng thử tải lại.</p> : offerings.length === 0 ? (
+            <EmptyState title="Chưa tham gia lớp học phần" description="Nhập mã lớp do giảng viên cung cấp. Lớp sẽ xuất hiện sau khi yêu cầu tham gia được duyệt." />
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {offerings.map((offering) => (
@@ -175,7 +172,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
                   <p className="mt-1 text-xs text-slate-500">Giảng viên: {offering.teacherName || "Chưa cập nhật"}</p>
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
                     <span className="text-slate-500">{offering.materialsCount ?? 0} tài liệu PDF</span>
-                    <Link href={`/course-offerings/${encodeURIComponent(offering.id)}`} className="inline-flex items-center gap-1 font-bold text-red-600">Mở môn học <ArrowRight className="h-3.5 w-3.5" /></Link>
+                    <Link href={`/course-offerings/${encodeURIComponent(offering.id)}`} className="inline-flex items-center gap-1 font-bold text-red-600">Mở lớp học phần <ArrowRight className="h-3.5 w-3.5" /></Link>
                   </div>
                 </article>
               ))}
@@ -192,17 +189,17 @@ export default function StudentDashboardPage(): React.JSX.Element {
             {dailyGoal ? (
               <div className="mt-4 space-y-3">
                 <GoalLine label="Đọc PDF" actual={dailyGoal.actualPages} target={dailyGoal.targetPages} percentage={dailyGoal.pagesPercentage} />
-                <GoalLine label="Câu Quiz" actual={dailyGoal.actualQuizQuestions} target={dailyGoal.targetQuizQuestions} percentage={dailyGoal.quizPercentage} />
+                <GoalLine label="Câu trắc nghiệm" actual={dailyGoal.actualQuizQuestions} target={dailyGoal.targetQuizQuestions} percentage={dailyGoal.quizPercentage} />
                 <GoalLine label="Nhiệm vụ" actual={dailyGoal.actualTasks} target={dailyGoal.targetTasks} percentage={dailyGoal.tasksPercentage} />
               </div>
             ) : (
-              <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">API mục tiêu ngày chưa cung cấp dữ liệu. Giao diện không tự tạo số liệu thay thế.</p>
+              <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Chưa tải được mục tiêu ngày. Vui lòng thử lại sau.</p>
             )}
           </section>
 
           <section className="rounded-3xl border border-red-100 bg-red-50 p-5">
             <div className="flex items-center gap-2 text-sm font-extrabold text-red-800"><RotateCcw className="h-4 w-4" /> Ôn tập có nguồn</div>
-            <p className="mt-2 text-xs leading-5 text-slate-600">Mở Quiz đã duyệt và nội dung cần ôn lại được Java tổng hợp từ các câu trả lời sai.</p>
+            <p className="mt-2 text-xs leading-5 text-slate-600">Mở bài trắc nghiệm đã duyệt và xem nội dung cần ôn lại từ các câu trả lời sai.</p>
             <Link href="/review" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-bold text-white">Mở Ôn tập <ArrowRight className="h-3.5 w-3.5" /></Link>
           </section>
         </aside>
@@ -212,10 +209,10 @@ export default function StudentDashboardPage(): React.JSX.Element {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby="goal-dialog-title">
           <form onSubmit={saveGoal} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <h2 id="goal-dialog-title" className="text-lg font-extrabold text-slate-900">Cấu hình mục tiêu ngày</h2>
-            <p className="mt-1 text-xs text-slate-500">Sinh viên chỉ đặt mục tiêu; Java tính kết quả thực tế.</p>
+            <p className="mt-1 text-xs text-slate-500">Bạn đặt mục tiêu; hệ thống tính kết quả từ hoạt động học thực tế.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               <GoalInput label="Trang PDF" value={targetPages} onChange={setTargetPages} />
-              <GoalInput label="Câu Quiz" value={targetQuiz} onChange={setTargetQuiz} />
+              <GoalInput label="Câu trắc nghiệm" value={targetQuiz} onChange={setTargetQuiz} />
               <GoalInput label="Nhiệm vụ" value={targetTasks} onChange={setTargetTasks} />
             </div>
             <div className="mt-6 flex justify-end gap-2">

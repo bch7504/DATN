@@ -1,3 +1,13 @@
 # Student dashboard
 
 Tiến độ tổng quan, Study Streak, Daily Goal, việc cần làm, lịch học gần và Quiz cần duyệt. Java trả actual/phần trăm; client chỉ gửi target khi Student chỉnh mục tiêu.
+
+Tổng môn và lớp lấy từ `GET /student/course-offerings` (Java chỉ trả enrollment
+APPROVED), giữ các lớp ACTIVE và đếm môn duy nhất theo subjectId. Không đọc danh mục
+môn/học kỳ dùng chung để suy ra môn của Student. Tài khoản chưa có lớp được duyệt
+hiện 0 môn/0 lớp và hướng dẫn nhập mã lớp; nhiều nhóm cùng môn chỉ đếm một môn.
+API lớp lỗi hiển thị chưa tải được, không giả thành 0 lớp. Mục tiêu và chuỗi ngày
+học vẫn được tải độc lập. Không có thanh học kỳ chung trên Student/Teacher.
+
+Kiểm tra: `node tests/browser-navigation.cjs http://127.0.0.1:3000 --student-dashboard-only`
+dùng fixtures mới/chung môn/lưu trữ/lỗi; không đọc hoặc ghi dữ liệu thật.

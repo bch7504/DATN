@@ -32,6 +32,7 @@ public class PersonalAssistantController {
 
     /** Input: Student and 1-10 READY Personal PDF IDs. Output: HTTP 201 conversation. Errors: 404/409/422. */
     @PostMapping
+    @com.studyflow.auth.infrastructure.RequiresAiAccess
     public ResponseEntity<PersonalAssistantApiModels.Conversation> create(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody PersonalAssistantApiModels.CreateConversationRequest request
@@ -59,6 +60,7 @@ public class PersonalAssistantController {
 
     /** Input: owner conversation and free-form message. Output: persisted assistant result. Errors: 404/409/422/502/503. */
     @PostMapping("/{conversationId}/messages")
+    @com.studyflow.auth.infrastructure.RequiresAiAccess
     public PersonalAssistantApiModels.Message send(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID conversationId,

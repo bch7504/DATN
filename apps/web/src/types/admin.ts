@@ -20,6 +20,7 @@ export interface AdminUser {
   fullName: string;
   role: AdminUserRole;
   status: AdminUserStatus;
+  aiEnabled: boolean;
   createdAt: string;
   subjectId?: string | null;
   subjectCode?: string | null;
@@ -27,6 +28,7 @@ export interface AdminUser {
 }
 export interface AdminUserUpdate {
   status?: AdminUserStatus;
+  aiEnabled?: boolean;
 }
 export interface CreateTeacherInput {
   fullName: string;
@@ -34,6 +36,7 @@ export interface CreateTeacherInput {
   username: string;
   password: string;
   subjectId: string;
+  aiEnabled?: boolean;
 }
 
 export type AdminSubjectStatus = "ACTIVE" | "INACTIVE";

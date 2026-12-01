@@ -2,6 +2,7 @@
 
 import React from "react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AdminStatus } from "./admin-ui";
 
 export interface AdminDataRow {
   id: string;
@@ -30,7 +31,7 @@ export function AdminDataPage({
   columns,
   rows,
   emptyTitle = "Chưa có dữ liệu",
-  emptyDescription = "Dữ liệu sẽ được hiển thị khi Java Backend cung cấp API tương ứng.",
+  emptyDescription = "Danh sách sẽ hiển thị khi có dữ liệu.",
 }: AdminDataPageProps): React.JSX.Element {
   return (
     <div className="space-y-6">
@@ -54,7 +55,7 @@ export function AdminDataPage({
               {rows.map((row) => (
                 <tr key={row.id} className="">
                   {row.cells.map((cell, index) => <td key={`${row.id}-${index}`} className="px-4 py-3 text-slate-700">{cell}</td>)}
-                  {row.status && <td className="px-4 py-3"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{row.status}</span></td>}
+                  {row.status && <td className="px-4 py-3"><AdminStatus status={row.status} /></td>}
                 </tr>
               ))}
             </tbody>

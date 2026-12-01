@@ -2,143 +2,105 @@
 
 **Hệ thống hỗ trợ học tập và ôn luyện ứng dụng Trí tuệ Nhân tạo**
 
-StudyFlow là nền tảng web hỗ trợ sinh viên học theo lớp học phần, quản lý tài liệu PDF, lập kế hoạch học tập, hỏi đáp có trích dẫn và tạo Quiz ôn tập. Hệ thống gồm ba phần độc lập:
+Next.js Web gọi Java Spring Boot; Java quản lý nghiệp vụ và gọi Python AI Service.
+Java dùng schema `app`, Python dùng schema `ai` cùng pgvector. PDF và ảnh trích từ
+PDF nằm trong Object Storage; database giữ metadata, nội dung đã lập chỉ mục và vector.
 
-```text
-Next.js Web → Java Spring Boot → Python FastAPI
-                       │              │
-                       ▼              ▼
-                 PostgreSQL app   PostgreSQL ai + pgvector
-```
+## Chọn một trong hai cách chạy
 
-- Frontend chỉ gọi Java qua `/api/v1`.
-- Java quản lý tài khoản, phân quyền, lớp học phần, Quiz, điểm, tiến độ và kế hoạch.
-- Python xử lý PDF, embedding, truy xuất nội dung, citation, hỏi đáp, tóm tắt và sinh bản nháp Quiz.
-- PostgreSQL dùng chung một cluster nhưng tách schema và database role: `app` cho Java, `ai` cho Python.
+| Cách chạy | Database và PDF | Dùng khi nào |
+|---|---|---|
+| [A. Local hoàn toàn](#a-chạy-hoàn-toàn-local) | PostgreSQL/pgvector và S3-compatible trong Docker trên máy | Phát triển với dữ liệu riêng trên máy |
+| [B. Local kết nối Supabase](#b-chạy-local-kết-nối-supabase) | PostgreSQL/pgvector và Storage dùng chung trên Supabase | Dùng lại tài khoản, lớp, PDF và embedding đã chuyển lên Supabase |
 
-## Trạng thái hiện tại
+Hai cách đều chạy **Web + Java + AI API + worker trên máy của bạn**. Cách B chưa
+phải deploy ứng dụng lên Internet. Dữ liệu local và Supabase độc lập, không tự đồng bộ.
+Để xem dữ liệu demo dùng chung hiện có, chọn **B**.
 
-- Frontend Next.js đã có giao diện Student, Teacher và Admin; Auth/OTP cùng một phần API nghiệp vụ đã kết nối Java.
-- Java đã có Auth, hồ sơ, Course Offering, Enrollment, Study Plan, Calendar và Notification.
-- Python AI Service đã có 7 internal endpoint và kiểm thử offline; Object Storage local đã qua test Java bằng tệp tổng hợp, còn lập chỉ mục/OpenRouter với tài liệu thật chưa được nghiệm thu.
-- PostgreSQL 17 + pgvector và Mailpit có thể chạy local bằng Docker.
+Mỗi service chạy riêng; repository không có lệnh `start-all`. Trước khi đổi cách
+chạy, dừng Backend, AI API và worker cũ để không trùng cổng hoặc ghi nhầm database.
 
-## Chức năng MVP
+## Chuẩn bị chung — lần đầu hoặc khi dependency thay đổi
 
-| Vai trò | Chức năng chính |
-|---|---|
-| Student | Tham gia lớp, xem PDF, ghi chú, AI Tutor, tài liệu cá nhân, Quiz, Dashboard và Kế hoạch & Lịch |
-| Teacher | Yêu cầu mở nhóm lớp của môn được phân công, quản lý join code/enrollment, tải PDF/PPTX, công bố PDF và sinh Quiz bằng AI |
-| Admin | Quản lý tài khoản, danh mục, giám sát, phản hồi, nhật ký và thiết lập |
+Các lệnh dưới đây dùng PowerShell trên Windows. Ví dụ repository ở `E:\DATN`;
+đổi đường dẫn này nếu clone ở thư mục khác. Mỗi terminal mới bắt đầu tại root repository.
 
-Student chỉ tải PDF có lớp văn bản. Teacher nhận PDF hoặc PPTX; Java chuyển PPTX thành PDF qua dịch vụ nội bộ trước khi lưu và xử lý AI. Không hỗ trợ DOCX, OCR, multi-agent, Topic Mastery, XP, badge hoặc leaderboard.
-
-## Cấu trúc repository
-
-```text
-DATN/
-├── apps/web/                 # Next.js Frontend
-├── services/backend/         # Java Spring Boot + Flyway
-├── services/ai/              # Python FastAPI + Alembic + RAG/Quiz
-├── infrastructure/docker/    # PostgreSQL/pgvector và Mailpit local
-├── scripts/                  # Script database và kiểm thử E2E
-├── docs/                     # Đặc tả, kế hoạch, báo cáo và sơ đồ
-├── AGENTS.md                 # Quy tắc cho AI coding agents
-└── PROJECT_STRUCTURE.md      # Cấu trúc chi tiết
-```
-
-## Yêu cầu môi trường
-
-| Công cụ | Phiên bản/ghi chú |
-|---|---|
-| Git | Bản ổn định gần đây |
-| Node.js | 20 trở lên |
-| JDK | 17 |
-| Docker Desktop | Dùng cho PostgreSQL, pgvector và Mailpit |
-| uv | Dùng cho Python 3.12, Alembic và AI Service |
-
-Kiểm tra nhanh:
+Cần Git, Node.js/npm tương thích Next.js 16, JDK 17 trở lên, uv và Docker Desktop.
+Maven đã có wrapper; Python dùng môi trường `.venv` riêng tại `services/ai`.
 
 ```powershell
-git --version
-node --version
-npm.cmd --version
-java -version
-docker version
-uv --version
+Set-Location "E:\DATN"
+
+Push-Location apps/web
+npm.cmd ci
+Pop-Location
+
+Push-Location services/ai
+uv sync --dev --python 3.12
+Pop-Location
 ```
 
-## Cổng local
+Nếu đã cài dependency và code không đổi lockfile thì bỏ qua bước cài đặt này.
+Mở Docker Desktop trước khi chạy container. Lệnh Compose luôn chỉ rõ
+`--env-file infrastructure/docker/database.defaults` để không tự nạp `.env` của repo.
 
-| Thành phần | Địa chỉ |
-|---|---|
-| Frontend | `http://localhost:3000` |
-| Java Backend | `http://localhost:8088` |
-| Python AI Service | `http://127.0.0.1:8001` |
-| PostgreSQL | `127.0.0.1:5433` |
-| Object Storage | `http://127.0.0.1:8333` |
-| Mailpit SMTP | `127.0.0.1:1025` |
-| Mailpit Web | `http://127.0.0.1:8025` |
+## A. Chạy hoàn toàn local
 
-## Chạy nhanh Frontend + Java + PostgreSQL
+### A1. Chuẩn bị cấu hình AI — một lần
 
-Các lệnh dưới đây dành cho PowerShell trên Windows. Không cần đọc hoặc dùng `.env` của người khác.
-
-### Trạng thái cách chạy
-
-Dự án chưa dùng launcher `start-all`; mỗi service được chạy riêng để dễ thấy lỗi và trạng thái API.
-Các script không tự đọc hoặc in secret trong `.env`. Khi toàn bộ service có Dockerfile ổn định, dự án mới
-bổ sung Docker Compose thống nhất.
-
-### 1. Clone repository
+Tạo `.env` từ mẫu nếu chưa có, rồi tự điền `OPENROUTER_API_KEY` trong file riêng đó.
+Không ghi đè `.env` đã có và không điền khóa thật vào `.env.example`.
 
 ```powershell
-git clone https://github.com/bch7504/DATN.git
-Set-Location DATN
+Set-Location "E:\DATN"
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.example -Destination .env
+}
 ```
 
-### 2. Khởi động PostgreSQL, pgvector và migration
+Python tự nạp `.env` ở root, biến môi trường của tiến trình có ưu tiên cao hơn.
+**Java không tự nạp file này**: terminal Java phải đặt các biến ở A3.
+Để AI hoạt động cần key và model/embedding hợp lệ; chạy local không có nghĩa LLM
+hoặc embedding chạy offline. Các giá trị `*_local_only` dưới đây chỉ dành cho máy local.
 
-Mở Docker Desktop trước, sau đó chạy tại thư mục root:
+### A2. Khởi động hạ tầng local và cập nhật schema
 
-```powershell
-.\scripts\database.ps1 start
-.\scripts\database.ps1 migrate
-.\scripts\database.ps1 status
-```
-
-Database được bind tại `127.0.0.1:5433`. Script dùng file cấu hình local riêng và không tự đọc `.env`.
-
-### 3. Khởi động Mailpit để nhận OTP
+Chạy ở root repository:
 
 ```powershell
+Set-Location "E:\DATN"
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/database.ps1 start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/database.ps1 migrate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/storage.ps1 start
+
 docker compose --env-file infrastructure/docker/database.defaults `
   -f infrastructure/docker/compose.database.yml `
-  up -d --wait mailpit
+  up -d --wait mailpit presentation-converter
 ```
 
-Mở `http://127.0.0.1:8025` để xem email OTP khi đăng ký tài khoản local.
+`database.ps1 migrate` chạy Flyway cho `app` và Alembic cho `ai`; lần đầu hoặc sau
+khi pull migration mới cần chạy. Các lần sau có thể bỏ qua nếu schema không đổi.
+Dừng tại đây nếu migration báo lỗi; không sửa hoặc xóa migration đã áp dụng.
 
-### 4. Khởi động Object Storage cho PDF
+Database ở cổng `5433`, Storage ở `8333`, Mailpit ở `1025/8025` và Gotenberg
+chuyển PPTX sang PDF ở `3001`. PDF nằm trong volume `studyflow-object-data`,
+database trong `studyflow-postgres-data`; dừng container không xóa hai volume này.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\storage.ps1 start
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\storage.ps1 status
-```
+### A3. Terminal Java Backend
 
-Kho local bind tại `127.0.0.1:8333`, dùng bucket `studyflow-documents` và giữ tệp trong
-named volume `studyflow-object-data`. Dừng bằng `storage.ps1 stop` không xóa dữ liệu.
-
-### 5. Chạy Java Backend
-
-Mở một PowerShell mới tại root:
+Dùng một PowerShell mới; giữ terminal mở trong lúc sử dụng:
 
 ```powershell
+Set-Location "E:\DATN"
 $env:SPRING_PROFILES_ACTIVE = "local"
+$env:SPRING_FLYWAY_ENABLED = "false"
 $env:DATABASE_URL = "jdbc:postgresql://127.0.0.1:5433/studyflow?currentSchema=app"
 $env:DATABASE_USERNAME = "studyflow_app"
 $env:DATABASE_PASSWORD = "studyflow_app_local_only"
 $env:JWT_SECRET = "studyflow-local-jwt-secret-minimum-32-characters"
+$env:MAIL_HOST = "127.0.0.1"
+$env:MAIL_PORT = "1025"
 $env:MAIL_FROM = "no-reply@studyflow.local"
 $env:AI_SERVICE_ENABLED = "true"
 $env:AI_SERVICE_URL = "http://127.0.0.1:8001"
@@ -150,205 +112,331 @@ $env:STORAGE_REGION = "us-east-1"
 $env:STORAGE_BUCKET = "studyflow-documents"
 $env:STORAGE_ACCESS_KEY = "studyflow_storage_local_access"
 $env:STORAGE_SECRET_KEY = "studyflow_storage_local_secret"
+$env:PRESENTATION_CONVERTER_ENABLED = "true"
+$env:PRESENTATION_CONVERTER_URL = "http://127.0.0.1:3001"
 
 Set-Location services/backend
-.\mvnw.cmd -s maven-settings.xml spring-boot:run
+.\mvnw.cmd "-Dspring-boot.run.profiles=local" spring-boot:run
 ```
 
-Kiểm tra Backend:
+Flyway tự động được tắt vì A2 đã cập nhật schema trước khi Java khởi động. Profile
+`local` cấu hình SMTP Mailpit và cookie HTTP cho localhost/127.0.0.1.
+Nếu đã đổi mật khẩu/khóa của hạ tầng local, dùng đúng các giá trị riêng thay cho mẫu.
+
+### A4. Terminal Python AI API
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8088/actuator/health
-```
-
-Kết quả mong đợi có `status: UP`.
-
-### 6. Tài khoản local đang sử dụng
-
-Các tài khoản dưới đây là bản ghi thật trong PostgreSQL local, dùng khi chạy Frontend với Java Backend:
-
-| Vai trò | Tên đăng nhập | Email | Mật khẩu test local | Trạng thái |
-|---|---|---|---|---|
-| Student | `student.local` | `student.local@stu.ptit.edu.vn` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Giải tích 2 | `teacher.gt2.local` | `teacher.gt2.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Kinh tế chính trị | `teacher.ktct.local` | `teacher.ktct.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Kỹ thuật số | `teacher.kts.local` | `teacher.kts.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Tiếng Anh C1 | `teacher.engc1.local` | `teacher.engc1.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Tin học cơ sở 2 | `teacher.thcs2.local` | `teacher.thcs2.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Vật lí thí nghiệm 1 | `teacher.vltn1.local` | `teacher.vltn1.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Teacher — Xác suất thống kê | `teacher.xstk.local` | `teacher.xstk.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-| Admin | `admin.local` | `admin.local@studyflow.local` | `StudyFlow@123` | `ACTIVE` |
-
-Các tài khoản và mật khẩu trên chỉ dành cho PostgreSQL local phục vụ phát triển/demo. Không dùng
-mật khẩu này trên môi trường public, staging hoặc production. Khi triển khai ra ngoài máy local,
-phải tạo tài khoản riêng và cấp mật khẩu bằng kênh bí mật, không lưu thông tin đăng nhập thật vào Git.
-
-Ngày 14/11/2026 đã kiểm tra đăng nhập cả bảy tài khoản Teacher và API môn phụ trách. Tài khoản
-`teacher.local` cũ được đổi thành `teacher.kts.local`, giữ UUID, mật khẩu và tài nguyên Kỹ thuật số.
-Admin tạo Giảng viên mới tại **Người dùng → Tạo tài khoản Giảng viên**, chọn một môn phụ trách;
-không dùng đổi vai trò tài khoản Student. Quy tắc và kết quả kiểm tra nằm trong
-[SPEC-13](docs/specs/13-admin-teacher-accounts-and-subject-assignment.md).
-
-### 7. Cấu hình Frontend
-
-Tạo file `apps/web/.env.local` với biến public sau:
-
-```text
-NEXT_PUBLIC_API_URL=http://localhost:8088/api/v1
-```
-
-Không đặt database password, AI key hoặc service token trong biến `NEXT_PUBLIC_*`.
-
-### 8. Chạy Frontend
-
-Mở PowerShell mới:
-
-```powershell
-Set-Location apps/web
-npm.cmd install
-npm.cmd run dev
-```
-
-Mở `http://localhost:3000`. Khi đăng ký tài khoản Student bằng email `@ptit.edu.vn`, lấy mã OTP tại Mailpit rồi nhập vào màn xác minh.
-
-## Chạy Python AI Service
-
-AI Service có thể chạy và kiểm thử độc lập. Để chạy health API local, mở PowerShell mới:
-
-```powershell
-Set-Location services/ai
-uv sync --dev
-
-$env:INTERNAL_SERVICE_TOKEN = "studyflow-local-ai-token"
+Set-Location "E:\DATN"
 $env:AI_DATABASE_URL = "postgresql+psycopg://studyflow_ai:studyflow_ai_local_only@127.0.0.1:5433/studyflow?connect_timeout=5&options=-csearch_path%3Dai%2Cpublic"
-$env:OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-$env:OPENROUTER_CHAT_MODEL = "openai/gpt-5.6-luna"
-$env:OPENROUTER_EMBEDDING_MODEL = "openai/text-embedding-3-large"
-$env:EMBEDDING_DIMENSIONS = "1024"
+$env:INTERNAL_SERVICE_TOKEN = "studyflow-local-ai-token"
 $env:STORAGE_ENDPOINT = "http://127.0.0.1:8333"
 $env:AI_ALLOW_INSECURE_LOCAL_STORAGE_URL = "true"
-# Chỉ đặt key thật trong terminal/môi trường local; không commit giá trị này.
-$env:OPENROUTER_API_KEY = "<openrouter-key>"
 
+Set-Location services/ai
 uv run uvicorn app.asgi:app --host 127.0.0.1 --port 8001 --no-access-log
 ```
 
-Kiểm tra health trong PowerShell khác:
+Các biến trên buộc AI dùng database/Storage local, kể cả khi `.env` cũ đang giữ
+cấu hình khác. Key và model OpenRouter vẫn lấy từ `.env` hoặc môi trường riêng.
+
+### A5. Terminal Python worker
+
+Worker cần chạy riêng để xử lý PDF chờ lập chỉ mục. Terminal mới phải đặt lại các
+biến local, không kế thừa biến đã đặt trong terminal AI API:
 
 ```powershell
-$headers = @{
-  Authorization = "Bearer studyflow-local-ai-token"
-  "X-Request-Id" = "local-health-001"
-  "X-Schema-Version" = "3"
-}
-Invoke-RestMethod -Headers $headers http://127.0.0.1:8001/internal/v1/health
-```
+Set-Location "E:\DATN"
+$env:AI_DATABASE_URL = "postgresql+psycopg://studyflow_ai:studyflow_ai_local_only@127.0.0.1:5433/studyflow?connect_timeout=5&options=-csearch_path%3Dai%2Cpublic"
+$env:INTERNAL_SERVICE_TOKEN = "studyflow-local-ai-token"
+$env:STORAGE_ENDPOINT = "http://127.0.0.1:8333"
+$env:AI_ALLOW_INSECURE_LOCAL_STORAGE_URL = "true"
 
-Chạy worker trong terminal riêng sau khi đã cấp đầy đủ cấu hình AI và Storage:
-
-```powershell
 Set-Location services/ai
 uv run python -m app.workers.documents
 ```
 
-Không commit `OPENROUTER_API_KEY`. Khi chạy worker với key thật, nội dung các đoạn PDF cần lập chỉ mục
-sẽ được gửi đến nhà cung cấp embedding và phần bằng chứng liên quan có thể được gửi đến mô hình tạo nội dung;
-chỉ dùng tài liệu mà người vận hành có quyền xử lý. Health `READY` chỉ xác nhận đủ cấu hình, không thay thế
-kiểm thử chất lượng trên bộ dữ liệu đánh giá.
-
-## Kiểm thử
-
-### Frontend
+### A6. Terminal Web
 
 ```powershell
-Set-Location apps/web
-npm.cmd test
-npm.cmd run lint
-npm.cmd run build
+Set-Location "E:\DATN\apps\web"
+$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8088/api/v1"
+npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-### Backend
+Mở **http://127.0.0.1:3000/login**. Web chỉ gọi Java ở `8088`.
+Xem OTP local tại **http://127.0.0.1:8025**. Student đăng ký bằng email có miền
+`stu.ptit.edu.vn`, xác minh OTP rồi mới đăng nhập được.
+
+Database local mới chỉ có schema, không tự có dữ liệu Supabase hoặc các tài khoản
+demo đã công bố ở phần B. Các bộ nạp Teacher/Student là opt-in và cần Admin hiện có;
+không coi chúng là bước bootstrap Admin cho database trống. Nếu giữ volume local
+cũ, dùng tài khoản và dữ liệu của chính volume đó.
+
+## B. Chạy local kết nối Supabase
+
+### B1. Cấu hình riêng — chuẩn bị một lần
+
+Project Supabase phải đang hoạt động, đã có schema `app`/`ai`, extension pgvector,
+hai role runtime và bucket private `studyflow-documents`. PDF, ảnh Quiz và embedding
+đã có trên cloud được dùng lại; không cần khởi động PostgreSQL/S3 Docker local.
+
+| Trường hợp | File cấu hình ở root | Cách chuẩn bị |
+|---|---|---|
+| Máy hiện tại đã chuyển dữ liệu | `.env.supabase` | Dùng lại file riêng đã điền và đã có các biến runtime |
+| Máy thành viên khác | `.env.supabase.runtime` | Sao chép mẫu runtime, nhận giá trị qua kênh riêng |
+
+Trên máy thành viên, chỉ tạo mẫu nếu file chưa có:
 
 ```powershell
-Set-Location services/backend
-.\mvnw.cmd -s maven-settings.xml test
+Set-Location "E:\DATN"
+if (-not (Test-Path -LiteralPath .env.supabase.runtime)) {
+    Copy-Item -LiteralPath infrastructure/supabase/runtime/.env.example `
+      -Destination .env.supabase.runtime
+}
 ```
 
-### AI Service
-
-```powershell
-Set-Location services/ai
-uv run --offline ruff check .
-uv run --offline ruff format --check .
-uv run --offline pytest
-uv run --offline python -m evals --synthetic
-```
-
-### Luồng Backend end-to-end local
-
-Khi PostgreSQL, Mailpit và Java Backend đang chạy:
-
-```powershell
-Set-Location <thu-muc-root-cua-repository>
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backend-e2e.ps1
-```
-
-Script dùng dữ liệu tổng hợp để kiểm tra:
+Sau đó tự điền file riêng. Template runtime không có mật khẩu quản trị. Các tên
+biến cần đủ cho launcher:
 
 ```text
-Auth → Course Offering → Enrollment → Study Plan → Calendar
+DATABASE_URL, DATABASE_USERNAME, DATABASE_PASSWORD
+AI_DATABASE_URL, JWT_SECRET
+INTERNAL_SERVICE_TOKEN, AI_SERVICE_TOKEN
+STORAGE_ENDPOINT, STORAGE_REGION, STORAGE_BUCKET
+STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY
 ```
 
-## Dừng dịch vụ
+`AI_SERVICE_TOKEN` phải bằng `INTERNAL_SERVICE_TOKEN`. Session pooler dùng username
+`studyflow_app.<project-ref>` cho Java và `studyflow_ai.<project-ref>` trong URL Python,
+TLS bắt buộc; mật khẩu trong URL Python phải được URL-encode. Lấy đúng host từ
+**Connect → Session pooler** của project, không tự suy ra host theo vùng.
 
-- Dừng Frontend, Backend, AI API hoặc worker bằng `Ctrl+C` tại terminal tương ứng.
-- Dừng PostgreSQL nhưng giữ dữ liệu:
+`SUPABASE_DB_*` là cấu hình quản trị/chuyển dữ liệu, không thay thế các biến runtime.
+File `.env.supabase` mới sao chép từ mẫu quản trị chưa đủ để chạy nếu chưa provision
+hai role và điền phần runtime. Không dùng mật khẩu role `postgres` thay cho mật khẩu
+hai role runtime.
+
+AI vẫn cần `OPENROUTER_API_KEY` và model trong `.env` ở root hoặc môi trường của
+terminal khởi chạy. Launcher chỉ nạp các biến runtime được liệt kê ở trên; thêm key
+OpenRouter vào `.env.supabase` không khiến launcher tự chuyển key đó sang Python.
+Các biến trong môi trường tiến trình ghi đè `.env` của AI.
+
+### B2. Mỗi lần chạy — kiểm tra Supabase và dịch vụ phụ trợ
+
+Mở project trong Supabase Dashboard. Nếu project đang tạm dừng, chọn **Resume** và
+chờ hoạt động trở lại trước khi chạy Java/worker.
+
+Trên máy đã có file `.env.supabase` đầy đủ cấu hình quản trị, có thể kiểm tra chỉ đọc:
 
 ```powershell
-.\scripts\database.ps1 stop
+Set-Location "E:\DATN"
+& services/ai/.venv/Scripts/python.exe scripts/supabase_check.py --config .env.supabase
+if ($LASTEXITCODE -ne 0) {
+    throw "Supabase chua san sang; kiem tra project va cau hinh truoc khi chay service."
+}
 ```
 
-- Dừng Mailpit:
+Kết quả cần có `database=OK`, `storage=OK`. Công cụ này cần `SUPABASE_DB_*`; **không
+áp dụng trực tiếp cho file runtime-only của thành viên**. Với file runtime-only,
+kiểm tra Backend/AI và luồng đăng nhập sau khi khởi động ở B3–B5.
+
+Mailpit và dịch vụ chuyển PPTX vẫn chạy local:
 
 ```powershell
+Set-Location "E:\DATN"
 docker compose --env-file infrastructure/docker/database.defaults `
   -f infrastructure/docker/compose.database.yml `
-  stop mailpit
+  up -d --wait mailpit presentation-converter
 ```
 
-Script không xóa Docker volume. Không chạy lệnh xóa volume nếu chưa xác nhận vì thao tác đó sẽ xóa tài khoản và dữ liệu local.
+### B3. Khởi động AI API, worker và Java bằng cấu hình cloud
+
+Chạy trong một PowerShell tại root; dùng cùng terminal này để giữ các PID trả về:
+
+```powershell
+Set-Location "E:\DATN"
+$supabaseConfig = ".env.supabase"
+# May thanh vien: doi dong tren thanh ".env.supabase.runtime".
+
+$aiLaunch = & services/ai/.venv/Scripts/python.exe scripts/supabase_run.py `
+  --config $supabaseConfig --service ai | ConvertFrom-Json
+$aiLaunch
+
+$workerLaunch = & services/ai/.venv/Scripts/python.exe scripts/supabase_run.py `
+  --config $supabaseConfig --service worker | ConvertFrom-Json
+$workerLaunch
+
+$backendLaunch = & services/ai/.venv/Scripts/python.exe scripts/supabase_run.py `
+  --config $supabaseConfig --service backend | ConvertFrom-Json
+$backendLaunch
+```
+
+Launcher mở từng service ẩn, trả `service` và `launcher_pid`; không in mật khẩu/khóa.
+PID chỉ xác nhận đã tạo tiến trình, **chưa xác nhận service khởi động thành công**;
+tiếp tục kiểm tra health ở phần dưới. Không chạy lại khi tiến trình cũ còn hoạt động.
+
+Launcher dùng profile HTTP `local` cho Web trên máy nhưng datasource/Storage vẫn là
+Supabase; `local` ở đây không có nghĩa dùng database Docker. Launcher tắt Flyway,
+các bộ nạp tài khoản local và dữ liệu sinh viên thử nghiệm. Nó không chạy migration,
+không sao chép dữ liệu và không xóa volume.
+
+### B4. Terminal Web
+
+```powershell
+Set-Location "E:\DATN\apps\web"
+$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8088/api/v1"
+npm.cmd run dev -- --hostname 127.0.0.1
+```
+
+Mở **http://127.0.0.1:3000/login**. Frontend vẫn gọi Java local; không trỏ
+`NEXT_PUBLIC_API_URL` vào Supabase, Python, database hay Storage.
+
+### B5. Tài khoản demo dùng chung đã ghi nhận
+
+| Vai trò | Tài khoản | Mật khẩu demo |
+|---|---|---|
+| Giảng viên C — Kỹ thuật số | `teacher.c@ptit.edu.vn` | `StudyFlow@123` |
+| Sinh viên giữ dữ liệu demo | `student.local@stu.ptit.edu.vn` | `StudyFlow@123` |
+| Admin | `admin.local` | `StudyFlow@123` |
+
+Giảng viên A–G dùng `teacher.a@ptit.edu.vn` đến `teacher.g@ptit.edu.vn`;
+Sinh viên A–J dùng `student.a@stu.ptit.edu.vn` đến `student.j@stu.ptit.edu.vn`.
+Các tài khoản A–J không tự được ghi danh. Xem danh sách môn tại
+[Backend README](services/backend/README.md). Tài khoản/mật khẩu trên chỉ dành cho
+dữ liệu demo; đây không phải tài khoản Supabase Dashboard hoặc mật khẩu database.
+Không giả định database local mới hoặc project Supabase mới cũng có các tài khoản này.
+
+Project mới cần một lần provision/migrate được kiểm soát riêng; đọc
+[hướng dẫn Supabase](infrastructure/supabase/README.md). **Không chạy lại
+`supabase_migrate.py --apply`, restore hoặc seed để khởi động project đang có dữ liệu.**
+Nâng schema cloud do một đầu mối quản trị thực hiện, không chạy tự động ở mỗi máy.
+
+## Kiểm tra sau khi chạy — áp dụng cả A và B
+
+Chờ Java/Python khởi động xong rồi chạy ở PowerShell khác:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8088/actuator/health
+(Invoke-WebRequest http://127.0.0.1:3000/login -UseBasicParsing).StatusCode
+Invoke-RestMethod http://127.0.0.1:3001/health
+```
+
+Mong đợi Backend `status=UP`, trang login HTTP `200`, converter hoạt động.
+AI health yêu cầu Bearer token nội bộ và schema version **5**. Nhập token tương ứng
+với cách chạy đang dùng, không in token ra terminal:
+
+```powershell
+$healthToken = Read-Host "Nhap INTERNAL_SERVICE_TOKEN cua AI" -AsSecureString
+$healthCredential = New-Object System.Net.NetworkCredential("token", $healthToken)
+$aiHeaders = @{
+    Authorization = "Bearer " + $healthCredential.Password
+    "X-Request-Id" = "manual-health-check"
+    "X-Schema-Version" = "5"
+}
+try {
+    Invoke-RestMethod -Headers $aiHeaders http://127.0.0.1:8001/internal/v1/health
+} finally {
+    $aiHeaders.Clear()
+    Remove-Variable healthToken, healthCredential, aiHeaders
+}
+```
+
+Local theo mẫu dùng `studyflow-local-ai-token`; Supabase dùng token trong cấu hình
+riêng. AI cần `UP/READY`; `READY` phản ánh đủ cấu hình, không thay thế kiểm tra
+kết nối/grounding. Worker không có cổng HTTP: kiểm tra PID đang chạy và việc tài liệu
+chuyển sang READY khi upload. Không có worker thì job index có thể nằm chờ.
+
+Web đã xử lý hostname loopback để tránh lệch cookie giữa localhost/127.0.0.1;
+vẫn nên dùng thống nhất link `127.0.0.1` ở trên. Xác nhận thêm đăng nhập và F5 giữ phiên.
+
+## Dừng và đổi cách chạy
+
+- Service chạy trực tiếp trong terminal (A và Web): `Ctrl+C` ở terminal tương ứng.
+- Service Supabase chạy ẩn (B3): dùng đúng `launcher_pid` đã trả về, dừng cả cây
+  tiến trình của riêng service. Ví dụ trong chính terminal B3:
+
+```powershell
+taskkill /PID $backendLaunch.launcher_pid /T
+taskkill /PID $workerLaunch.launcher_pid /T
+taskkill /PID $aiLaunch.launcher_pid /T
+```
+
+Nếu đã đóng terminal B3, xác định PID đúng trước khi dừng; không dừng tất cả tiến
+trình `java`, `python` hoặc `node` trên máy. Nếu tiến trình không dừng được bằng
+`taskkill /T`, chỉ thêm `/F` cho đúng PID của service đó. Khi cần dừng container local:
+
+```powershell
+Set-Location "E:\DATN"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/database.ps1 stop
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/storage.ps1 stop
+docker compose --env-file infrastructure/docker/database.defaults `
+  -f infrastructure/docker/compose.database.yml `
+  stop mailpit presentation-converter
+```
+
+Không xóa Docker volume để dừng dự án. Khi chuyển A ↔ B, mở terminal mới và chạy
+đúng bộ biến của cách đó. Dữ liệu mới trên Supabase không tự về local và ngược lại;
+giữ nguyên nơi đang lưu dữ liệu nếu chưa có phương án đối soát/chuyển dữ liệu.
 
 ## Lỗi thường gặp
 
-| Lỗi | Cách xử lý |
+| Triệu chứng | Kiểm tra và xử lý |
 |---|---|
-| `npm.ps1 cannot be loaded` | Dùng `npm.cmd` thay cho `npm` trong PowerShell |
-| Backend không kết nối database | Kiểm tra Docker Desktop và chạy `.\scripts\database.ps1 status` |
-| Không nhận OTP | Kiểm tra container Mailpit và mở `http://127.0.0.1:8025` |
-| Frontend không tải được dữ liệu | Kiểm tra Java Backend tại `http://127.0.0.1:8088/actuator/health` và `NEXT_PUBLIC_API_URL` |
-| Biểu tượng Dev Tools vẫn hiện | Dừng rồi chạy lại `npm.cmd run dev`; `next.config.ts` đã tắt dev indicator |
-| Port đã được sử dụng | Kiểm tra các cổng `3000`, `8088`, `8001`, `5433`, `8025` trước khi chạy |
-| Maven lỗi với đường dẫn Unicode | Dùng `subst` như hướng dẫn ở phần Java Backend |
+| `npm.ps1 cannot be loaded` | Dùng `npm.cmd` trong PowerShell |
+| `Bạn cần đăng nhập...` ngay sau login | Dùng link 127.0.0.1, tải lại Web; kiểm tra Java `UP` và profile `local` |
+| Supabase `Tenant/User ... not found` | Kiểm tra trạng thái project, host và username có hậu tố project-ref theo Connect; không reset mật khẩu hoặc chuyển sang DB local để thử mò |
+| Supabase Storage 5xx hoặc DB không kết nối | Kiểm tra Dashboard, chờ project hoạt động; chạy lại preflight nếu dùng cấu hình quản trị |
+| Launcher trả PID nhưng Java không có health | Tiến trình có thể đã thoát; kiểm tra kết nối/schema/config, không chạy thêm bản trùng cổng |
+| `Runtime configuration is not prepared` | Thiếu các biến runtime ở B1; mẫu quản trị và mẫu runtime có mục đích khác nhau |
+| AI chưa READY hoặc thiếu key | Cấp OpenRouter key ở `.env`/môi trường AI, kiểm tra AI_DATABASE_URL, Storage và token Java/Python trùng nhau |
+| PDF chờ xử lý | Kiểm tra worker đúng database và cấu hình embedding; không chỉ chạy AI API |
+| PPTX chưa chuyển được | Kiểm tra Gotenberg cổng 3001 và bật PRESENTATION_CONVERTER_ENABLED cho Java |
+| Không thấy PDF/tài khoản demo cũ | Kiểm tra đang chọn A hay B; pull code không sao chép database hoặc PDF |
+| Không nhận OTP local | Xem Mailpit tại http://127.0.0.1:8025; đăng ký dùng đúng miền stu.ptit.edu.vn |
+| Trùng cổng | Dừng đúng tiến trình cũ ở 3000/8088/8001 trước khi chạy lại; cổng 3001 dành cho converter |
+
+## Kiểm thử khi sửa code
+
+Các kiểm thử sau dùng môi trường/fixture theo từng service; không coi Supabase
+đang dùng là database kiểm thử và không chạy seed/E2E ghi dữ liệu vào đó.
+
+```powershell
+Set-Location "E:\DATN\apps\web"
+npm.cmd test
+npm.cmd run lint
+npm.cmd exec tsc -- --noEmit --incremental false
+```
+
+```powershell
+Set-Location "E:\DATN\services\backend"
+.\mvnw.cmd test
+```
+
+```powershell
+Set-Location "E:\DATN\services\ai"
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+```
+
+Java integration test cần Docker cho PostgreSQL cách ly. Xem
+[Web tests](apps/web/tests/README.md), [Backend tests](services/backend/src/test/java/com/studyflow/README.md)
+và [AI README](services/ai/README.md) để chọn kiểm tra phù hợp.
 
 ## Tài liệu chính
 
-- [Quy tắc làm việc cho agents](AGENTS.md)
-- [Cấu trúc repository](PROJECT_STRUCTURE.md)
-- [Đặc tả hệ thống](docs/specification.md)
+- [Quy tắc agents](AGENTS.md)
+- [Đặc tả chức năng](docs/specs/README.md)
+- [Demo flow](docs/demo-flow.md)
 - [Kiến trúc](docs/architecture.md)
 - [API contract](docs/api-plan.md)
-- [Kế hoạch cơ sở dữ liệu](docs/database-plan.md)
-- [Kế hoạch Frontend](docs/frontend-implementation-plan.md)
-- [Kế hoạch Backend](docs/backend-implementation-plan.md)
-- [Kế hoạch AI](docs/ai-implementation-plan.md)
-- [Demo flow](docs/demo-flow.md)
-- [Báo cáo Chương 1–3](docs/bao-cao/README.md)
+- [Database plan](docs/database-plan.md)
+- [Web README](apps/web/README.md)
+- [Backend README](services/backend/README.md)
+- [AI README](services/ai/README.md)
+- [Docker local](infrastructure/docker/README.md)
+- [Supabase dùng chung](infrastructure/supabase/README.md)
 
-## Nguyên tắc an toàn
-
-1. Không commit `.env`, API key, token, tài liệu cá nhân, log hoặc database dump.
-2. Frontend không gọi Python, database hoặc OpenRouter trực tiếp.
-3. Java xác minh quyền trước khi cấp phạm vi tài liệu cho Python.
-4. Thiếu bằng chứng phải trả `NO_EVIDENCE`.
-5. Java là nơi duy nhất chấm Quiz và cập nhật tiến độ.
-6. Frontend chỉ hiển thị dữ liệu thật từ Java; fixtures tổng hợp chỉ được dùng trong test.
+Các file `.env`, `.env.supabase`, `.env.supabase.runtime`, key, PDF đã tải lên và
+snapshot không nằm trong Git. Chỉ đặt biến `NEXT_PUBLIC_*` dành cho Java public API
+ở Web; không đưa khóa database, Storage hoặc model lên trình duyệt.

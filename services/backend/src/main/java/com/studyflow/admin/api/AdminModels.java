@@ -17,14 +17,23 @@ public final class AdminModels {
     /** Safe account metadata. */
     public record User(UUID id, String email, String username, String fullName,
                        String role, String status, Instant createdAt,
-                       UUID subjectId, String subjectCode, String subjectName) {
+                       UUID subjectId, String subjectCode, String subjectName, boolean aiEnabled) {
+        /** Args: existing metadata constructor. Output: DTO retaining legacy enabled access; errors: none. */
+        public User(UUID id, String email, String username, String fullName, String role, String status,
+                    Instant createdAt, UUID subjectId, String subjectCode, String subjectName) {
+            this(id,email,username,fullName,role,status,createdAt,subjectId,subjectCode,subjectName,true);
+        }
         /** Args: safe identity metadata without subject. Output: DTO with no assignment; errors: none. */
         public User(UUID id, String email, String username, String fullName, String role, String status, Instant createdAt) {
             this(id, email, username, fullName, role, status, createdAt, null, null, null);
         }
     }
-    /** Only status may change. Legacy role field is explicitly rejected by the service. */
-    public record UserUpdate(String role, String status) { }
+    /** Args: optional status/AI grant; null leaves unchanged. Legacy role is rejected. Output: partial update. */
+    public record UserUpdate(String role, String status,
+            @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=com.studyflow.common.api.StrictBooleanDeserializer.class) Boolean aiEnabled) {
+        /** Args: legacy status update. Output: unchanged AI permission; errors: none. */
+        public UserUpdate(String role, String status) { this(role,status,null); }
+    }
     /** Admin-only account input; username accepts the matching full email or a legacy short name.
      * The service stores normalized email as username; password is never rendered or returned. */
     public record CreateTeacher(
@@ -33,7 +42,12 @@ public final class AdminModels {
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=254)
             @jakarta.validation.constraints.Pattern(regexp="(?:[A-Za-z0-9][A-Za-z0-9._-]{2,99}|[^\\s@]+@[^\\s@]+)") String username,
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(min=8,max=72) String password,
-            @jakarta.validation.constraints.NotNull UUID subjectId) {
+            @jakarta.validation.constraints.NotNull UUID subjectId,
+            @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=com.studyflow.common.api.StrictBooleanDeserializer.class) Boolean aiEnabled) {
+        /** Args: legacy provisioning input. Output: account input without AI grant (default false); errors: none. */
+        public CreateTeacher(String fullName,String email,String username,String password,UUID subjectId) {
+            this(fullName,email,username,password,subjectId,false);
+        }
         /** Args: none. Output: fixed redacted description; errors: none. */
         @Override public String toString() { return "CreateTeacher[password=<redacted>]"; }
     }

@@ -1,5 +1,5 @@
 /**
- * CLI args: optional frontend origin (default http://localhost:3001).
+ * CLI args: optional frontend origin (default http://localhost:3001); --feedback-only tests just feedback.
  * Input: a running Next dev server, installed Chrome, and synthetic API fixtures below.
  * Output: route/Back/reload/form smoke results; exit 0 on success, 1 on failure.
  * All /api/v1 requests are intercepted; no real accounts, files, database writes or environment files are used.
@@ -12,6 +12,10 @@ const os = require("node:os");
 const path = require("node:path");
 
 const origin = process.argv[2] || "http://localhost:3001";
+const feedbackOnly = process.argv.includes("--feedback-only");
+const adminUsersOnly = process.argv.includes("--admin-users-only");
+const adminLayoutOnly = process.argv.includes("--admin-layout-only");
+const studentDashboardOnly = process.argv.includes("--student-dashboard-only");
 const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const port = 9234;
 const timestamp = "2030-01-07T02:00:00Z";
@@ -20,6 +24,8 @@ let starts = 0;
 const unexpected = [];
 const runtimeErrors = [];
 const offering = { id: "off1", code: "FIX101", name: "Fixture course", subjectId: "sub1", subjectCode: "FIX101", subjectName: "Fixture subject", semesterId: "sem1", semesterName: "Fixture semester", teacherId: "fixture-actor", teacherName: "Fixture teacher", status: "ACTIVE", joinCodeEnabled: true, joinCodeHint: "TEST", createdAt: timestamp };
+let studentOfferingFixtures=[offering];
+let failStudentOfferingLoad=false;
 const subject = { id: "sub1", code: "FIX101", name: "Fixture subject", credits: 3, description: "Synthetic catalog", status: "ACTIVE" };
 const semester = { id: "sem1", code: "SEM1", name: "Fixture semester", academicYear: "2030-2031", startDate: "2030-01-01", endDate: "2030-06-30", status: "ACTIVE", offeringCreationEnabled: true };
 const document = { id: "doc1", title: "Fixture PDF", fileName: "fixture.pdf", fileType: "PDF", fileSize: 100, status: "READY", totalPages: 2, publishedOfferings: [{ offeringId: "off1", offeringCode: "FIX101", offeringName: "Fixture course", publishedAt: timestamp }], createdAt: timestamp };
@@ -33,8 +39,12 @@ const planWrites = [];
 const itemWrites = [];
 let rejectPlanUpdate = false;
 const items = [{ id: "item1", planId: "plan1", title: "Fixture task", description: null, type: "TASK", scheduledStart: null, scheduledEnd: null, dueAt: "2030-01-07T14:00:00Z", reminderAt: "2030-01-06T14:00:00Z", status: "TODO", completedAt: null, lateCompleted: false, createdAt: timestamp, updatedAt: timestamp }];
-const adminUser = { id: "user1", email: "fixture@example.test", username: "fixture", fullName: "Fixture user", role: "STUDENT", status: "ACTIVE", createdAt: timestamp };
+const adminUser = { id: "user1", email: "synthetic.long.student12345@stu.ptit.edu.vn", username: "synthetic.long.student12345@stu.ptit.edu.vn", fullName: "Fixture user", role: "STUDENT", status: "ACTIVE", aiEnabled: true, createdAt: timestamp };
+const teacherCreations=[];
+const catalogReads=[];
 const feedback = { id: "report1", reporterId: "user1", title: "Fixture report", content: "Synthetic report content", type: "GENERAL", status: "OPEN", resolution: null, createdAt: timestamp, updatedAt: timestamp };
+const feedbackReports = [feedback];
+let rejectFeedbackOnce = false;
 
 /** @param {unknown[]} records Synthetic records. @returns {object} Documented paginated response. */
 function page(records) { return { items: records, page: 0, size: 100, totalItems: records.length, totalPages: records.length ? 1 : 0 }; }
@@ -42,9 +52,19 @@ function page(records) { return { items: records, page: 0, size: 100, totalItems
 function fixture(endpoint, method, body) {
   if (endpoint === "/me") return { id: "fixture-actor", displayName: "Fixture actor", email: "actor@example.test", role, timeZone: "Asia/Ho_Chi_Minh" };
   if (endpoint.includes("/notifications")) return page([]);
-  if (endpoint === "/catalog/subjects") return page([subject]);
-  if (endpoint === "/catalog/semesters") return page([semester]);
-  if (endpoint === "/teacher/course-offerings" || endpoint === "/student/course-offerings") return page([offering]);
+  if (endpoint === "/catalog/subjects") { catalogReads.push(endpoint); return page([subject]); }
+  if (endpoint === "/catalog/semesters") { catalogReads.push(endpoint); return page([semester]); }
+  if (endpoint === "/teacher/subject") return subject;
+  if (/^\/(student|teacher)\/feedback-reports$/.test(endpoint) && method === "POST") {
+    assert.deepEqual(Object.keys(body).sort(), ["content", "title", "type"]);
+    const report = { ...feedback, ...body, id: `feedback-${feedbackReports.length + 1}`, reporterId: `fixture-${role}` };
+    feedbackReports.push(report);
+    return report;
+  }
+  if (endpoint === "/teacher/course-offerings") return page([offering]);
+  if (endpoint === "/student/course-offerings") return page(studentOfferingFixtures);
+  if (endpoint === "/student/daily-goal") return {date:"2030-01-07",targetPages:8,actualPages:0,pagesPercentage:0,targetQuizQuestions:10,actualQuizQuestions:0,quizPercentage:0,targetTasks:2,actualTasks:0,tasksPercentage:0,isCompleted:false};
+  if (endpoint === "/student/streak") return {currentStreak:0,longestStreak:0,lastActiveDate:null,weeklyActivity:[]};
   if (endpoint.endsWith("/enrollments") || endpoint === "/student/course-enrollments") return page([{ id: "enr1", courseOfferingId: "off1", offeringId: "off1", studentId: "user1", studentName: "Fixture student", studentEmail: "student@example.test", status: "APPROVED", requestedAt: timestamp }]);
   if (endpoint === "/teacher/documents" && method === "POST") return document;
   if (endpoint === "/teacher/documents" || endpoint === "/student/materials" || endpoint.endsWith("/materials")) return page([document]);
@@ -74,9 +94,13 @@ function fixture(endpoint, method, body) {
   if (endpoint === "/study-plans/plan1/items") { if (method === "POST") { itemWrites.push(body); const record = { ...items[0], ...body, id: `item${items.length + 1}` }; items.push(record); return record; } return page(items); }
   if (endpoint === "/study-plans/plan1/items/item1") { Object.assign(items[0], body); return items[0]; }
   if (endpoint === "/admin/users") return page([adminUser]);
+  if (endpoint === "/admin/teachers" && method === "POST") {
+    teacherCreations.push(body);
+    return {...adminUser,...body,id:"teacher1",role:"TEACHER",subjectName:subject.name};
+  }
   if (endpoint === "/admin/users/user1") { Object.assign(adminUser, body); return adminUser; }
-  if (endpoint === "/admin/feedback-reports") return page([feedback]);
-  if (endpoint === "/admin/feedback-reports/report1") { Object.assign(feedback, body); return feedback; }
+  if (endpoint === "/admin/feedback-reports") return page(feedbackReports);
+  if (endpoint.startsWith("/admin/feedback-reports/")) { const report=feedbackReports.find((item)=>endpoint.endsWith(`/${item.id}`)); Object.assign(report, body); return report; }
   if (endpoint === "/admin/course-offerings") return page([{ ...offering, approvedStudents: 1, semesterCode: "SEM1" }]);
   if (endpoint === "/admin/course-offerings/off1") return { ...offering, approvedStudents: 1, semesterCode: "SEM1" };
   if (endpoint === "/admin/subjects") return page([subject]);
@@ -124,6 +148,192 @@ async function fill(selector, value) {
   await evaluate(`(() => { const element=document.querySelector(${JSON.stringify(selector)}); const prototype=element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:element.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype,'value').set.call(element,${JSON.stringify(value)}); element.dispatchEvent(new Event(element.tagName==='SELECT'?'change':'input',{bubbles:true})); })()`);
 }
 
+/** Args: none. Input: real feedback UI and intercepted synthetic Java responses only.
+ * Output: Promise<void>; tests both senders, failed-send retry, Admin receipt and resolution.
+ * Errors: assertion/browser/API mismatch; no live database or feedback messages are used.
+ */
+async function runFeedbackFlow() {
+  for (const actor of ["STUDENT", "TEACHER"]) {
+    await visit(actor === "STUDENT" ? "/course-offerings" : "/teacher/dashboard", actor);
+    await click('button[aria-label="Gửi phản hồi hệ thống"]');
+    await waitFor("!!document.querySelector('dialog[open]')");
+    assert.equal(await evaluate("document.querySelector('dialog[open] button[type=submit]').disabled"), true);
+    const title = `Fixture feedback ${actor}`;
+    await fill("dialog[open] select", "BUG");
+    await fill("dialog[open] input", title);
+    await fill("dialog[open] textarea", "Synthetic issue steps; no real user data.");
+    rejectFeedbackOnce = actor === "STUDENT";
+    await click("dialog[open] button[type=submit]");
+    if (actor === "STUDENT") {
+      await waitFor("!!document.querySelector('dialog[open] [role=alert]')");
+      assert.equal(await evaluate("document.querySelector('dialog[open] input').value"), title);
+      await click("dialog[open] button[type=submit]");
+    }
+    await waitFor("document.querySelector('dialog[open] [role=status]')?.textContent.includes('Đã gửi phản hồi')");
+    assert.equal(feedbackReports.filter((report) => report.title === title).length, 1);
+    await evaluate("Array.from(document.querySelectorAll('dialog[open] button')).find(button => button.textContent === 'Hoàn tất').click()");
+    await waitFor("!document.querySelector('dialog[open]')");
+    console.log(`PASS ${actor} feedback form, bounded fields and confirmed submit`);
+  }
+  await visit("/admin/feedback", "ADMIN");
+  await waitFor("document.body.innerText.includes('Fixture feedback STUDENT') && document.body.innerText.includes('Fixture feedback TEACHER')");
+  assert.equal(await evaluate("!!document.querySelector('button[aria-label=\"Gửi phản hồi hệ thống\"]')"), false);
+  const submitted = feedbackReports.find((report) => report.title === "Fixture feedback STUDENT");
+  await click(`main a[href^="/admin/feedback/${submitted.id}"]`);
+  await waitFor("!!document.querySelector('main form select')");
+  await fill("main form select", "RESOLVED");
+  await fill("main form textarea", "Synthetic resolution recorded by Admin.");
+  await click("main form button");
+  await waitFor("document.body.innerText.includes('Đã cập nhật phản hồi.')");
+  assert.equal(submitted.status, "RESOLVED");
+  console.log("PASS Admin receives both roles and resolves feedback");
+  assert.deepEqual(unexpected, [], "Unconfigured API requests");
+  assert.deepEqual(runtimeErrors, [], "Browser runtime errors");
+}
+
+/** Args: none. Input: Admin fixtures only. Output: Promise<void>; verifies grant persistence,
+ * subject-bound Teacher form, responsive layout and absent Admin semester strip; errors fail CLI. */
+async function runAdminUsersFlow() {
+  await command("Emulation.setDeviceMetricsOverride",{width:1440,height:1040,deviceScaleFactor:1,mobile:false});
+  await visit("/admin/users","ADMIN");
+  await waitFor("document.body.innerText.includes('Fixture user')");
+  const filters=await evaluate("Array.from(document.querySelectorAll('main select')).map(select=>Array.from(select.options).map(option=>({value:option.value,label:option.label})))");
+  assert.deepEqual(filters,[
+    [{value:"ALL",label:"Tất cả"},{value:"STUDENT",label:"Sinh viên"},{value:"TEACHER",label:"Giảng viên"},{value:"ADMIN",label:"Quản trị viên"}],
+    [{value:"ALL",label:"Tất cả"},{value:"ACTIVE",label:"Đang hoạt động"},{value:"LOCKED",label:"Đã khóa"}],
+  ]);
+  assert.equal(await evaluate("document.querySelector('tbody tr').cells[2].textContent"),"Sinh viên");
+  assert.equal(await evaluate("!!Array.from(document.querySelectorAll('aside a, nav a')).find(link=>link.textContent.includes('Logs & Audit'))"),false);
+  for (const width of [1440,1024,390]) {
+    await command("Emulation.setDeviceMetricsOverride",{width,height:1040,deviceScaleFactor:1,mobile:width<500});
+    const geometry=await evaluate(`(() => {
+      const region=document.querySelector('[aria-label="Danh sách người dùng"]');
+      const row=region.querySelector('tbody tr');
+      const targets=[row.cells[4].querySelector('span'),row.cells[5].querySelector('span'),row.cells[7].querySelector('a')];
+      return {pageFits:document.documentElement.scrollWidth<=innerWidth,scrolls:region.scrollWidth>region.clientWidth,
+        unbroken:targets.every(element=>{const range=document.createRange();range.selectNodeContents(element);return range.getClientRects().length===1;}),
+        actionContained:row.cells[7].querySelector('a').getBoundingClientRect().right<=row.getBoundingClientRect().right};
+    })()`);
+    assert.equal(geometry.pageFits,true,`No page overflow at ${width}px`);
+    assert.equal(geometry.unbroken,true,`Status/AI/action labels must stay on one line at ${width}px`);
+    assert.equal(geometry.actionContained,true,`Edit button must stay inside its row at ${width}px`);
+    if(width<1100) assert.equal(geometry.scrolls,true,"Only the table scrolls on narrow screens");
+  }
+  await command("Emulation.setDeviceMetricsOverride",{width:1440,height:1040,deviceScaleFactor:1,mobile:false});
+  const tableImage=await command("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+  const tableArtifact=path.resolve(__dirname,"../../../.runtime/admin-users-table.png");
+  fs.mkdirSync(path.dirname(tableArtifact),{recursive:true});fs.writeFileSync(tableArtifact,Buffer.from(tableImage.data,"base64"));
+  console.log("PASS long-email users table at desktop/tablet/mobile: unbroken labels and contained action button");
+  assert.deepEqual(catalogReads,[],"Admin list must not fetch semester/subject strip data");
+  assert.equal(await evaluate("document.body.innerText.includes('Học kỳ đang hoạt động')"),false);
+  await click('a[href^="/admin/users/user1/edit"]');
+  await waitFor("!!document.querySelector('main form input[type=checkbox]')");
+  assert.equal(await evaluate("document.querySelector('main form input[type=checkbox]').checked"),true);
+  await click('main form input[type=checkbox]');
+  await click('main form button:not([type=button])');
+  await waitFor("document.body.innerText.includes('Đã cập nhật tài khoản.')");
+  assert.equal(adminUser.aiEnabled,false);
+  await command("Page.reload");
+  await waitFor("!!document.querySelector('main form input[type=checkbox]')");
+  assert.equal(await evaluate("document.querySelector('main form input[type=checkbox]').checked"),false);
+  await click('main form input[type=checkbox]');
+  await click('main form button:not([type=button])');
+  await waitFor("document.body.innerText.includes('Đã cập nhật tài khoản.')");
+  assert.equal(adminUser.aiEnabled,true);
+  console.log("PASS Admin AI revoke/grant persists across reload; no semester strip/catalog fetch");
+  await visit("/admin/users/new","ADMIN");
+  await waitFor("!!document.querySelector('select[name=subjectId] option[value=sub1]')");
+  assert.equal(await evaluate("!!document.querySelector('input[name=username]')"),false);
+  assert.equal(await evaluate("document.querySelector('input[name=aiEnabled]').checked"),false);
+  const screenshot=await command("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+  const artifact=path.resolve(__dirname,"../../../.runtime/admin-teacher-form.png");
+  fs.mkdirSync(path.dirname(artifact),{recursive:true});fs.writeFileSync(artifact,Buffer.from(screenshot.data,"base64"));
+  await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),true,"Form must fit mobile viewport");
+  await command("Emulation.setDeviceMetricsOverride",{width:1440,height:1040,deviceScaleFactor:1,mobile:false});
+  await fill('input[name=fullName]',"Synthetic Teacher");
+  await fill('input[name=email]',"teacher.new@ptit.edu.vn");
+  await fill('input[name=password]',"Synthetic123!");
+  await click('button[aria-label="Hiện mật khẩu"]');
+  assert.equal(await evaluate("document.querySelector('input[name=password]').type"),"text");
+  await fill('select[name=subjectId]',"sub1");
+  await click('input[name=aiEnabled]');
+  await click('main form button:not([type=button])');
+  await waitFor("document.body.innerText.includes('Đã tạo tài khoản Giảng viên')");
+  assert.equal(teacherCreations.length,1);
+  assert.deepEqual(teacherCreations[0],{fullName:"Synthetic Teacher",email:"teacher.new@ptit.edu.vn",username:"teacher.new@ptit.edu.vn",password:"Synthetic123!",subjectId:"sub1",aiEnabled:true});
+  assert.equal(await evaluate("!!document.querySelector('input[name=password]')"),false);
+  assert.deepEqual([...new Set(catalogReads)],["/catalog/subjects"]);
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log("PASS responsive Teacher form, email login, password toggle, subject and explicit AI grant");
+}
+
+/** Args: none. Input: eight Admin detail/form routes, synthetic API metadata.
+ * Output: Promise<void>; verifies real rendered back-link/title separation, button wrapping and viewport fit.
+ * Errors: overlap, page overflow, runtime errors or unexpected requests fail the CLI. No writes. */
+async function runAdminLayoutFlow() {
+  const routes=["/admin/users/user1/edit","/admin/users/new","/admin/feedback/report1","/admin/course-offerings/off1",
+    "/admin/catalog/subjects/new","/admin/catalog/subjects/sub1/edit","/admin/catalog/semesters/new","/admin/catalog/semesters/sem1/edit"];
+  for(const route of routes) {
+    await command("Emulation.setDeviceMetricsOverride",{width:1440,height:1040,deviceScaleFactor:1,mobile:false});
+    await visit(route,"ADMIN");
+    await waitFor("!!document.querySelector('main form, main section') && !document.querySelector('main [role=alert]')");
+    for(const width of [1440,1024,390]) {
+      await command("Emulation.setDeviceMetricsOverride",{width,height:1040,deviceScaleFactor:1,mobile:width<500});
+      const geometry=await evaluate(`(() => {
+        const heading=document.querySelector('h1');const screen=heading.closest('main');
+        const back=screen.querySelector(':scope > a');const box=back.getBoundingClientRect();
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth,gap:heading.getBoundingClientRect().top-box.bottom,
+          backHeight:box.height,buttonsFit:[...screen.querySelectorAll('form a, form button')].every(element=>{
+            const range=document.createRange();range.selectNodeContents(element);const rects=[...range.getClientRects()];
+            return rects.every(rect=>rect.top>=element.getBoundingClientRect().top && rect.bottom<=element.getBoundingClientRect().bottom);
+          })};
+      })()`);
+      assert.equal(geometry.pageFits,true,`${route} must fit ${width}px`);
+      assert.ok(geometry.gap>=12,`${route}: back link overlaps title or lacks gap (${geometry.gap}px) at ${width}px`);
+      assert.ok(geometry.backHeight>=20,`${route}: back link has no layout box`);
+      assert.equal(geometry.buttonsFit,true,`${route}: button label escapes border at ${width}px`);
+    }
+    if(route==="/admin/users/user1/edit") {
+      await command("Emulation.setDeviceMetricsOverride",{width:1440,height:1040,deviceScaleFactor:1,mobile:false});
+      const shot=await command("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+      const artifact=path.resolve(__dirname,"../../../.runtime/admin-user-edit-layout.png");
+      fs.mkdirSync(path.dirname(artifact),{recursive:true});fs.writeFileSync(artifact,Buffer.from(shot.data,"base64"));
+    }
+    console.log(`PASS Admin detail layout desktop/tablet/mobile ${route}`);
+  }
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+}
+
+/** Args: none. Input: fresh/enrolled/error Student fixtures and Teacher route.
+ * Output: Promise<void>; proves own-subject totals, no catalog leak and removed semester bars.
+ * Errors: wrong totals, fake empty state after failure or unexpected requests fail CLI. */
+async function runStudentDashboardFlow() {
+  studentOfferingFixtures=[];
+  await visit("/dashboard","STUDENT");
+  await waitFor("!!document.querySelector('section[aria-label=\"Số liệu học tập\"]')");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')).map(node=>node.textContent)"),["0 môn","0 lớp","0 PDF","0 ngày"]);
+  assert.equal(await evaluate("document.body.innerText.includes('Chưa tham gia lớp học phần')"),true);
+  assert.deepEqual(catalogReads,[],"Fresh Student must not fetch the global subject/semester catalog");
+  studentOfferingFixtures=[{...offering,materialsCount:2},{...offering,id:"off2",code:"FIX102",name:"Second class of same subject",materialsCount:3},
+    {...offering,id:"archived",name:"Archived class",subjectId:"archived-subject",status:"ARCHIVED",materialsCount:20}];
+  await command("Page.reload");
+  await waitFor("document.body.innerText.includes('Bạn đang học 1 môn trong 2 lớp')");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')).map(node=>node.textContent)"),["1 môn","2 lớp","5 PDF","0 ngày"]);
+  assert.equal(await evaluate("document.body.innerText.includes('Archived class')"),false);
+  failStudentOfferingLoad=true;
+  await command("Page.reload");
+  await waitFor("document.body.innerText.includes('Synthetic class load failure')");
+  assert.equal(await evaluate("document.body.innerText.includes('Chưa tham gia lớp học phần')"),false,"Failed API must not claim Student has zero classes");
+  assert.equal(await evaluate("document.querySelector('section[aria-label=\"Số liệu học tập\"] strong').textContent"),"Chưa tải được");
+  failStudentOfferingLoad=false;
+  await visit("/teacher/assignments","TEACHER");
+  await waitFor("document.body.innerText.includes('Fixture assignment')");
+  assert.deepEqual(catalogReads,[],"Student/Teacher topbars must not fetch semester/subject catalog");
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log("PASS fresh Student 0/0, distinct enrolled subjects, archived exclusion, honest API error and no Student/Teacher semester strip");
+}
+
 /** Args: none. Input: synthetic role fixtures and running Next app. Output: Promise<void>; exercises route separation, browser history, reload and write payloads. Errors: assertion/protocol/API mismatch fails the CLI. */
 async function run() {
   assert.ok(fs.existsSync(chromePath), "Chrome is required");
@@ -146,12 +356,21 @@ async function run() {
         const endpoint = new URL(request.url).pathname.replace(/^.*\/api\/v1/, "");
         let body = {}; try { body = JSON.parse(request.postData || "{}"); } catch { /* Multipart form contents are irrelevant to navigation fixtures. */ }
         const denyExpansion = rejectPlanUpdate && request.method === "PUT" && endpoint === "/study-plans/plan1";
-        const result = request.method === "OPTIONS" ? null : denyExpansion ? { code: "FIXTURE_RANGE_REJECTED", message: "Fixture range update rejected" } : fixture(endpoint, request.method, body);
-        await command("Fetch.fulfillRequest", { requestId, responseCode: denyExpansion ? 422 : 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: origin }, { name: "Access-Control-Allow-Credentials", value: "true" }, { name: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" }, { name: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Idempotency-Key" }], body: Buffer.from(JSON.stringify(result)).toString("base64") });
+        const feedbackPost = request.method === "POST" && /^\/(student|teacher)\/feedback-reports$/.test(endpoint);
+        const denyFeedback = feedbackPost && rejectFeedbackOnce;
+        const denyStudentOfferings = failStudentOfferingLoad && endpoint === "/student/course-offerings";
+        if (denyFeedback) rejectFeedbackOnce = false;
+        const result = request.method === "OPTIONS" ? null : denyStudentOfferings ? {code:"SERVICE_UNAVAILABLE",message:"Synthetic class load failure"} : denyExpansion ? { code: "FIXTURE_RANGE_REJECTED", message: "Fixture range update rejected" } : denyFeedback ? { code: "INVALID_FEEDBACK", message: "Synthetic feedback validation failure" } : fixture(endpoint, request.method, body);
+        await command("Fetch.fulfillRequest", { requestId, responseCode: denyStudentOfferings ? 503 : denyExpansion || denyFeedback ? 422 : feedbackPost ? 201 : 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: origin }, { name: "Access-Control-Allow-Credentials", value: "true" }, { name: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" }, { name: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Idempotency-Key" }], body: Buffer.from(JSON.stringify(result)).toString("base64") });
       }
     });
     await command("Runtime.enable"); await command("Page.enable"); await command("Fetch.enable", { patterns: [{ urlPattern: "*/api/v1/*", requestStage: "Request" }] });
     await command("Emulation.setTimezoneOverride", { timezoneId: "Asia/Ho_Chi_Minh" });
+
+    if (feedbackOnly) { await runFeedbackFlow(); return; }
+    if (adminUsersOnly) { await runAdminUsersFlow(); return; }
+    if (adminLayoutOnly) { await runAdminLayoutFlow(); return; }
+    if (studentDashboardOnly) { await runStudentDashboardFlow(); return; }
 
     await visit("/teacher/assignments");
     await waitFor("document.body.innerText.includes('Fixture assignment')");

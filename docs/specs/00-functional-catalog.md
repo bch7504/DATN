@@ -174,8 +174,10 @@ Tài liệu này mô tả chức năng theo góc nhìn người dùng: bắt đ�
 
 ### F-25 — Quản lý Subject và Semester
 
-- **Điểm vào:** Menu **Danh mục** → Môn học/Học kỳ.
-- **Luồng chính:** Danh sách → tạo/sửa/kích hoạt/ngừng hoạt động.
+- **Điểm vào:** Menu **Môn học & Học kỳ** → Môn học/Học kỳ.
+- **Môn học:** Tạo/sửa mã, tên, tín chỉ, mô tả và trạng thái ACTIVE/INACTIVE; dùng khi phân công Giảng viên và gắn lớp học phần.
+- **Học kỳ:** Tạo/sửa mã, tên, năm học, ngày bắt đầu/kết thúc, trạng thái UPCOMING/ACTIVE/CLOSED và bật/tắt cho phép mở lớp. Học kỳ CLOSED không nhận lớp mới.
+- **Xóa:** Chỉ xóa danh mục chưa được tham chiếu; không xóa lịch sử lớp để xóa môn/học kỳ.
 - **Kết quả:** Admin duy trì danh mục môn/học kỳ để phân công môn khi tạo Giảng viên và kiểm tra yêu cầu mở lớp; không giới hạn danh mục vào bảy môn local.
 
 ### F-26 — Giám sát lớp học phần
@@ -189,6 +191,8 @@ Tài liệu này mô tả chức năng theo góc nhìn người dùng: bắt đ�
 ### F-27 — Feedback, Audit và Settings
 
 - **Điểm vào:** Các menu tương ứng của Admin.
+- **Gửi phản hồi:** Student/Teacher nhấn biểu tượng hội thoại **Gửi phản hồi hệ thống** cạnh chuông trên topbar → chọn loại → nhập tiêu đề/nội dung → gửi. Lỗi giữ nội dung để sửa/thử lại; chỉ báo thành công khi Java trả report OPEN hợp lệ.
+- **Tiếp nhận:** Admin mở **Phản hồi hệ thống**, lọc chưa/đã xử lý hoặc **Làm mới** → chọn phản hồi → ghi cách xử lý và chuyển OPEN/RESOLVED. Gửi phản hồi không tự kèm PDF, hội thoại hoặc dữ liệu trang đang xem.
 - **Luồng chính:** Mở danh sách → chọn bản ghi → xem metadata và xử lý theo quyền.
 - **Quy tắc:** Audit không lưu prompt, nội dung PDF, password, token hoặc vector.
 

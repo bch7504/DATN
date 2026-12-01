@@ -29,6 +29,14 @@ Thư mục này mô tả chức năng, luồng sử dụng và các lần thay �
 
 22. [`31-local-login-cookie-hostname.md`](31-local-login-cookie-hostname.md) — sửa cookie đăng nhập khi mở Web bằng 127.0.0.1 còn Java API dùng localhost; giữ phiên sau tải lại trang
 
+23. [`32-local-and-supabase-run-guides.md`](32-local-and-supabase-run-guides.md) — tách README thành hai quy trình chạy local và dùng dữ liệu Supabase; chuẩn bị, khởi động, kiểm tra và dừng từng service
+
+24. [`33-system-feedback-and-academic-catalog.md`](33-system-feedback-and-academic-catalog.md) — biểu tượng gửi phản hồi cho Student/Teacher, Admin tiếp nhận/xử lý; làm rõ tác vụ Môn học, Học kỳ và Lớp học phần
+
+25. [`34-admin-ai-access-and-teacher-form.md`](34-admin-ai-access-and-teacher-form.md) — bỏ thanh học kỳ ở Admin, thiết kế lại form tạo giảng viên và cấp/thu hồi quyền AI theo người dùng
+
+26. [`35-admin-layout-localization-and-student-dashboard.md`](35-admin-layout-localization-and-student-dashboard.md) — sửa bố cục/Việt hóa Admin, bỏ thanh học kỳ và đếm môn sinh viên theo lớp đã tham gia; xử lý liên kết Slide chương 2
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.

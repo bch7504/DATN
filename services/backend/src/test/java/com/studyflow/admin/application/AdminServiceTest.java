@@ -101,4 +101,28 @@ class AdminServiceTest {
                 .isInstanceOf(ValidationException.class).hasMessageContaining("Không đổi vai trò");
         verifyNoInteractions(store);
     }
+
+    /** Explicit false revokes only AI, audits once and leaves account sessions intact. */
+    @Test void aiRevocationDoesNotLogOutOrLockTeacherWithActiveClasses() {
+        AdminModels.User before=new AdminModels.User(TARGET,"t@example.test","t@example.test","T",
+                "TEACHER","ACTIVE",NOW,null,null,null,true);
+        AdminModels.User after=new AdminModels.User(TARGET,"t@example.test","t@example.test","T",
+                "TEACHER","ACTIVE",NOW,null,null,null,false);
+        when(store.user(TARGET)).thenReturn(Optional.of(before),Optional.of(after));
+        assertThat(service.updateUser(ADMIN,TARGET,new AdminModels.UserUpdate(null,null,false),"req").aiEnabled()).isFalse();
+        verify(store).updateAiAccess(TARGET,false,NOW);
+        verify(store).audit(ADMIN,"USER_AI_REVOKED","USER",TARGET,"SUCCESS","req",NOW);
+        verify(store,never()).revokeRefreshTokens(any(),any());
+        verify(store,never()).updateUser(any(),any(),any(),any());
+        verify(store,never()).hasActiveTeacherClasses(any());
+    }
+
+    /** Repeated permission mutations are idempotent and do not duplicate audit events. */
+    @Test void unchangedGrantDoesNotWriteOrAudit() {
+        when(store.user(TARGET)).thenReturn(Optional.of(new AdminModels.User(TARGET,"s@example.test",
+                "s@example.test","S","STUDENT","ACTIVE",NOW,null,null,null,false)));
+        service.updateUser(ADMIN,TARGET,new AdminModels.UserUpdate(null,null,false),"req");
+        verify(store,never()).updateAiAccess(any(),org.mockito.ArgumentMatchers.anyBoolean(),any());
+        verify(store,never()).audit(any(),any(),any(),any(),any(),any(),any());
+    }
 }

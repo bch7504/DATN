@@ -35,6 +35,7 @@ public class QuizReviewController {
 
     /** Input: owner draft, replacement prompt and idempotency key. Output: NEW draft. Errors: 404/409/422/502/503. */
     @PostMapping("/{quizId}/regenerate")
+    @com.studyflow.auth.infrastructure.RequiresAiAccess
     public QuizApiModels.Draft regenerate(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID quizId,

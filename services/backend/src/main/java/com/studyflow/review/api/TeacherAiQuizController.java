@@ -27,6 +27,7 @@ public class TeacherAiQuizController {
 
     /** Input: owned class/PDF scope and explicit controls. Output: REVIEW_REQUIRED draft. Errors: 401/403/404/409/422/502/503. */
     @PostMapping("/generations")
+    @com.studyflow.auth.infrastructure.RequiresAiAccess
     public QuizApiModels.Draft generate(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody QuizApiModels.TeacherGenerateRequest request,

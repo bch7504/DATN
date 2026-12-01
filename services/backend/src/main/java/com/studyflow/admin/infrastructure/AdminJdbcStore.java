@@ -57,7 +57,7 @@ public class AdminJdbcStore {
 
     /** Args: none. Output: fixed metadata-only SELECT with nullable assigned subject; errors: none. */
     private static String userSelect() {
-        return "SELECT u.id,u.email,u.username,u.full_name,u.role,u.status,u.created_at,"
+        return "SELECT u.id,u.email,u.username,u.full_name,u.role,u.status,u.created_at,u.ai_enabled,"
                 + "s.id AS subject_id,s.code AS subject_code,s.name AS subject_name "
                 + "FROM app.users u LEFT JOIN app.subjects s ON s.id=u.teacher_subject_id";
     }
@@ -95,6 +95,12 @@ public class AdminJdbcStore {
     public int updateUser(UUID id, String role, String status, Instant now) {
         return jdbc.update("UPDATE app.users SET role = ?, status = ?, updated_at = ? WHERE id = ?",
                 role, status, Timestamp.from(now), id);
+    }
+
+    /** Args: target UUID, explicit grant and timestamp. Input: validated Student/Teacher.
+     * Output: void; changes next-request AI access, no session revocation. Errors: persistence failure. */
+    public void updateAiAccess(UUID id, boolean enabled, Instant now) {
+        jdbc.update("UPDATE app.users SET ai_enabled=?,updated_at=? WHERE id=?",enabled,Timestamp.from(now),id);
     }
 
     /** Args: account UUID and time. Output: void; revokes all still-active refresh tokens. Errors: database failures. */
@@ -327,7 +333,7 @@ public class AdminJdbcStore {
         return new AdminModels.User((UUID) rs.getObject("id"), rs.getString("email"), rs.getString("username"),
                 rs.getString("full_name"), rs.getString("role"), rs.getString("status"),
                 rs.getTimestamp("created_at").toInstant(), (UUID) rs.getObject("subject_id"),
-                rs.getString("subject_code"),rs.getString("subject_name"));
+                rs.getString("subject_code"),rs.getString("subject_name"),rs.getBoolean("ai_enabled"));
     }
 
     /** Args: JDBC row. Output: Subject DTO. Errors: SQL read failure. */

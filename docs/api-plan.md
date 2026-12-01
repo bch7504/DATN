@@ -533,11 +533,30 @@ Kho là lớp phân loại riêng của Teacher, không thay thế vòng đời 
 
 ## 6. Admin API
 
+### SPEC-34 — Quyền sử dụng AI và giao diện Admin
+
+- `User` trong danh sách/cập nhật/tạo Teacher bổ sung `aiEnabled: boolean`. Mặc định
+  giữ `true` cho tài khoản đã tồn tại; tài khoản mới có quyền `false` cho đến khi
+  Admin cấp. Admin không sử dụng quyền này.
+- `PATCH /api/v1/admin/users/{id}` nhận `{status?,aiEnabled?}` (ít nhất một trường).
+  `aiEnabled` chỉ áp dụng STUDENT/TEACHER, phải là JSON boolean; null/không gửi giữ nguyên, chuỗi/số bị từ chối 422; gửi cho ADMIN
+  trả `422 AI_ACCESS_NOT_APPLICABLE`. Role vẫn không được đổi. Đổi quyền AI ghi audit,
+  có hiệu lực ở request AI tiếp theo, không đăng xuất hoặc khóa các hoạt động học.
+- `POST /api/v1/admin/teachers` bổ sung `aiEnabled?` boolean (default false).
+  Web dùng email chuẩn hóa làm username, không yêu cầu nhập tên đăng nhập riêng.
+- Java kiểm quyền từ DB trước khi tạo hội thoại Personal Assistant, gửi prompt,
+  hỏi Tutor, sinh Quiz Student/Teacher và regenerate. Tắt quyền trả
+  `403 AI_ACCESS_DISABLED` theo error envelope trước side effect/gọi Python.
+  GET lịch sử, xem tài liệu/Note, duyệt/công bố Quiz đã có, làm/nộp bài vẫn dùng RBAC
+  hiện tại; không bị quyền AI chặn. Request đã bắt đầu trước khi thu hồi có thể hoàn tất.
+- Thanh chọn học kỳ chỉ xuất hiện ở Student/Teacher, không hiển thị hoặc tải catalog
+  cho Admin. Không đổi quyền danh mục Môn học/Học kỳ và luồng mở lớp.
+
 ### SPEC-13 — Tạo Giảng viên và phân công một môn (14/11/2026)
 
 - `POST /api/v1/admin/teachers`: chỉ Admin; body `{fullName,email,username,password,subjectId}`. Họ tên 1–100 ký tự, email hợp lệ tối đa 254 ký tự. Username input nhận email trùng email tài khoản (tối đa 254 ký tự) hoặc tên ngắn cũ 3–100 ký tự gồm chữ/số/`.`/`_`/`-` để tương thích form; username lưu/trả về luôn bằng email chuẩn hóa. Gửi username dạng email khác email tài khoản trả `422 INVALID_TEACHER_ACCOUNT`. Password ít nhất 8 ký tự, tối đa 72 byte UTF-8 và không được ghi log; subjectId là UUID của môn ACTIVE. Role luôn là TEACHER, trạng thái ACTIVE; không nhận role từ client. Trả `201 User`, không trả mật khẩu/hash. Tạo tài khoản, gắn đúng một môn và ghi audit trong một transaction. Lỗi `401|403`, `404 SUBJECT_NOT_FOUND`, `409 ACCOUNT_IDENTIFIER_EXISTS|SUBJECT_INACTIVE`, `422 INVALID_TEACHER_ACCOUNT`.
 - `User` bổ sung `subjectId`, `subjectCode`, `subjectName` (nullable với tài khoản không được phân công). Một Giảng viên có đúng một môn phụ trách; có thể mở nhiều nhóm lớp của môn đó. Không giới hạn danh mục hệ thống ở bảy môn và không ép một môn chỉ có một giảng viên.
-- `PATCH /api/v1/admin/users/{id}` chỉ cập nhật `{status}`; gửi role bị từ chối `422 ROLE_CHANGE_NOT_ALLOWED`, kể cả gọi trực tiếp API. Không nâng tài khoản Student thành Teacher qua màn Chỉnh sửa.
+- `PATCH /api/v1/admin/users/{id}` cập nhật `{status?,aiEnabled?}` theo SPEC-34; gửi role bị từ chối `422 ROLE_CHANGE_NOT_ALLOWED`, kể cả gọi trực tiếp API. Không nâng tài khoản Student thành Teacher qua màn Chỉnh sửa.
 - `GET /api/v1/teacher/subject`: chỉ Teacher ACTIVE; trả `200 Subject` được phân công; `409 TEACHER_SUBJECT_NOT_ASSIGNED` nếu tài khoản cũ chưa được gắn môn. Không nhận teacherId từ client.
 - Yêu cầu mở lớp chỉ được gửi/duyệt cho môn đã phân công. Java kiểm tra ở cả submit, approve và tạo lớp; ngoài môn trả `403 TEACHER_SUBJECT_MISMATCH`. Form Teacher hiển thị môn phụ trách cố định theo API, vẫn chọn học kỳ và đề xuất mã/tên nhóm lớp; Admin tiếp tục duyệt yêu cầu mở lớp.
 - Thay đổi này thay quy tắc nhập môn tự do của SPEC-12 và luồng đổi role cũ. Các internal AI API không thay đổi.
@@ -548,8 +567,8 @@ Mọi route dưới `/api/v1/admin/**` yêu cầu JWT role `ADMIN`, trả `401 U
 | Method | Endpoint | Input và output thành công | Lỗi nghiệp vụ |
 |---|---|---|---|
 | GET | `/api/v1/admin/dashboard` | `200 {users,students,teachers,activeOfferings,pendingEnrollments,publishedDocuments,openFeedbackReports}` | — |
-| GET | `/api/v1/admin/users?role=&status=&page=&size=` | `200` page User `{id,email,username,fullName,role,status,createdAt,subjectId,subjectCode,subjectName}`; lọc tùy chọn `STUDENT|TEACHER|ADMIN`, `ACTIVE|LOCKED` | `422 INVALID_FILTER` |
-| PATCH | `/api/v1/admin/users/{id}` | `{status}`; `200` User; đổi trạng thái thu hồi refresh token và access JWT cũ bị từ chối từ request kế tiếp; role chỉ đọc | `404 USER_NOT_FOUND`, `409 SELF_ACCOUNT_CHANGE|TEACHER_HAS_ACTIVE_CLASSES`, `422 INVALID_USER_UPDATE|ROLE_CHANGE_NOT_ALLOWED` |
+| GET | `/api/v1/admin/users?role=&status=&page=&size=` | `200` page User `{id,email,username,fullName,role,status,createdAt,subjectId,subjectCode,subjectName,aiEnabled}`; lọc tùy chọn `STUDENT|TEACHER|ADMIN`, `ACTIVE|LOCKED` | `422 INVALID_FILTER` |
+| PATCH | `/api/v1/admin/users/{id}` | `{status?,aiEnabled?}`; `200` User có aiEnabled boolean; đổi trạng thái thu hồi phiên, đổi quyền AI không đăng xuất; role chỉ đọc | `404 USER_NOT_FOUND`, `409 SELF_ACCOUNT_CHANGE|TEACHER_HAS_ACTIVE_CLASSES`, `422 INVALID_USER_UPDATE|ROLE_CHANGE_NOT_ALLOWED` |
 | GET | `/api/v1/admin/subjects?page=&size=` | `200` page Subject `{id,code,name,credits,description,status}` | — |
 | POST | `/api/v1/admin/subjects` | `{code,name,credits,description?,status?}`; `201` Subject, status mặc định `ACTIVE` | `409 SUBJECT_CODE_EXISTS`, `422 INVALID_SUBJECT` |
 | PATCH | `/api/v1/admin/subjects/{id}` | `{code?,name?,credits?,description?,status?}`; `200` Subject | `404 SUBJECT_NOT_FOUND`, `409 SUBJECT_CODE_EXISTS`, `422 INVALID_SUBJECT` |
@@ -568,7 +587,9 @@ Mọi route dưới `/api/v1/admin/**` yêu cầu JWT role `ADMIN`, trả `401 U
 | GET | `/api/v1/admin/system-settings` | `200 {registrationEnabled:boolean}`; chỉ gồm cấu hình cho phép thay đổi lúc chạy | — |
 | PATCH | `/api/v1/admin/system-settings` | `{registrationEnabled:boolean}`; `200` settings; thay đổi có hiệu lực cho lượt đăng ký kế tiếp | `422 INVALID_SETTING` |
 
-`POST /api/v1/student/feedback-reports` và `POST /api/v1/teacher/feedback-reports` nhận `{type,title,content}`; `201` report `OPEN` của chính tài khoản, giới hạn lần lượt 30/200/10000 ký tự, lỗi `422 INVALID_FEEDBACK`. Admin chỉ xử lý, không tạo hoặc sửa nội dung báo cáo. Mỗi thao tác Admin thay đổi dữ liệu ghi một `system_logs` record trong cùng giao dịch, chỉ chứa actor/action/target/status/trace an toàn. Subject/Semester có lớp tham chiếu không được xóa vật lý. Admin không có endpoint tạo/phân công Teacher cho Course Offering và không cần approve lớp.
+`POST /api/v1/student/feedback-reports` và `POST /api/v1/teacher/feedback-reports` nhận `{type,title,content}`; `201` report `OPEN` của chính tài khoản, giới hạn lần lượt 30/200/10000 ký tự sau khi trim, lỗi `401/403`, `422 INVALID_FEEDBACK`. Reporter lấy từ JWT, không nhận reporterId/role/status từ form. Biểu tượng **Gửi phản hồi hệ thống** ở topbar Student/Teacher mở form; giao diện cung cấp GENERAL (phản hồi chung), BUG (báo lỗi), SUGGESTION (đề xuất), dùng nguyên contract hiện có. Không tự đính kèm đường dẫn, file hay dữ liệu hội thoại. Không tải dữ liệu phản hồi lúc khởi động trang; chỉ gửi khi người dùng xác nhận. Frontend kiểm schema kết quả OPEN, không hiển thị thành công với payload thiếu thông tin; lỗi client `INVALID_FEEDBACK_RESPONSE` không thay đổi error envelope hoặc HTTP status Java.
+
+Admin nhận qua `/admin/feedback`, lọc OPEN/RESOLVED, nhấn **Làm mới** để tải lại danh sách và mở chi tiết để ghi kết quả xử lý. RESOLVED bắt buộc resolution 1–1000 ký tự; OPEN có thể để resolution rỗng. Admin chỉ xử lý, không tạo hoặc sửa nội dung báo cáo. Mỗi thao tác Admin thay đổi dữ liệu ghi một `system_logs` record trong cùng giao dịch, chỉ chứa actor/action/target/status/trace an toàn. Subject/Semester có lớp tham chiếu không được xóa vật lý. Admin không tạo hoặc phân công lại Teacher trực tiếp cho Course Offering; việc duyệt yêu cầu mở lớp theo contract course-opening-requests đã ghi ở trên.
 
 ## 7. Internal Java → Python API
 

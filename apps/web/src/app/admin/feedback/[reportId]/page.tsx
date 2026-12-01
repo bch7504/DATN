@@ -6,7 +6,7 @@ import Link from "next/link";
 import { adminApi } from "@/lib/api-client";
 import { findAdminRecord } from "@/lib/admin-detail";
 import type { AdminFeedback, AdminFeedbackStatus } from "@/types/admin";
-import { AdminHeader, adminDate, adminErrorMessage, adminInput, adminPrimaryButton, adminSecondaryButton } from "@/components/admin/admin-ui";
+import { AdminHeader, adminLabel, adminDate, adminErrorMessage, adminInput, adminPrimaryButton, adminSecondaryButton } from "@/components/admin/admin-ui";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 
@@ -53,7 +53,7 @@ export default function AdminFeedbackDetailPage(): ReactElement {
     {error && <ErrorAlert message={error} />}
     {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Đã cập nhật phản hồi.</p>}
     {!loading && report && <form onSubmit={(event) => void save(event)} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div><h2 className="text-xl font-bold text-slate-900">{report.title}</h2><p className="mt-1 text-xs text-slate-500">{report.type} · {adminDate(report.createdAt)}</p><p className="mt-4 whitespace-pre-wrap break-words text-sm text-slate-700">{report.content}</p></div>
+      <div><h2 className="text-xl font-bold text-slate-900">{report.title}</h2><p className="mt-1 text-xs text-slate-500">{adminLabel(report.type)} · {adminDate(report.createdAt)}</p><p className="mt-4 whitespace-pre-wrap break-words text-sm text-slate-700">{report.content}</p></div>
       <label className="block text-sm font-semibold">Trạng thái<select value={status} onChange={(event) => setStatus(event.target.value as AdminFeedbackStatus)} className={`mt-1 ${adminInput}`}><option value="OPEN">Chưa xử lý</option><option value="RESOLVED">Đã xử lý</option></select></label>
       <label className="block text-sm font-semibold">Cách xử lý<textarea rows={5} value={resolution} onChange={(event) => setResolution(event.target.value)} className={`mt-1 ${adminInput}`} placeholder="Ghi lại kết quả xử lý nếu có" /></label>
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><Link href="/admin/feedback" className={adminSecondaryButton}>Về danh sách</Link><button disabled={busy} className={adminPrimaryButton}>{busy ? "Đang lưu..." : "Lưu xử lý"}</button></div>

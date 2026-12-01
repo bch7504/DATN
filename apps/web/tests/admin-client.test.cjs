@@ -6,6 +6,25 @@ const base = "http://java.test/api/v1";
 const page = (items) => ({ items, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 
+test("Admin AI grants accept explicit false, whitelist mutations and propagate authorization errors", async () => {
+  const calls=[];
+  const client=loadApiClient(async(url,options)=>{
+    const body=JSON.parse(options.body); calls.push(body);
+    return json({id:"student-1",role:"STUDENT",status:"ACTIVE",aiEnabled:body.aiEnabled});
+  },base);
+  const revoked=await client.adminApi.updateUser("student-1",{aiEnabled:false,unexpected:"ignored"});
+  assert.equal(typeof revoked.aiEnabled,"boolean"); assert.equal(revoked.aiEnabled,false);
+  const granted=await client.adminApi.updateUser("student-1",{aiEnabled:true});
+  assert.equal(granted.aiEnabled,true);
+  assert.deepEqual(calls,[{aiEnabled:false},{aiEnabled:true}]);
+  for(const patch of [{},{aiEnabled:"true"},{aiEnabled:null},{status:"OTHER"}]) {
+    assert.throws(()=>client.adminApi.updateUser("student-1",patch),error=>error.code==="INVALID_USER_UPDATE");
+  }
+  assert.equal(calls.length,2);
+  const forbidden=loadApiClient(async()=>json({code:"FORBIDDEN",message:"Admin required"},403),base);
+  await assert.rejects(forbidden.adminApi.updateUser("student-1",{aiEnabled:true}),error=>error.status===403);
+});
+
 test("Admin provisions one subject-bound Teacher through Java and cannot change account roles", async () => {
   const calls=[];
   const input={fullName:"Synthetic Teacher",email:"teacher@example.test",username:"teacher.test",password:"Synthetic123!",subjectId:"subject-1"};

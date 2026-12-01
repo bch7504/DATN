@@ -51,8 +51,9 @@ public class AdminController {
             @RequestParam(required = false) String status, @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) { return service.users(role, status, page, size); }
 
-    /** Args: Admin JWT, target UUID, optional role/status and trace. Output: 200 updated account.
-     * Errors: 401/403/404/409/422; revokes previous sessions on change. */
+    /** Args: Admin JWT, target UUID, optional status/aiEnabled (null unchanged), rejected role and trace.
+     * Output: 200 safe User with boolean aiEnabled. Errors: 401/403/404/409/422;
+     * status changes revoke sessions, AI-only changes preserve sessions and affect the next AI request. */
     @PatchMapping("/users/{id}")
     public AdminModels.User updateUser(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             @RequestBody AdminModels.UserUpdate body, HttpServletRequest request) {

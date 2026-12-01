@@ -29,6 +29,7 @@ public class StudentQuizGenerationController {
 
     /** Input: owner-scoped Personal PDF IDs, prompt and idempotency key. Output: HTTP 200 REVIEW_REQUIRED draft. Errors: 401/403/404/409/422/502/503. */
     @PostMapping
+    @com.studyflow.auth.infrastructure.RequiresAiAccess
     public QuizApiModels.Draft create(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody QuizApiModels.CreateRequest request,

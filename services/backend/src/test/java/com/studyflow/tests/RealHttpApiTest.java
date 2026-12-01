@@ -671,8 +671,25 @@ class RealHttpApiTest {
         String report = expect(send("POST", "/api/v1/student/feedback-reports", student,
                 Map.of("type", "BUG", "title", "Synthetic feedback", "content", "Isolated test")), 201)
                 .path("id").asText();
-        expect(send("PATCH", "/api/v1/admin/feedback-reports/" + report, admin,
+        JsonNode teacherReport = expect(send("POST", "/api/v1/teacher/feedback-reports", teacher,
+                Map.of("type", "SUGGESTION", "title", "Synthetic Teacher feedback", "content", "Isolated Teacher test")), 201);
+        assertThat(teacherReport.path("status").asText()).isEqualTo("OPEN");
+        assertThat(teacherReport.path("reporterId").asText())
+                .isEqualTo(expect(send("GET", "/api/v1/me", teacher, null), 200).path("id").asText());
+        JsonNode queue = expect(send("GET", "/api/v1/admin/feedback-reports?status=OPEN", admin, null), 200);
+        assertThat(queue.path("items").findValuesAsText("id"))
+                .contains(report, teacherReport.path("id").asText());
+        expect(send("POST", "/api/v1/teacher/feedback-reports", student,
+                Map.of("type", "BUG", "title", "Wrong role", "content", "Isolated test")), 403);
+        expect(send("GET", "/api/v1/admin/feedback-reports", teacher, null), 403);
+        expect(send("POST", "/api/v1/student/feedback-reports", null,
+                Map.of("type", "BUG", "title", "No session", "content", "Isolated test")), 401);
+        expect(send("POST", "/api/v1/student/feedback-reports", student,
+                Map.of("type", "BUG", "title", " ", "content", "Isolated test")), 422);
+        JsonNode resolvedReport = expect(send("PATCH", "/api/v1/admin/feedback-reports/" + report, admin,
                 Map.of("status", "RESOLVED", "resolution", "Synthetic resolution")), 200);
+        assertThat(resolvedReport.path("status").asText()).isEqualTo("RESOLVED");
+        assertThat(resolvedReport.path("resolution").asText()).isEqualTo("Synthetic resolution");
         assertThat(expect(send("GET", "/api/v1/admin/system-logs", admin, null), 200)
                 .path("totalItems").asLong()).isGreaterThan(0);
 
@@ -1000,6 +1017,8 @@ class RealHttpApiTest {
         Instant now = Instant.now();
         users.save(new UserAccount(UUID.randomUUID(), username + "@ptit.edu.vn", username,
                 passwords.encode(PASSWORD), "QA " + role.name(), "Asia/Ho_Chi_Minh", role, UserStatus.ACTIVE, now, now, now));
+        // Explicit fixture grant; production registration keeps the migration default false.
+        jdbc.update("UPDATE app.users SET ai_enabled=true WHERE username=?",username);
         var response = send("POST", "/api/v1/auth/login", null, Map.of("identifier", username, "password", PASSWORD));
         expect(response, 204);
         return cookies(response);
@@ -1071,6 +1090,8 @@ class RealHttpApiTest {
         assertThat(created.path("role").asText()).isEqualTo("TEACHER");
         assertThat(created.path("username").asText()).isEqualTo(username+"@example.test");
         assertThat(created.path("subjectId").asText()).isEqualTo(subjectId.toString());
+        assertThat(created.path("aiEnabled").isBoolean()).isTrue();
+        assertThat(created.path("aiEnabled").asBoolean()).isFalse();
         assertThat(created.has("password")).isFalse();assertThat(created.has("passwordHash")).isFalse();
         expect(send("POST","/api/v1/admin/teachers",admin,input),409);
         expect(send("POST","/api/v1/admin/teachers",admin,Map.of("fullName","T","email","invalid","username","x","password","short","subjectId",subjectId)),422);
@@ -1082,6 +1103,57 @@ class RealHttpApiTest {
         JsonNode proposal=expect(send("POST","/api/v1/teacher/course-opening-requests",session,Map.of("subjectCode","QA-HTTP","subjectName","Synthetic subject","credits",3,"semesterId",semesterId,"code",username.toUpperCase(Locale.ROOT))),201);
         expect(send("POST","/api/v1/admin/course-opening-requests/"+proposal.path("id").asText()+"/approve",admin,Map.of("subjectId",UUID.randomUUID())),403);
         expect(send("POST","/api/v1/admin/course-opening-requests/"+proposal.path("id").asText()+"/approve",admin,Map.of("subjectId",subjectId)),200);
+    }
+
+    /** Args: none. Input: synthetic Student/Teacher sessions and isolated PostgreSQL.
+     * Output: void; verifies live grant/revocation, six AI gates, unchanged learning/history and audit.
+     * Errors: any unexpected response, provider side effect or identity leak fails the scenario. */
+    @Test void adminAiGrantsApplyImmediatelyWithoutBlockingStudy() throws Exception {
+        String fresh=seedAndLogin("qa-ai-"+UUID.randomUUID().toString().substring(0,8),UserRole.STUDENT);
+        UUID id=UUID.fromString(expect(send("GET","/api/v1/me",fresh,null),200).path("id").asText());
+        UUID teacherId=UUID.fromString(expect(send("GET","/api/v1/me",teacher,null),200).path("id").asText());
+        UUID adminId=UUID.fromString(expect(send("GET","/api/v1/me",admin,null),200).path("id").asText());
+        UUID doc=seedReadyPersonalDocument(id);
+        String conversation=expect(send("POST","/api/v1/student/chat/conversations",fresh,
+                Map.of("selectedDocumentIds",List.of(doc))),201).path("id").asText();
+        String userPath="/api/v1/admin/users/"+id;
+        expect(send("PATCH",userPath,null,Map.of("aiEnabled",false)),401);
+        expect(send("PATCH",userPath,fresh,Map.of("aiEnabled",true)),403);
+        expect(send("PATCH",userPath,teacher,Map.of("aiEnabled",true)),403);
+        expect(send("PATCH",userPath,admin,Map.of()),422);
+        expect(send("PATCH",userPath,admin,Map.of("aiEnabled","invalid")),422);
+        expect(send("PATCH",userPath,admin,Map.of("aiEnabled","true")),422);
+        expect(send("PATCH",userPath,admin,Map.of("aiEnabled",1)),422);
+        expect(send("PATCH","/api/v1/admin/users/"+adminId,admin,Map.of("aiEnabled",true)),422);
+        JsonNode revoked=expect(send("PATCH",userPath,admin,Map.of("aiEnabled",false)),200);
+        assertThat(revoked.path("aiEnabled").isBoolean()).isTrue();
+        assertThat(revoked.path("aiEnabled").asBoolean()).isFalse();
+        int calls=org.mockito.Mockito.mockingDetails(ai).getInvocations().size();
+        for(String path:List.of("/api/v1/student/chat/conversations",
+                "/api/v1/student/chat/conversations/"+conversation+"/messages",
+                "/api/v1/student/materials/"+doc+"/pages/1/tutor",
+                "/api/v1/quizzes","/api/v1/review/quizzes/"+UUID.randomUUID()+"/regenerate")) {
+            assertThat(expect(send("POST",path,fresh,Map.of()),403).path("code").asText()).isEqualTo("AI_ACCESS_DISABLED");
+        }
+        assertThat(org.mockito.Mockito.mockingDetails(ai).getInvocations().size()).isEqualTo(calls);
+        expect(send("GET","/api/v1/me",fresh,null),200);
+        expect(send("GET","/api/v1/personal-documents",fresh,null),200);
+        expect(send("GET","/api/v1/student/chat/conversations/"+conversation,fresh,null),200);
+        JsonNode granted=expect(send("PATCH",userPath,admin,Map.of("aiEnabled",true)),200);
+        assertThat(granted.path("aiEnabled").asBoolean()).isTrue();
+        expect(send("POST","/api/v1/student/chat/conversations",fresh,Map.of("selectedDocumentIds",List.of(doc))),201);
+        assertThat(expect(send("GET","/api/v1/admin/users?role=STUDENT&size=100",admin,null),200)
+                .path("items").findValuesAsText("id")).contains(id.toString());
+        try {
+            expect(send("PATCH","/api/v1/admin/users/"+teacherId,admin,Map.of("aiEnabled",false)),200);
+            assertThat(expect(send("POST","/api/v1/teacher/quizzes/generations",teacher,Map.of()),403)
+                    .path("code").asText()).isEqualTo("AI_ACCESS_DISABLED");
+            expect(send("GET","/api/v1/teacher/course-offerings",teacher,null),200);
+        } finally {
+            expect(send("PATCH","/api/v1/admin/users/"+teacherId,admin,Map.of("aiEnabled",true)),200);
+        }
+        assertThat(expect(send("GET","/api/v1/admin/system-logs?action=USER_AI_REVOKED",admin,null),200)
+                .path("totalItems").asLong()).isGreaterThan(0);
     }
 
     /** Synthetic PDF management preserves bytes/index identity and enforces owner-scoped atomic moves. */

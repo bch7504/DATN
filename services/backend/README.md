@@ -74,6 +74,15 @@ Migration V32 thêm `users.teacher_subject_id` và chuyển kho SUBJECT cũ thà
 
 ## Chạy local
 
+### Quyền sử dụng AI (SPEC-34)
+
+V34 thêm `app.users.ai_enabled`: tài khoản hiện có giữ quyền, tài khoản mới mặc định
+chưa được cấp. Admin cập nhật qua `PATCH /admin/users/{id}` hoặc cấp ngay khi tạo
+Teacher. Java kiểm DB ở request Personal Assistant/Tutor/sinh và regenerate Quiz;
+thiếu quyền trả `403 AI_ACCESS_DISABLED`. Lịch sử, xem tài liệu, Note, duyệt Quiz và
+làm/nộp bài không bị chặn. Quyền AI đổi không thu hồi phiên; cập nhật status vẫn
+giữ luật thu hồi phiên hiện có. Contract: `docs/api-plan.md`, SPEC-34.
+
 1. Chuẩn bị PostgreSQL và cấu hình `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`.
 2. Cấu hình `JWT_SECRET` tối thiểu 32 byte.
 3. Cấu hình SMTP qua `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` để gửi OTP đăng ký và thông báo cho email sinh viên đã đăng ký. Không đưa mật khẩu ứng dụng vào Git.

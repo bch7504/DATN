@@ -34,6 +34,7 @@ public class StudentCourseMaterialTutorController {
      * NO_EVIDENCE. Errors: 401/403/404/409/422, 502 invalid AI citation, 503 unavailable AI.
      */
     @PostMapping("/{documentId}/pages/{pageNumber}/tutor")
+    @com.studyflow.auth.infrastructure.RequiresAiAccess
     public CourseMaterialTutorResponse ask(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID documentId,

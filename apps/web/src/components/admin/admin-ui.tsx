@@ -18,15 +18,33 @@ export function adminDate(value: string | null | undefined): string {
 /** Args: heading, description, optional action. Input: Admin page metadata. Output: heading UI; no side effects. Errors: none. */
 export function AdminHeader({ title, description, action }: { title: string; description: string; action?: ReactNode }): React.JSX.Element {
   return <div className="flex flex-wrap items-end justify-between gap-3">
-    <div><h1 className="text-2xl font-extrabold text-slate-900">{title}</h1><p className="mt-1 text-sm text-slate-500">{description}</p></div>
+    <div className="min-w-0"><h1 className="break-words text-2xl font-extrabold text-slate-900">{title}</h1><p className="mt-1 text-sm text-slate-500">{description}</p></div>
     {action}
   </div>;
 }
 
-const STATUS_LABELS: Record<string, string> = {
+const ADMIN_LABELS: Record<string, string> = {
   ACTIVE: "Đang hoạt động", INACTIVE: "Ngừng dùng", LOCKED: "Đã khóa", ARCHIVED: "Lưu trữ",
   UPCOMING: "Sắp diễn ra", CLOSED: "Đã đóng", OPEN: "Chưa xử lý", RESOLVED: "Đã xử lý",
+  STUDENT: "Sinh viên", TEACHER: "Giảng viên", ADMIN: "Quản trị viên",
+  PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", REJECTED: "Đã từ chối",
+  GENERAL: "Phản hồi chung", BUG: "Báo lỗi hệ thống", SUGGESTION: "Đề xuất cải tiến",
+  SUCCESS: "Thành công", FAILED: "Thất bại", FAILURE: "Thất bại", ERROR: "Lỗi",
+  USER: "Tài khoản", SUBJECT: "Môn học", SEMESTER: "Học kỳ", COURSE_OFFERING: "Lớp học phần",
+  COURSE_OPENING_REQUEST: "Yêu cầu mở lớp", FEEDBACK: "Phản hồi", FEEDBACK_REPORT: "Phản hồi",
+  SYSTEM_SETTING: "Cài đặt hệ thống", SYSTEM_SETTINGS: "Cài đặt hệ thống",
+  USER_UPDATED: "Cập nhật tài khoản", TEACHER_CREATED: "Tạo tài khoản giảng viên",
+  USER_AI_GRANTED: "Cấp quyền sử dụng AI", USER_AI_REVOKED: "Thu hồi quyền sử dụng AI",
+  SUBJECT_CREATED: "Thêm môn học", SUBJECT_UPDATED: "Cập nhật môn học", SUBJECT_DELETED: "Xóa môn học",
+  SEMESTER_CREATED: "Thêm học kỳ", SEMESTER_UPDATED: "Cập nhật học kỳ", SEMESTER_DELETED: "Xóa học kỳ",
+  COURSE_OPENING_APPROVED: "Duyệt yêu cầu mở lớp", COURSE_OPENING_REJECTED: "Từ chối yêu cầu mở lớp",
+  COURSE_OFFERING_LOCKED: "Khóa lớp học phần", COURSE_OFFERING_ARCHIVED: "Lưu trữ lớp học phần",
+  FEEDBACK_UPDATED: "Xử lý phản hồi", SYSTEM_SETTINGS_UPDATED: "Cập nhật cài đặt hệ thống",
 };
+
+/** Args: Java enum/audit code. Input: unchanged API value. Output: Vietnamese display label;
+ * unknown server/custom codes remain identifiable. Errors: none; never changes request values. */
+export function adminLabel(code: string): string { return ADMIN_LABELS[code] ?? code; }
 
 /** Args: status code. Input: Java enum. Output: color-coded status label. Errors: unknown status shown verbatim. */
 export function AdminStatus({ status }: { status: string }): React.JSX.Element {
@@ -35,7 +53,7 @@ export function AdminStatus({ status }: { status: string }): React.JSX.Element {
     : status === "OPEN" || status === "UPCOMING"
       ? "border-amber-200 bg-amber-50 text-amber-700"
       : "border-slate-200 bg-slate-50 text-slate-600";
-  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${color}`}>{STATUS_LABELS[status] ?? status}</span>;
+  return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${color}`}>{adminLabel(status)}</span>;
 }
 
 /** Args: Java pagination metadata and page setter. Input: a 0-based page. Output: navigation controls; invokes onChange. Errors: none. */
@@ -73,9 +91,10 @@ export function AdminConfirmDialog({ title, message, confirmLabel, onCancel, onC
   </AdminModal>;
 }
 
-export const adminPrimaryButton = "rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50";
-export const adminSecondaryButton = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+// Inline-flex gives links a complete layout box; padding cannot overlap adjacent titles or table rows.
+export const adminPrimaryButton = "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50";
+export const adminSecondaryButton = "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 export const adminInput = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100";
 export const adminTable = "min-w-full text-left text-sm";
-export const adminTh = "border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold uppercase text-slate-500";
+export const adminTh = "whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold uppercase text-slate-500";
 export const adminTd = "border-b border-slate-100 px-4 py-3 text-slate-700";

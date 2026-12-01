@@ -1,5 +1,6 @@
 import { getApiUrl } from "./env";
 import type { CreateTeacherInput } from "@/types/admin";
+import type { FeedbackInput, FeedbackReport, FeedbackReporterRole } from "@/types/feedback";
 import type { OpeningRequest, SubmitOpeningRequest, ApproveOpeningRequest } from "@/types/course-opening";
 import { User, LoginRequest, RegisterRequest, RegistrationStatusResponse, VerifyRegistrationRequest, ResendVerificationRequest, } from "@/types/auth";
 import { ApiErrorEnvelope, PaginatedList } from "@/types/api";
@@ -557,9 +558,42 @@ export const authApi = {
         return apiFetch<User>("/me", { method: "GET" });
     }
 };
-/**
- * Shared Catalog API (docs/api-plan.md Section 3)
- */
+/** Role-scoped feedback intake through Java; reporter identity stays server-owned. */
+export const feedbackApi = {
+    /**
+     * Args: current Student/Teacher role and required type/title/content (30/200/10000 characters).
+     * Input: authenticated browser session; reporter identity is never accepted from the form.
+     * Output: persisted OPEN report after Java returns HTTP 201; inserts one feedback report.
+     * Errors: 403 for an unsupported role, 422 INVALID_FEEDBACK for invalid fields,
+     * 502 INVALID_FEEDBACK_RESPONSE for a malformed success payload,
+     * or the Java authentication/validation/network error. No fabricated success or transport retry.
+     */
+    async submit(role: FeedbackReporterRole, input: FeedbackInput): Promise<FeedbackReport> {
+        if (role !== "STUDENT" && role !== "TEACHER") {
+            throw new ApiClientError(403, { code: "FORBIDDEN", message: "Chỉ sinh viên và giảng viên được gửi phản hồi tại đây." });
+        }
+        const payload = {
+            type: typeof input?.type === "string" ? input.type.trim() : "",
+            title: typeof input?.title === "string" ? input.title.trim() : "",
+            content: typeof input?.content === "string" ? input.content.trim() : ""
+        };
+        if (!payload.type || payload.type.length > 30 || !payload.title || payload.title.length > 200 || !payload.content || payload.content.length > 10000) {
+            throw new ApiClientError(422, { code: "INVALID_FEEDBACK", message: "Nhập loại phản hồi, tiêu đề tối đa 200 ký tự và nội dung tối đa 10.000 ký tự." });
+        }
+        const report = await apiFetch<FeedbackReport>(`/${role.toLowerCase()}/feedback-reports`, {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+        if (!report || report.status !== "OPEN" || report.resolution !== null ||
+            [report.id, report.reporterId, report.type, report.title, report.content, report.createdAt, report.updatedAt]
+                .some((value) => typeof value !== "string" || !value.trim())) {
+            throw new ApiClientError(502, { code: "INVALID_FEEDBACK_RESPONSE", message: "Chưa xác nhận được phản hồi đã lưu. Vui lòng kiểm tra lại với quản trị viên trước khi gửi lại." });
+        }
+        return report;
+    }
+};
+
+/** Shared Catalog API (docs/api-plan.md Section 3). */
 export const catalogApi = {
     async getSubjects(): Promise<Subject[]> {
         const res = await apiFetch<PaginatedList<Subject> | Subject[]>("/catalog/subjects?status=ACTIVE");
@@ -978,11 +1012,16 @@ export const adminApi = {
         if (status) query.set("status", status);
         return adminPaged<AdminUser>("/admin/users", query);
     },
-    /** Args: User ID and nonempty role/status patch. Output: updated User. Errors: validation, self-change, active classes or HTTP. */
+    /** Args: User ID and status/aiEnabled patch (at least one). Input: Admin session.
+     * Output: updated User; AI-only changes keep sessions. Errors: 422 invalid patch/role, 409 account conflict or HTTP. */
     updateUser(id: string, patch: AdminUserUpdate): Promise<AdminUser> {
         if ("role" in patch) throw new ApiClientError(422, { code: "ROLE_CHANGE_NOT_ALLOWED", message: "Không đổi vai trò tài khoản." });
-        if (!patch.status) throw new ApiClientError(422, { code: "INVALID_USER_UPDATE", message: "Chọn trạng thái tài khoản." });
-        return apiFetch<AdminUser>(`/admin/users/${adminId(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+        if ((!patch.status && typeof patch.aiEnabled !== "boolean") ||
+            (patch.aiEnabled !== undefined && typeof patch.aiEnabled !== "boolean") ||
+            (patch.status !== undefined && !["ACTIVE", "LOCKED"].includes(patch.status))) {
+            throw new ApiClientError(422, { code: "INVALID_USER_UPDATE", message: "Chọn trạng thái hoặc quyền sử dụng AI hợp lệ." });
+        }
+        return apiFetch<AdminUser>(`/admin/users/${adminId(id)}`, { method: "PATCH", body: JSON.stringify({status:patch.status,aiEnabled:patch.aiEnabled}) });
     },
     /** Args: name, email, username, initial password and one subjectId. Input: Admin session.
      * Output: safe TEACHER metadata; errors: 401/403/404/409/422. Password is not persisted by the client. */

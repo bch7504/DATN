@@ -2,7 +2,7 @@
 
 Frontend Next.js là giao diện thật cho ba vai trò và chỉ lấy dữ liệu qua Java `/api/v1`; không có chế độ demo lúc chạy. Route/chức năng được mô tả tại [`../../docs/frontend-implementation-plan.md`](../../docs/frontend-implementation-plan.md).
 
-SPEC-13: Admin tạo Giảng viên tại `/admin/users/new`, chọn một môn phụ trách; màn sửa tài khoản chỉ đổi trạng thái, không đổi vai trò. Teacher chỉ thấy môn phụ trách trên thanh học kỳ và form yêu cầu mở lớp; kho Teacher gồm kho mặc định và kho riêng theo tên, không còn tạo kho theo môn. Student giữ nguyên. Xem luồng, contract và kết quả kiểm tra tại [`../../docs/specs/13-admin-teacher-accounts-and-subject-assignment.md`](../../docs/specs/13-admin-teacher-accounts-and-subject-assignment.md).
+SPEC-13: Admin tạo Giảng viên tại `/admin/users/new`, chọn một môn phụ trách; không đổi vai trò khi sửa tài khoản. Teacher chỉ mở lớp thuộc môn được phân công; kho gồm kho mặc định và kho riêng theo tên. Màn sửa tài khoản bổ sung quyền AI theo SPEC-34. Thanh học kỳ chung đã bỏ cho cả ba vai trò; Dashboard Student chỉ đếm môn từ lớp đã được duyệt tham gia. Xem luồng nền tại [`../../docs/specs/13-admin-teacher-accounts-and-subject-assignment.md`](../../docs/specs/13-admin-teacher-accounts-and-subject-assignment.md).
 
 ## Chạy local
 
@@ -65,6 +65,7 @@ apps/web/
 - **Kế hoạch & Lịch:** lịch tuần hiển thị mọi buổi học theo ngày và giờ đã chọn, không giới hạn ở khung giờ cố định; hỗ trợ chuyển tuần, thêm/sửa lịch, thêm task và đánh dấu hoàn thành. Daily Goal/Streak vẫn ở Dashboard.
   - Ngày/giờ nhập và hiển thị dùng múi giờ IANA của tài khoản. Web gửi UTC cho Java, tính đúng khoảng tuần theo múi giờ này và không đổi lịch khi máy tính dùng múi giờ khác. Giờ trùng/không tồn tại do đổi giờ mùa được báo tại form; giờ không sửa giữ nguyên instant cũ.
 - **Thông báo học tập:** Student và Teacher đều có chuông bên cạnh nút Đăng xuất; mỗi vai trò chỉ lấy thông báo của chính mình từ Java, hiện số chưa đọc, lọc và đánh dấu đã đọc trong cửa sổ bật ra. Java phát thông báo học liệu, bài tập, ghi danh và hạn; browser chỉ hiển thị và dẫn tới đúng khu vực, không tự tính deadline. Route `/notifications` của Student vẫn truy cập trực tiếp được để tương thích liên kết cũ, nhưng không còn trong menu.
+- **Phản hồi hệ thống:** Student/Teacher có biểu tượng hội thoại cạnh chuông ở topbar. Nhấn mở form loại phản hồi, tiêu đề và nội dung; chỉ gửi khi xác nhận, giữ bản nháp khi lỗi. Java lấy người gửi từ phiên đăng nhập. Admin mở **Phản hồi hệ thống** để lọc, làm mới, xem chi tiết và ghi cách xử lý; không có request bổ sung khi người dùng chưa gửi form.
 - **Điều hướng quay lại:** thanh trên có nút quay lại cho các trang con. Chi tiết lớp, học liệu và bài tập được phản ánh trong URL/lịch sử để nút Back của trình duyệt trở về danh sách vừa xem; URL mở trực tiếp vẫn có đường về danh sách hoặc Dashboard theo vai trò.
 
 ## Boundary bắt buộc
