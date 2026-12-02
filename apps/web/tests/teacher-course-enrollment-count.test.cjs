@@ -9,7 +9,7 @@ test("teacher course cards derive class totals from enrollment records", () => {
     "utf8"
   );
 
-  assert.match(page, /teacherApi\.getEnrollments\(\)/);
+  assert.match(page, /teacherApi\.getEnrollments\(undefined, offeringsData\)/);
   assert.match(page, /enrollment\.status === "APPROVED"/);
   assert.match(page, /enrollment\.status === "PENDING"/);
   assert.match(page, /enrollmentCounts\[offering\.id\]\?\.approved/);

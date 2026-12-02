@@ -17,7 +17,9 @@ import {
   Filter,
 } from "lucide-react";
 
-export default function TeacherEnrollmentsPage() {
+/** Args: none. Input: owner classes and enrollment records from Java.
+ * Output: approval UI; errors shown inline. Class metadata is reused for enrollment loading. */
+export default function TeacherEnrollmentsPage(): React.JSX.Element {
   const [offerings, setOfferings] = useState<CourseOffering[]>([]);
   const [enrollments, setEnrollments] = useState<CourseEnrollment[]>([]);
   const [selectedOfferingId, setSelectedOfferingId] = useState<string>("ALL");
@@ -26,12 +28,12 @@ export default function TeacherEnrollmentsPage() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"PENDING" | "APPROVED">("PENDING");
 
-  const loadData = async () => {
+  /** Args: none. Output: void; fetches class metadata once then owner enrollments. Errors: visible alert. */
+  const loadData = async (): Promise<void> => {
     try {
-      const [offeringsData, enrollmentsData] = await Promise.all([
-        teacherApi.getOfferings(),
-        teacherApi.getEnrollments(),
-      ]);
+      setErrorMsg(null);
+      const offeringsData = await teacherApi.getOfferings();
+      const enrollmentsData = await teacherApi.getEnrollments(undefined, offeringsData);
       setOfferings(offeringsData);
       setEnrollments(enrollmentsData);
     } catch (err: unknown) {

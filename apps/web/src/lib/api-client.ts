@@ -830,8 +830,11 @@ export const teacherApi = {
     async archiveOffering(offeringId: string): Promise<void> {
         await apiFetch<void>(`/teacher/course-offerings/${offeringId}/archive`, { method: "POST" });
     },
-    async getEnrollments(offeringId?: string): Promise<CourseEnrollment[]> {
-        const offerings = await this.getOfferings();
+    /** Args: optional class ID/default all; optional owner offerings already fetched by caller/default fetch once.
+     * Input: Java-owned class metadata; Java still authorizes each enrollment request.
+     * Output: normalized enrollments without fetching the same class list twice. Errors: existing API behavior. */
+    async getEnrollments(offeringId?: string, knownOfferings?: readonly CourseOffering[]): Promise<CourseEnrollment[]> {
+        const offerings = knownOfferings ?? await this.getOfferings();
         const offeringMap = new Map(offerings.map((o) => [o.id, o]));
         if (offeringId && offeringId !== "ALL") {
             const res = await apiFetch<PaginatedList<any> | any[]>(`/teacher/course-offerings/${offeringId}/enrollments`);
@@ -1142,14 +1145,21 @@ export const teacherQuizApi = {
  * Personal RAG Chat API (docs/api-plan.md Section 4.5)
  */
 export const chatApi = {
-    async getConversations(): Promise<ChatConversation[]> {
-        const res = await apiFetch<PaginatedList<ChatConversation>>("/student/chat/conversations");
+    /** Args: optional browser abort signal. Input: owner session. Output: conversation metadata list.
+     * Errors: HTTP/transport/schema errors or AbortError; cancellation does not delete server data. */
+    async getConversations(signal?: AbortSignal): Promise<ChatConversation[]> {
+        const res = await apiFetch<PaginatedList<ChatConversation>>("/student/chat/conversations", { signal });
+        if (!res || !Array.isArray(res.items)) throw new ApiClientError(502, { code: "INVALID_CONVERSATION_LIST", message: "Danh sách hội thoại không hợp lệ. Vui lòng thử lại." });
         return res.items;
     },
-    async getConversation(id: string): Promise<ChatConversation> {
-        return await apiFetch<ChatConversation>(`/student/chat/conversations/${id}`);
+    /** Args: owned conversation ID, optional browser abort signal. Output: session with saved messages.
+     * Errors: HTTP/transport/AbortError; cancellation only stops waiting and preserves history. */
+    async getConversation(id: string, signal?: AbortSignal): Promise<ChatConversation> {
+        return await apiFetch<ChatConversation>(`/student/chat/conversations/${id}`, { signal });
     },
-    async createConversation(req: CreateConversationRequest): Promise<ChatConversation> {
+    /** Args: selected owner PDF IDs/title and optional abort signal. Output: new conversation.
+     * Errors: selection validation, API errors or AbortError; abort stops waiting, not server-side creation. */
+    async createConversation(req: CreateConversationRequest, signal?: AbortSignal): Promise<ChatConversation> {
         if (!req.selectedDocumentIds || req.selectedDocumentIds.length === 0) {
             throw new ApiClientError(422, {
                 code: "INVALID_DOCUMENT_SELECTION",
@@ -1164,10 +1174,13 @@ export const chatApi = {
         }
         return await apiFetch<ChatConversation>("/student/chat/conversations", {
             method: "POST",
+            signal,
             body: JSON.stringify(req)
         });
     },
-    async sendMessage(conversationId: string, req: SendMessageRequest): Promise<ChatMessage> {
+    /** Args: owned conversation ID, 1..4000-char message, optional abort signal. Output: assistant message.
+     * Errors: validation/API/AbortError. Abort cancels browser waiting; Java may still complete and save the run. */
+    async sendMessage(conversationId: string, req: SendMessageRequest, signal?: AbortSignal): Promise<ChatMessage> {
         const text = req.message?.trim();
         if (!text || text.length === 0) {
             throw new ApiClientError(422, {
@@ -1183,6 +1196,7 @@ export const chatApi = {
         }
         return await apiFetch<ChatMessage>(`/student/chat/conversations/${conversationId}/messages`, {
             method: "POST",
+            signal,
             body: JSON.stringify(req)
         });
     },
@@ -1201,29 +1215,37 @@ export const quizApi = {
     async getDraft(draftId: string): Promise<QuizDraft> {
         return apiFetch<QuizDraft>(`/review/quizzes/${encodeURIComponent(draftId)}`);
     },
-    /** Required 1â€“10 unique document IDs and 1â€“500-char prompt; creates a draft/job, never a chat. Validation/API errors reject. */
-    async createDraft(req: CreateQuizDraftRequest): Promise<QuizDraft> {
+    /** Args: 1–10 unique owner PDF IDs, trimmed prompt (1–500 chars), optional AbortSignal and stable operation key. Input: authorized Java session. Output: persisted draft or accepted legacy job. Errors: validation/API/invalid response reject; abort stops browser waiting only. */
+    async createDraft(req: CreateQuizDraftRequest, options: { signal?: AbortSignal; idempotencyKey?: string } = {}): Promise<QuizDraft> {
         if (!req.sourceDocumentIds || req.sourceDocumentIds.length === 0 || req.sourceDocumentIds.length > 10 || new Set(req.sourceDocumentIds).size !== req.sourceDocumentIds.length) {
             throw new ApiClientError(422, {
                 code: "INVALID_DOCUMENT_SELECTION",
-                message: "Pháº£i chá»n Ã­t nháº¥t 1 tÃ i liá»‡u nguá»“n (tá»‘i Ä‘a 10 tÃ i liá»‡u)."
+                message: "Hãy chọn từ 1 đến 10 tài liệu nguồn khác nhau."
             });
         }
         if (!req.prompt.trim() || req.prompt.trim().length > 500) {
-            throw new ApiClientError(422, { code: "INVALID_QUIZ_PROMPT", message: "YÃªu cáº§u sinh Ä‘á» pháº£i cÃ³ tá»« 1 Ä‘áº¿n 500 kÃ½ tá»±." });
+            throw new ApiClientError(422, { code: "INVALID_QUIZ_PROMPT", message: "Yêu cầu sinh đề phải có từ 1 đến 500 ký tự." });
         }
         const response = await apiFetch<QuizDraft | {
             quizId: string;
             status: "GENERATING";
         }>("/quizzes", {
             method: "POST",
-            headers: { "Idempotency-Key": crypto.randomUUID() },
+            signal: options.signal,
+            headers: { "Idempotency-Key": options.idempotencyKey ?? crypto.randomUUID() },
             body: JSON.stringify({
                 selectedDocumentIds: req.sourceDocumentIds,
                 prompt: req.prompt.trim()
             })
         });
-        return "quizId" in response ? { id: response.quizId, status: response.status, prompt: req.prompt.trim(), sourceDocumentIds: req.sourceDocumentIds, questions: [], createdAt: "" } : response;
+        if (!response || typeof response !== "object") {
+            throw new ApiClientError(502, { code: "INVALID_QUIZ_RESPONSE", message: "Máy chủ trả kết quả Quiz không hợp lệ. Hãy thử lại cùng yêu cầu." });
+        }
+        if ("quizId" in response && typeof response.quizId === "string" && response.quizId.trim() && response.status === "GENERATING") {
+            return { id: response.quizId, status: response.status, prompt: req.prompt.trim(), sourceDocumentIds: req.sourceDocumentIds, questions: [], createdAt: "" };
+        }
+        if ("id" in response && typeof response.id === "string" && response.id.trim() && response.status === "REVIEW_REQUIRED" && Array.isArray(response.questions) && response.questions.length > 0) return response;
+        throw new ApiClientError(502, { code: "INVALID_QUIZ_RESPONSE", message: "Máy chủ trả kết quả Quiz không hợp lệ. Hãy thử lại cùng yêu cầu." });
     },
     /** Required owner draft id and prompt; creates a NEW generation, old draft remains. API errors reject. */
     async regenerateDraft(draftId: string, prompt: string): Promise<QuizDraft> {

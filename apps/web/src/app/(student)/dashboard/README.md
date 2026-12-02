@@ -9,5 +9,9 @@ hiện 0 môn/0 lớp và hướng dẫn nhập mã lớp; nhiều nhóm cùng m
 API lớp lỗi hiển thị chưa tải được, không giả thành 0 lớp. Mục tiêu và chuỗi ngày
 học vẫn được tải độc lập. Không có thanh học kỳ chung trên Student/Teacher.
 
+Danh sách lớp được hiển thị ngay khi API lớp trả về, không chờ API mục tiêu ngày
+hoặc chuỗi ngày học. Các thống kê phụ có trạng thái đang tải riêng và tự cập nhật;
+lỗi/thời gian chờ của chúng không khóa Dashboard.
+
 Kiểm tra: `node tests/browser-navigation.cjs http://127.0.0.1:3000 --student-dashboard-only`
 dùng fixtures mới/chung môn/lưu trữ/lỗi; không đọc hoặc ghi dữ liệu thật.

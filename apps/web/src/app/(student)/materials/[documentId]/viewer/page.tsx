@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState, type JSX } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -21,16 +21,19 @@ import { materialApi } from "@/lib/api-client";
 import { CourseMaterialTutorHistory, CourseMaterialTutorResponse, SlideTextLayer, TeacherDocument } from "@/types/material";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { AssistantMessageContent } from "@/components/personal-documents/assistant-message-content";
 
 type TutorTimelineEntry = {
   id: string;
   type: "exchange";
   pageNumber: number;
   question: string;
-  response: CourseMaterialTutorResponse;
+  response: CourseMaterialTutorResponse | null;
+  error?: string;
 };
 
-/** Convert Java-owned persisted USER/ASSISTANT turns into visual Tutor exchanges. */
+/** Args: authorized Java history. Output: completed USER/ASSISTANT pairs for display.
+ * Errors: none; unmatched turns do not fabricate an answer. No server data is changed. */
 function historyToTimeline(history: CourseMaterialTutorHistory): TutorTimelineEntry[] {
   const entries: TutorTimelineEntry[] = [];
   let pendingQuestion: CourseMaterialTutorHistory["messages"][number] | null = null;
@@ -64,7 +67,7 @@ function historyToTimeline(history: CourseMaterialTutorHistory): TutorTimelineEn
  * @returns Student viewer UI backed only by the Java public API.
  * @throws no error to the route; loading and API failures are rendered in place.
  */
-export default function CourseMaterialViewerPage() {
+export default function CourseMaterialViewerPage(): JSX.Element {
   const params = useParams<{ documentId: string }>();
   const documentId = params.documentId;
   const [document, setDocument] = useState<TeacherDocument | null>(null);
@@ -92,7 +95,9 @@ export default function CourseMaterialViewerPage() {
   const [noteError, setNoteError] = useState<string | null>(null);
   const noteDrag = useRef<{ startY: number; startHeight: number } | null>(null);
   const tutorEntrySequence = useRef(0);
-  const tutorMessagesEndRef = useRef<HTMLDivElement>(null);
+  const pendingTutorRequest = useRef<{ id: string } | null>(null);
+  const latestTutorExchangeRef = useRef<HTMLDivElement>(null);
+  const tutorScrollRef = useRef<HTMLDivElement>(null);
 
   /**
    * @param prefix required stable entry category used only by this Tutor timeline
@@ -129,6 +134,9 @@ export default function CourseMaterialViewerPage() {
     tutorEntrySequence.current = 0;
     setTutorTimeline([]);
     setTutorError(null);
+    pendingTutorRequest.current = null;
+    setIsAsking(false);
+    return () => { pendingTutorRequest.current = null; };
   }, [documentId]);
 
   /** Args: authorized SLIDE_PDF. Output: restores Java-owned long-term Tutor memory. Errors: shown in Tutor panel. */
@@ -138,7 +146,7 @@ export default function CourseMaterialViewerPage() {
     setIsTutorHistoryLoading(true);
     setTutorError(null);
     materialApi.getTutorHistory(document.id).then((history) => {
-      if (active) setTutorTimeline(historyToTimeline(history));
+      if (active) setTutorTimeline((current) => [...historyToTimeline(history), ...current.filter((entry) => !entry.id.startsWith("history-"))]);
     }).catch((loadError: unknown) => {
       if (active) setTutorError(loadError instanceof Error ? loadError.message : "Không thể tải lịch sử AI Tutor.");
     }).finally(() => {
@@ -149,10 +157,15 @@ export default function CourseMaterialViewerPage() {
     return () => { active = false; };
   }, [document, documentId]);
 
-  /** Args: Tutor timeline changes. Output: keeps the latest page marker or answer visible. Errors: none. */
+  /** Args: timeline/error/loading changes. Output: keeps the latest question above its answer inside Tutor.
+   * Scrolls only the message region, never the slide page. Errors: none. */
   useEffect(() => {
-    tutorMessagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [tutorTimeline, tutorError, isAsking]);
+    const panel = tutorScrollRef.current;
+    const exchange = latestTutorExchangeRef.current;
+    if (!panel || !exchange) return;
+    const top = panel.scrollTop + exchange.getBoundingClientRect().top - panel.getBoundingClientRect().top - 20;
+    panel.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }, [tutorTimeline, tutorError, isAsking, isTutorOpen]);
 
   /** Args: current authorized SLIDE_PDF and page. Output: void; loads an authenticated PNG and revokes its temporary URL. Errors: rendered inside the viewer. */
   useEffect(() => {
@@ -202,34 +215,35 @@ export default function CourseMaterialViewerPage() {
 
   /**
    * @param event form submission from the Tutor panel
-   * @returns Promise<void>; stores the grounded response in local UI state
+   * @returns Promise<void>; shows the question immediately and updates that same entry with the Java response
+   * Input: current authorized document/page and a nonblank question; no automatic replay.
    * @throws no error to React; Java/Python failures are rendered as an alert
    */
   async function handleAskTutor(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!document || isAsking) return;
+    if (!document || pendingTutorRequest.current) return;
     const normalizedQuestion = question.trim();
     if (!normalizedQuestion) return;
     const askedPage = pageNumber;
+    const request = { id: nextTutorEntryId() };
+    pendingTutorRequest.current = request;
+    setTutorTimeline((current) => [...current, {
+      id: request.id, type: "exchange", pageNumber: askedPage, question: normalizedQuestion, response: null,
+    }]);
+    setQuestion("");
     setTutorError(null);
     setIsAsking(true);
     try {
       const result = await materialApi.askTutor(document.id, askedPage, normalizedQuestion);
-      setTutorTimeline((current) => [
-        ...current,
-        {
-          id: nextTutorEntryId(),
-          type: "exchange",
-          pageNumber: askedPage,
-          question: normalizedQuestion,
-          response: result,
-        },
-      ]);
-      setQuestion("");
+      if (pendingTutorRequest.current !== request) return;
+      setTutorTimeline((current) => current.map((entry) => entry.id === request.id ? { ...entry, response: result } : entry));
     } catch (askError: unknown) {
-      setTutorError(askError instanceof Error ? askError.message : "Không thể gửi câu hỏi đến AI Tutor.");
+      if (pendingTutorRequest.current !== request) return;
+      const message = askError instanceof Error ? askError.message : "Không thể gửi câu hỏi đến AI Tutor.";
+      setTutorTimeline((current) => current.map((entry) => entry.id === request.id ? { ...entry, error: message } : entry));
+      setQuestion((current) => current || normalizedQuestion);
     } finally {
-      setIsAsking(false);
+      if (pendingTutorRequest.current === request) { pendingTutorRequest.current = null; setIsAsking(false); }
     }
   }
 
@@ -334,8 +348,8 @@ export default function CourseMaterialViewerPage() {
             {isTutorOpen && <span><span className="block text-sm font-extrabold text-slate-900">AI Tutor</span><span className="block text-xs text-slate-500">Nhấn lại để ẩn</span></span>}
           </button>
           {isTutorOpen && <div className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 [scrollbar-gutter:stable]" aria-live="polite" data-testid="tutor-scroll-region">
-            {tutorTimeline.length <= 1 && !tutorError && (
+          <div ref={tutorScrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 [scrollbar-gutter:stable]" aria-live="polite" data-testid="tutor-scroll-region">
+            {tutorTimeline.length === 0 && !isTutorHistoryLoading && !tutorError && (
               <div className="rounded-2xl bg-slate-50 p-5 text-sm leading-6 text-slate-600">
                 <BookOpen className="mb-3 h-6 w-6 text-red-600" />
                 Đặt câu hỏi về slide đang xem. Khi slide chưa đủ căn cứ, AI Tutor tìm thêm trong giáo trình được giảng viên liên kết và ghi rõ nguồn trả lời.
@@ -343,18 +357,16 @@ export default function CourseMaterialViewerPage() {
             )}
             {isTutorHistoryLoading && <LoadingSpinner size="sm" text="Đang tải lịch sử AI Tutor..." />}
             {tutorTimeline.map((entry) => (
-              <div key={entry.id} className="space-y-3">
-                <div className="ml-8 rounded-2xl rounded-br-md bg-red-600 px-4 py-3 text-sm leading-6 text-white">
+              <div key={entry.id} ref={entry.id === tutorTimeline[tutorTimeline.length - 1]?.id ? latestTutorExchangeRef : undefined} className="space-y-3">
+                <div data-testid="tutor-question" className="ml-8 rounded-2xl rounded-br-md bg-red-600 px-4 py-3 text-sm leading-6 text-white">
                   <p className="whitespace-pre-wrap">{entry.question}</p>
                   <p className="mt-1 text-[11px] font-semibold text-red-100">Hỏi tại trang {entry.pageNumber}</p>
                 </div>
-                <div className="space-y-3 rounded-2xl rounded-bl-md border border-red-100 bg-red-50 p-4">
+                {entry.response ? <div data-testid="tutor-answer" className="space-y-3 rounded-2xl rounded-bl-md border border-red-100 bg-red-50 p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-red-700">
                     {entry.response.status === "ANSWERED" ? "Câu trả lời" : "Không đủ bằng chứng"}
                   </p>
-                  <p className="whitespace-pre-wrap text-sm leading-6 text-slate-800">
-                    {entry.response.answer ?? "Không tìm thấy nội dung phù hợp trong phạm vi tài liệu được phép."}
-                  </p>
+                  <div className="text-sm leading-6 text-slate-800"><AssistantMessageContent text={entry.response.answer ?? "Không tìm thấy nội dung phù hợp trong phạm vi tài liệu được phép."} /></div>
                   {entry.response.citations.length > 0 && (
                     <div className="flex flex-wrap gap-2 border-t border-red-100 pt-3">
                       {entry.response.citations.map((citation, index) => (
@@ -364,12 +376,10 @@ export default function CourseMaterialViewerPage() {
                       ))}
                     </div>
                   )}
-                </div>
+                </div> : entry.error ? <ErrorAlert message={entry.error} /> : <LoadingSpinner size="sm" text={`AI Tutor đang trả lời theo trang ${entry.pageNumber}...`} />}
               </div>
             ))}
             {tutorError && <ErrorAlert message={tutorError} />}
-            {isAsking && <LoadingSpinner size="sm" text={`AI Tutor đang trả lời theo trang ${pageNumber}...`} />}
-            <div ref={tutorMessagesEndRef} />
           </div>
 
           <form onSubmit={handleAskTutor} className="shrink-0 border-t border-slate-200 bg-white p-4">

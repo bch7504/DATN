@@ -33,6 +33,8 @@ export default function StudentDashboardPage(): React.JSX.Element {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [goalUnavailable, setGoalUnavailable] = useState(false);
+  const [goalLoading, setGoalLoading] = useState(true);
+  const [streakLoading, setStreakLoading] = useState(true);
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
   const [targetPages, setTargetPages] = useState(8);
   const [targetQuiz, setTargetQuiz] = useState(10);
@@ -49,29 +51,26 @@ export default function StudentDashboardPage(): React.JSX.Element {
      * Errors: a failed optional aggregate never hides successfully loaded Course Offerings.
      */
     async function loadDashboard(): Promise<void> {
-      const [offeringResult, goalResult, streakResult] = await Promise.allSettled([
-        studentApi.getOfferings(),
-        reviewApi.getDailyGoalProgress(),
-        reviewApi.getStudyStreak(),
-      ]);
-      if (!active) return;
-
-      if (offeringResult.status === "fulfilled") {
-        setOfferings(offeringResult.value.filter((item) => item.status === "ACTIVE"));
+      const classes = studentApi.getOfferings().then((items) => {
+        if (!active) return;
+        setOfferings(items.filter((item) => item.status === "ACTIVE"));
         setOfferingsAvailable(true);
-      } else {
-        setLoadError(offeringResult.reason instanceof Error ? offeringResult.reason.message : "Không thể tải lớp học phần.");
-      }
-      if (goalResult.status === "fulfilled") {
-        setDailyGoal(goalResult.value);
-        setTargetPages(goalResult.value.targetPages);
-        setTargetQuiz(goalResult.value.targetQuizQuestions);
-        setTargetTasks(goalResult.value.targetTasks);
-      } else {
-        setGoalUnavailable(true);
-      }
-      if (streakResult.status === "fulfilled") setStreak(streakResult.value);
-      setIsLoading(false);
+      }).catch((reason: unknown) => {
+        if (active) setLoadError(reason instanceof Error ? reason.message : "Không thể tải lớp học phần.");
+      }).finally(() => { if (active) setIsLoading(false); });
+      const goal = reviewApi.getDailyGoalProgress().then((result) => {
+        if (!active) return;
+        setDailyGoal(result);
+        setTargetPages(result.targetPages);
+        setTargetQuiz(result.targetQuizQuestions);
+        setTargetTasks(result.targetTasks);
+      }).catch(() => { if (active) setGoalUnavailable(true); })
+        .finally(() => { if (active) setGoalLoading(false); });
+      const streak = reviewApi.getStudyStreak().then((result) => {
+        if (active) setStreak(result);
+      }).catch(() => { /* A failed optional statistic must not hold up classes. */ })
+        .finally(() => { if (active) setStreakLoading(false); });
+      await Promise.all([classes, goal, streak]);
     }
 
     void loadDashboard();
@@ -145,7 +144,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
         <MetricCard icon={BookOpen} label="Môn đang học" value={offeringsAvailable ? `${subjectCount} môn` : "Chưa tải được"} detail="Theo các lớp đã được duyệt tham gia" />
         <MetricCard icon={GraduationCap} label="Đã tham gia" value={offeringsAvailable ? `${offerings.length} lớp` : "Chưa tải được"} detail="Lớp học phần đã được duyệt" />
         <MetricCard icon={CalendarDays} label="Học liệu đã công bố" value={offeringsAvailable ? `${materialCount} PDF` : "Chưa tải được"} detail="Trong các lớp đang tham gia" />
-        <MetricCard icon={Flame} label="Chuỗi ngày học" value={streak ? `${streak.currentStreak} ngày` : "Chưa có"} detail={streak ? `Kỷ lục ${streak.longestStreak} ngày` : "Chưa có dữ liệu hoạt động"} />
+        <MetricCard icon={Flame} label="Chuỗi ngày học" value={streakLoading ? "Đang tải…" : streak ? `${streak.currentStreak} ngày` : "Chưa tải được"} detail={streak ? `Kỷ lục ${streak.longestStreak} ngày` : "Theo dữ liệu hoạt động học tập"} />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -184,7 +183,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2"><Target className="h-4 w-4 text-red-600" /><h2 className="text-sm font-extrabold text-slate-900">Mục tiêu ngày</h2></div>
-              {!goalUnavailable && <button type="button" onClick={() => setIsGoalModalOpen(true)} className="rounded-lg border border-red-200 p-1.5 text-red-600" aria-label="Cài đặt mục tiêu ngày"><Settings className="h-3.5 w-3.5" /></button>}
+              {!goalUnavailable && !goalLoading && <button type="button" onClick={() => setIsGoalModalOpen(true)} className="rounded-lg border border-red-200 p-1.5 text-red-600" aria-label="Cài đặt mục tiêu ngày"><Settings className="h-3.5 w-3.5" /></button>}
             </div>
             {dailyGoal ? (
               <div className="mt-4 space-y-3">
@@ -193,7 +192,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
                 <GoalLine label="Nhiệm vụ" actual={dailyGoal.actualTasks} target={dailyGoal.targetTasks} percentage={dailyGoal.tasksPercentage} />
               </div>
             ) : (
-              <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Chưa tải được mục tiêu ngày. Vui lòng thử lại sau.</p>
+              <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">{goalLoading ? "Đang tải mục tiêu ngày…" : "Chưa tải được mục tiêu ngày. Vui lòng thử lại sau."}</p>
             )}
           </section>
 

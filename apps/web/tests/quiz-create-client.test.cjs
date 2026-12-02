@@ -18,7 +18,7 @@ function loadClient(fetchStub) {
   }).outputText;
   const exports = {};
   vm.runInNewContext(compiled, {
-    exports, Headers, FormData, crypto: webcrypto, fetch: fetchStub,
+    exports, Headers, FormData, Error, crypto: webcrypto, fetch: fetchStub,
     require(name) {
       if (name === "./env") return { getApiUrl: () => "https://java.test/api/v1" };
       throw new Error(`Unexpected import: ${name}`);
@@ -54,6 +54,33 @@ test("Quiz invalid inputs do not call the network", async () => {
     await assert.rejects(client.quizApi.createDraft({ sourceDocumentIds: ["a"], prompt }), { code: "INVALID_QUIZ_PROMPT" });
   }
   assert.equal(calls, 0);
+});
+
+test("Quiz retries retain an explicit operation key and forward cancellation without replay", async () => {
+  const calls = [];
+  const controller = new AbortController();
+  const client = loadClient(async (url, options) => {
+    calls.push(options);
+    if (calls.length === 1) {
+      const error = new Error("Cancelled"); error.name = "AbortError"; throw error;
+    }
+    return Response.json({ quizId: "replayed", status: "GENERATING" }, { status: 202 });
+  });
+  const request = {sourceDocumentIds:["synthetic-pdf"],prompt:"Tạo 10 câu"};
+  await assert.rejects(client.quizApi.createDraft(request,{signal:controller.signal,idempotencyKey:"stable-operation"}), {name:"AbortError"});
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].signal,controller.signal);
+  assert.equal((await client.quizApi.createDraft(request,{idempotencyKey:"stable-operation"})).id,"replayed");
+  assert.ok(calls.every(call=>call.headers.get("Idempotency-Key")==="stable-operation"));
+});
+
+test("Quiz synchronous drafts are returned and malformed responses never become draft routes", async () => {
+  const valid = {id:"draft",status:"REVIEW_REQUIRED",prompt:"Tạo 1 câu",sourceDocumentIds:["pdf"],createdAt:"2030-01-01T00:00:00Z",questions:[{id:"q",type:"MCQ_SINGLE",questionText:"Synthetic question",options:["A","B","C","D"].map(id=>({id,text:id})),correctOptionId:"A",explanation:"Synthetic explanation"}]};
+  const request={sourceDocumentIds:["pdf"],prompt:"Tạo 1 câu"};
+  assert.deepEqual(await loadClient(async()=>Response.json(valid)).quizApi.createDraft(request),valid);
+  for(const response of [null,{}, {quizId:"",status:"GENERATING"}, {...valid,id:""}, {...valid,questions:[]}]) {
+    await assert.rejects(loadClient(async()=>Response.json(response)).quizApi.createDraft(request),{code:"INVALID_QUIZ_RESPONSE"});
+  }
 });
 
 test("Regenerate follows the new identity and status refresh reads that draft", async () => {

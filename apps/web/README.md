@@ -37,6 +37,8 @@ apps/web/
 
 ## Quy ước giao diện
 
+- **Chiều rộng các màn chức năng:** AppShell dùng toàn bộ vùng nội dung còn lại sau sidebar, lề 16px trên mobile và 20px trên desktop. Khung `main` của các trang con giãn theo vùng này, bỏ giới hạn chiều rộng và lớp padding lặp gây khoảng trắng lớn ở danh sách/form/chi tiết. Các đoạn chữ, ô nhập đơn lẻ và hộp thoại vẫn dùng quy tắc riêng của component.
+
 - **Yêu cầu mở lớp:** Hệ thống hiện môn Admin đã phân công; Teacher chọn học kỳ, nhập mã/tên nhóm lớp rồi gửi Admin duyệt/từ chối. Không nhập môn khác và không có lớp hoặc join code trước khi duyệt. Bảy môn local là dữ liệu thử, không phải giới hạn danh mục.
 - **Quản lý tài liệu trong kho:** tìm kiếm theo tên/tệp, sửa tên, xóa có xác nhận và chọn nhiều tài liệu để chuyển sang kho khác. Chuyển kho chỉ đổi cách sắp xếp, giữ publication/index. Form tải slide/giáo trình có khung kéo thả và bấm chọn tệp.
 
@@ -44,10 +46,10 @@ apps/web/
   - Typography: `Be Vietnam Pro` cho nội dung thường (body), `Manrope` cho tiêu đề và số liệu (display/heading).
   - Bảng màu: Đỏ thắm PTIT (`#d71920`, `#a80f18`, nền `#fff1f2`), Vàng PTIT (`#f4c300`, `#b89c0e`), Slate (`#0f172a`, `#475569`, `#f8fafc`).
   - Biểu trưng PTIT (huy hiệu chính quy tỷ lệ 1:1) trên topbar thương hiệu.
-- **Personal Document Assistant (Bố cục 2 cột):**
+- **Personal Document Assistant:**
   - Chỉ mở sau khi bấm **Hỏi đáp tài liệu cá nhân** trong `/personal-documents`; mặc định trang hiển thị kho PDF. Có nút **Quay lại kho tài liệu**, không có menu Assistant riêng.
-  - Khung Chatbot đặt ở bên **trái** (linh hoạt độ rộng, ưu tiên trải nghiệm thảo luận).
-  - Thanh phiên hội thoại (Session Bar) đặt ở đầu (header) bên trong khung chatbot, hỗ trợ chuyển nhanh giữa các phiên thảo luận hoặc bấm `+ Phiên mới`.
+  - Khung Chatbot đặt ở giữa, lịch sử bên trái và nguồn tài liệu bên phải; vừa một viewport, chỉ vùng tin nhắn cuộn. Mobile mở lịch sử/nguồn bằng nút trong khung.
+  - Cột trái đặt nút **Phiên mới** và danh sách hội thoại; hiển thị **Đang tải lịch sử hội thoại…** trong lúc tải nền, không chặn chat. Lỗi tạm thời tự thử lại, dữ liệu đến muộn không xóa phiên mới.
   - Cột chọn nguồn tài liệu cá nhân đặt gọn ở bên **phải** (~280px) kèm tìm kiếm, nút chọn tất cả / bỏ chọn và badge trạng thái `READY`.
   - Single Orchestrator Agent tự chọn đúng một trong bốn tool: hỏi đáp, tóm tắt, tạo Quiz có nguồn hoặc nhập Quiz từ văn bản; khi chưa rõ ý định phải hỏi lại.
   - **In-Chat Citation Drawer:** Click vào chip trích dẫn trong tin nhắn để mở Drawer kiểm chứng trích đoạn (excerpt), số trang, file gốc và mã đối chiếu SHA-256 ngay trong khung chatbot.
@@ -58,7 +60,7 @@ apps/web/
   - Không có cửa sổ chọn nguồn trong kho lớp; giáo trình chỉ được đính kèm trong form tải slide lên. Khi còn job, kho tự cập nhật trạng thái mỗi 10 giây; tệp lỗi tải có nút **Thử xử lý lại** gọi Java.
 - **Ảnh câu hỏi Quiz:** Nếu Java trả image ID cho một câu hỏi dựa trên sơ đồ/hình trong PDF, Web tải PNG qua Java bằng phiên đăng nhập và hiển thị trong bước duyệt; không dùng URL Object Storage trực tiếp.
 - **Ôn tập (Review Hub - 2 tầng):**
-  - **Sinh đề thi trắc nghiệm AI** mở `/quiz/create` (form PDF + prompt, bản nháp, accept); không redirect tới hỏi đáp. Chat vẫn có thể tạo Quiz nếu Student chủ động yêu cầu trong hội thoại.
+  - **Sinh đề thi trắc nghiệm AI** mở `/quiz/create` (form PDF + prompt, bản nháp, accept); không redirect tới hỏi đáp. Form/bản nháp cố định theo viewport, nội dung cuộn riêng. Sau sinh, dưới từng câu có đáp án đúng và giải thích mở/đóng, không hiện trích nguồn; Java vẫn kiểm chứng nguồn. Nút **Dừng chờ** chỉ hủy chờ phía browser, thử lại cùng payload giữ key chống tạo trùng trong màn hiện tại. Chat vẫn có thể tạo Quiz nếu Student chủ động yêu cầu trong hội thoại.
   - **Level 1:** Course Offering được phép và Quiz cá nhân, kèm số Quiz, điểm trung bình và số câu cần ôn.
   - **Level 2:** Quiz `READY`, attempt history không ghi đè và nội dung cần ôn từ câu sai kèm link nguồn.
   - Viewing progress chỉ xuất hiện trên Dashboard, không lặp lại trong Ôn tập.

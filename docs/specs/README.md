@@ -41,6 +41,8 @@ Thư mục này mô tả chức năng, luồng sử dụng và các lần thay �
 
 28. [`37-shared-session-tab-synchronization.md`](37-shared-session-tab-synchronization.md) — đồng bộ giao diện theo phiên cookie chung khi đổi tài khoản, quay lại tab hoặc gặp lỗi quyền; không tự gửi lại thao tác
 
+29. [`38-personal-ai-tutor-and-quiz-interface.md`](38-personal-ai-tutor-and-quiz-interface.md) — tải nền lịch sử, trình bày câu trả lời/trích đoạn, câu hỏi Tutor hiện ngay, khung cuộn riêng và đáp án/giải thích Quiz mở-đóng
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.

@@ -63,7 +63,10 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Cấu hình", href: "/admin/settings", icon: Settings },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+/** Args: required React children. Input: verified auth context and Next route.
+ * Output: role navigation/content shell; feature pages and nested page wrappers use the available width.
+ * Errors: child/API errors remain owned by their screens; this component adds no data requests. */
+export function AppShell({ children }: { children: ReactNode }): React.JSX.Element {
   const { user, role, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -105,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] text-[#172033] flex flex-col antialiased">
+    <div className="min-h-screen bg-[#f6f7f9] text-[#172033] flex flex-col antialiased has-[[data-fixed-workspace]]:h-dvh has-[[data-fixed-workspace]]:min-h-0 has-[[data-fixed-workspace]]:overflow-hidden">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
@@ -114,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       )}
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Sidebar */}
         <aside
           className={`fixed inset-y-0 left-0 z-50 w-68 bg-white border-r border-[#e5e7eb] flex flex-col transition-all duration-200 ease-in-out lg:translate-x-0 ${
@@ -245,9 +248,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto has-[[data-fixed-workspace]]:min-h-0 has-[[data-fixed-workspace]]:overflow-hidden">
           {/* Topbar */}
-          <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#e5e7eb] px-4 lg:px-8 py-3 flex items-center justify-between gap-4">
+          <header className="sticky top-0 z-30 shrink-0 bg-white/90 backdrop-blur-md border-b border-[#e5e7eb] px-4 lg:px-8 py-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {pathname !== "/dashboard" && pathname !== "/teacher/dashboard" && pathname !== "/admin/dashboard" && (
                 <button type="button" onClick={goBack} aria-label="Quay lại trang trước" title="Quay lại trang trước" className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50">
@@ -416,7 +419,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </header>
 
           {/* Page Body */}
-          <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+          <main data-app-content className="flex-1 min-w-0 w-full max-w-none p-4 lg:p-5 [&_main]:mx-0 [&_main]:w-full [&_main]:max-w-none [&_main]:p-0 has-[[data-fixed-workspace]]:flex has-[[data-fixed-workspace]]:min-h-0 has-[[data-fixed-workspace]]:flex-col has-[[data-fixed-workspace]]:overflow-hidden">
             {children}
           </main>
         </div>

@@ -18,6 +18,34 @@ const adminLayoutOnly = process.argv.includes("--admin-layout-only");
 const studentDashboardOnly = process.argv.includes("--student-dashboard-only");
 const classDeleteOnly = process.argv.includes("--class-delete-only");
 const sessionSyncOnly = process.argv.includes("--session-sync-only");
+const personalAiOnly = process.argv.includes("--personal-ai-only");
+const wideLayoutOnly = process.argv.includes("--wide-layout-only");
+const loadingPerformanceOnly = process.argv.includes("--loading-performance-only");
+const slideTutorOnly = process.argv.includes("--slide-tutor-only");
+const quizGenerationOnly = process.argv.includes("--quiz-generation-only");
+const heldQuizRequests = [];
+const quizGenerationRequests = [];
+let holdTutorHistory=true;
+const heldTutorHistoryRequests=[];
+const heldTutorAnswerRequests=[];
+const tutorQuestionRequests=[];
+let rejectTutorQuestion=false;
+const deMorganAnswer='Định lý De Morgan gồm hai quy tắc:\n\n1. Phủ định của một tích logic:\n$$\\overline{A\\cdot B}=\\overline{A}+\\overline{B}$$\n\n2. Phủ định của một tổng logic:\n$$\\overline{A+B}=\\overline{A}\\cdot\\overline{B}$$\n\nĐổi **AND thành OR** và **OR thành AND**. 【chunk:15】';
+const tutorReply={conversationId:'tutor-conversation',status:'ANSWERED',answer:deMorganAnswer,citations:[{documentId:'doc1',pageNumber:1,sourceRole:'SLIDE',excerpt:'Synthetic Boolean algebra evidence'}]};
+let tutorHistoryFixture={conversationId:'tutor-conversation',documentId:'doc1',documentVersion:1,messages:[]};
+const performanceRequests=[];
+const heldDashboardRequests=[];
+const heldEnrollmentRequests=[];
+let holdDashboardStats=true;
+let holdEnrollments=true;
+let holdChatHistory = true;
+let holdChatAnswer = true;
+let holdConversationDetails = false;
+const heldConversationDetailsRequests = [];
+let failPersonalDocuments = false;
+const heldChatHistoryRequests = [];
+const heldChatAnswerRequests = [];
+let chatMessageCalls = 0;
 const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const port = 9234;
 const timestamp = "2030-01-07T02:00:00Z";
@@ -37,7 +65,12 @@ let rejectClassDeleteOnce=false;
 let classDeleteCalls=0;
 const subject = { id: "sub1", code: "FIX101", name: "Fixture subject", credits: 3, description: "Synthetic catalog", status: "ACTIVE" };
 const semester = { id: "sem1", code: "SEM1", name: "Fixture semester", academicYear: "2030-2031", startDate: "2030-01-01", endDate: "2030-06-30", status: "ACTIVE", offeringCreationEnabled: true };
-const document = { id: "doc1", title: "Fixture PDF", fileName: "fixture.pdf", fileType: "PDF", fileSize: 100, status: "READY", totalPages: 2, publishedOfferings: [{ offeringId: "off1", offeringCode: "FIX101", offeringName: "Fixture course", publishedAt: timestamp }], createdAt: timestamp };
+const document = { id: "doc1", title: "Fixture PDF", fileName: "fixture.pdf", fileType: "PDF", materialType: "SLIDE_PDF", fileSize: 100, status: "READY", totalPages: 2, publishedOfferings: [{ offeringId: "off1", offeringCode: "FIX101", offeringName: "Fixture course", publishedAt: timestamp }], createdAt: timestamp };
+const personalDocuments = Array.from({length:4},(_,index)=>({...document,id:`doc${index+1}`,title:`Personal PDF ${index+1}`,fileName:`personal-${index+1}.pdf`,pageCount:10,uploadedAt:timestamp}));
+let personalConversation = {id:"conversation1",title:"Synthetic conversation",selectedDocumentIds:["doc1"],messages:[],createdAt:timestamp,updatedAt:timestamp};
+const richAnswer = {id:"answer1",role:"assistant",content:"## Hệ nhị phân\n\nDùng **0 và 1**, gọi là *bit*: $2^0$. [chunk:15][chunk:16] \uE200cite\uE202chunk:13\uE201 \uE200cite\uE202chunk:15\uE202chunk:16\uE201\n\n$$N=\\sum_{i=0}^{n-1} a_i2^i$$\n\n- 4 bit\n- 8 bit\n\n<img src=x onerror=alert(1)>",citations:[{documentId:"doc1",documentName:"Personal PDF 1",pageNumber:1,excerpt:"Synthetic evidence"}],createdAt:timestamp};
+const citationSample='Tr ọng số của tài liệu mô phỏng dùng để kiểm tra giao diện. Ưu đi ểm của dữ liệu mô phỏng là có thể đối chiếu kết quả. Như ợc điểm của ví dụ là dòng bị tách khi đọc. Đây là đoạn kiểm thử tổng hợp đủ dài để nhận diện phần lặp nguyên khối.';
+richAnswer.citations[0].excerpt=`${citationSample}\nPTIT${citationSample}\nPTIT`;
 const assignment = { id: "a1", courseOfferingId: "off1", title: "Fixture assignment", description: "Fixture instructions", dueAt: "2030-01-08T10:00:00Z", status: "DRAFT", publishedAt: null, createdAt: timestamp, updatedAt: timestamp, submission: null };
 const assignments = [assignment];
 const question = { id: "qst1", type: "MCQ_SINGLE", questionText: "Fixture question", options: ["A", "B", "C", "D"].map((id) => ({ id, text: `Option ${id}` })), correctOptionId: "B", explanation: "Fixture explanation", citation: { documentId: "doc1", documentName: "Fixture PDF", pageNumber: 1, excerpt: "Synthetic evidence" } };
@@ -71,13 +104,23 @@ function fixture(endpoint, method, body) {
     return report;
   }
   if (endpoint === "/teacher/course-offerings") return page([offering]);
+  if (endpoint === "/teacher/course-opening-requests") return page([]);
   if (endpoint === "/student/course-offerings") return page(studentOfferingFixtures);
   if (endpoint === "/student/daily-goal") return {date:"2030-01-07",targetPages:8,actualPages:0,pagesPercentage:0,targetQuizQuestions:10,actualQuizQuestions:0,quizPercentage:0,targetTasks:2,actualTasks:0,tasksPercentage:0,isCompleted:false};
   if (endpoint === "/student/streak") return {currentStreak:0,longestStreak:0,lastActiveDate:null,weeklyActivity:[]};
   if (endpoint.endsWith("/enrollments") || endpoint === "/student/course-enrollments") return page([{ id: "enr1", courseOfferingId: "off1", offeringId: "off1", studentId: "user1", studentName: "Fixture student", studentEmail: "student@example.test", status: "APPROVED", requestedAt: timestamp }]);
   if (endpoint === "/teacher/documents" && method === "POST") return document;
   if (endpoint === "/teacher/documents" || endpoint === "/student/materials" || endpoint.endsWith("/materials")) return page([document]);
-  if (endpoint === "/personal-documents") return page([{ ...document, status: "READY" }]);
+  if (/^\/student\/materials\/doc1\/slides\/\d+\/text-layer$/.test(endpoint)) return {pageNumber:Number(endpoint.split('/')[5]),pageWidth:800,pageHeight:600,items:[]};
+  if (/^\/student\/materials\/doc1\/pages\/\d+\/note$/.test(endpoint)) return {documentId:'doc1',pageNumber:1,content:'',updatedAt:null};
+  if (endpoint === '/student/materials/doc1/tutor/history') return tutorHistoryFixture;
+  if (endpoint === "/personal-documents") return page(personalAiOnly || quizGenerationOnly ? personalDocuments : [{ ...document, status: "READY" }]);
+  if (endpoint === "/student/chat/conversations") {
+    if(method==="POST") personalConversation={...personalConversation,...body};
+    return method==="POST" ? personalConversation : page([personalConversation]);
+  }
+  if (endpoint === "/student/chat/conversations/conversation1") return personalConversation;
+  if (endpoint === "/student/chat/conversations/conversation1/messages") return richAnswer;
   if (endpoint.includes("/publications")) return null;
   if (endpoint === "/teacher/course-offerings/off1/assignments") {
     if (method === "POST") { const record = { ...assignment, ...body, id: "a2" }; assignments.push(record); return record; }
@@ -94,7 +137,7 @@ function fixture(endpoint, method, body) {
   if (endpoint === "/teacher/quizzes/q1/publish") return { ...draft, status: "PUBLISHED" };
   if (/^\/review\/quizzes\/[^/]+\/attempts$/.test(endpoint)) { starts += 1; return { attemptId: "attempt1", quizId: "q1", quizTitle: "Fixture Quiz", startedAt: timestamp, totalQuestions: 1, questions: [{ id: "qst1", questionOrder: 1, questionText: "Fixture question", options: [0, 1, 2, 3].map((index) => ({ index, text: `Option ${index}` })) }] }; }
   if (endpoint === "/review/attempts/attempt1/submit") return { attemptId: "attempt1", quizId: "q1", score: 100, correctAnswersCount: 1, totalQuestionsCount: 1, completedAt: timestamp };
-  if (/^\/review\/quizzes\/[^/]+$/.test(endpoint)) return draft;
+  if (/^\/review\/quizzes\/[^/]+$/.test(endpoint)) return quizGenerationOnly ? { ...draft, questions: Array.from({length:12},(_,i)=>({...question,id:`q${i}`,questionText:`Synthetic question ${i+1}: $2^2$`,explanation:'**Synthetic reasoning** with $2^2=4$. 【chunk:15】'})) } : draft;
   if (endpoint === "/review/personal-quizzes") return [{ id: "q1", title: "Fixture Quiz", questionCount: 1, createdAt: timestamp, attemptCount: 0, highestScore: null }];
   if (endpoint === "/review/course-offerings/off1") return { courseOfferingId: "off1", quizzes: [], reviewItems: [], attempts: [] };
   if (endpoint === "/calendar") return { from: timestamp, to: timestamp, items };
@@ -147,9 +190,14 @@ async function waitFor(expression, timeout = 45000) {
 }
 /** @param {string} pathname App route. @param {string} actor Role fixture. @returns {Promise<void>} Navigates and waits for route/form content. @throws {Error} Route compile/render failure. */
 async function visit(pathname, actor = role) {
+  if(actor!==role) {
+    // Tear down the previous fixture account before changing the synthetic shared-cookie identity.
+    await command("Page.navigate",{url:"about:blank"});
+    await waitFor("location.href==='about:blank'");
+  }
   role = actor;
   await command("Page.navigate", { url: origin + pathname });
-  await waitFor(`location.pathname === ${JSON.stringify(pathname.split("?")[0])} && !!document.querySelector('h1') && !document.body.innerText.includes('Build Error')`);
+  await waitFor(`location.pathname === ${JSON.stringify(new URL(pathname, origin).pathname)} && !!document.querySelector('h1') && !document.body.innerText.includes('Build Error')`);
   await new Promise((resolve) => setTimeout(resolve, 350));
   console.log(`PASS direct ${actor} ${pathname}`);
 }
@@ -423,6 +471,277 @@ async function runSessionSyncFlow() {
   console.log("PASS returning focus revalidates role even without storage signals");
 }
 
+/** Args: intercepted request id and HTTP result. Returns: void after synthetic response.
+ * Errors: protocol failures propagate unless the browser already canceled that request. No network/real data. */
+async function releaseChatRequest(requestId, responseCode, result) {
+  try {
+    await command("Fetch.fulfillRequest",{requestId,responseCode,responseHeaders:[{name:"Content-Type",value:"application/json"},{name:"Access-Control-Allow-Origin",value:origin},{name:"Access-Control-Allow-Credentials",value:"true"}],body:Buffer.from(JSON.stringify(result)).toString("base64")});
+  } catch(error) { if(!/Invalid InterceptionId|Invalid requestId|not found/i.test(error.message)) throw error; }
+}
+
+/** Args: none. Input: owner PDF fixtures plus delayed/failed history and delayed AI response.
+ * Returns: void; verifies independent source rendering, stop/resend, Markdown/math/citation and retry.
+ * Errors: missing/unsafe UI, late answer or unexpected request fails CLI. No live AI or user content. */
+async function runPersonalAiFlow() {
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+  await visit("/personal-documents#personal-ai-assistant","STUDENT");
+  const historyWaitStarted=Date.now();
+  await waitFor("document.querySelectorAll('main aside button strong').length===4");
+  await waitFor("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Đang tải lịch sử')");
+  assert.equal(await evaluate("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').getBoundingClientRect().right <= document.querySelector('section[aria-label=\"Nội dung hỏi đáp\"]').getBoundingClientRect().left+1"),true);
+  assert.ok(heldChatHistoryRequests.length>0);
+  await evaluate("document.querySelector('main aside button strong').closest('button').click()");
+  assert.equal(await evaluate("document.querySelectorAll('main aside button strong').length"),4);
+  await fill('main textarea','Synthetic first prompt');await click('[aria-label="Gửi yêu cầu"]');
+  await waitFor("!!document.querySelector('[aria-label=\"Dừng trả lời\"]')");
+  for(let attempt=0;attempt<40 && heldChatAnswerRequests.length===0;attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(chatMessageCalls,1);
+  await click('[aria-label="Dừng trả lời"]');
+  await waitFor("document.body.innerText.includes('Đã dừng chờ phản hồi') && !!document.querySelector('[aria-label=\"Gửi yêu cầu\"]')");
+  await waitFor("document.querySelector('main textarea').value==='Synthetic first prompt'");
+  assert.equal(await evaluate("document.body.innerText.includes('Không kết nối được máy chủ')"),false);
+  holdChatAnswer=false;
+  await fill('main textarea','Synthetic second prompt');await click('[aria-label="Gửi yêu cầu"]');
+  await waitFor("!!document.querySelector('main .katex-display') && !!document.querySelector('main h3')");
+  for(const requestId of heldChatAnswerRequests.splice(0)) {
+    try { await releaseChatRequest(requestId,200,{...richAnswer,content:'STALE_CANCELED_ANSWER'}); }
+    catch(error) { if(!/Invalid InterceptionId|Invalid requestId|not found/i.test(error.message)) throw error; }
+  }
+  assert.equal(chatMessageCalls,2);
+  assert.equal(await evaluate("document.body.innerText.includes('STALE_CANCELED_ANSWER') || document.body.innerText.includes('chunk:') || /[\\uE200\\uE201\\uE202]/.test(document.body.innerText)"),false);
+  assert.equal(await evaluate("!!document.querySelector('main section strong') && !!document.querySelector('main section em') && !!document.querySelector('main section ul li')"),true);
+  assert.equal(await evaluate("!!document.querySelector('main img[src=x]')"),false);
+  // Keep history pending past the former 15-second cutoff while a new chat completes normally.
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,16000-(Date.now()-historyWaitStarted))));
+  assert.equal(await evaluate("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Đang tải lịch sử') && !document.body.innerText.includes('Tải lịch sử hội thoại quá lâu')"),true);
+  for(const requestId of heldChatHistoryRequests.splice(0)) await releaseChatRequest(requestId,503,{code:"SERVICE_UNAVAILABLE",message:"Synthetic history failure"});
+  for(let attempt=0;attempt<60 && heldChatHistoryRequests.length===0;attempt++) await new Promise(resolve=>setTimeout(resolve,150));
+  assert.ok(heldChatHistoryRequests.length>0,'Temporary history failure must retry in the background');
+  assert.equal(await evaluate("document.body.innerText.includes('Synthetic history failure')"),false);
+  holdChatHistory=false;
+  const oldConversation={...personalConversation,id:'historical-conversation',title:'Previously saved history'};
+  for(const requestId of heldChatHistoryRequests.splice(0)) await releaseChatRequest(requestId,200,page([oldConversation]));
+  await waitFor("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Previously saved history') && !document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Đang tải lịch sử')");
+  assert.equal(await evaluate("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Synthetic first prompt') && !!document.querySelector('main .katex-display') && document.querySelector('main aside').textContent.includes('1/10')"),true);
+  await command('Emulation.setDeviceMetricsOverride',{width:1920,height:1100,deviceScaleFactor:1,mobile:false});
+  assert.equal(await evaluate("document.querySelector('main').getBoundingClientRect().width>1280 && parseFloat(getComputedStyle(document.querySelector('main')).paddingLeft)<=24"),true);
+  const preview=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+  const previewDirectory=path.resolve(process.cwd(),'../../.runtime');
+  fs.mkdirSync(previewDirectory,{recursive:true});
+  fs.writeFileSync(path.join(previewDirectory,'personal-ai-smoke.png'),Buffer.from(preview.data,'base64'));
+  await evaluate("Array.from(document.querySelectorAll('main button')).find(button=>button.textContent.trim()==='Trang 1').click()");
+  await waitFor("!!document.querySelector('[aria-label=\"Chi tiết trích dẫn\"]')");
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"Chi tiết trích dẫn\"] aside').getBoundingClientRect().width>=700"),true);
+  assert.equal(await evaluate("parseFloat(getComputedStyle(document.querySelector('[aria-label=\"Đoạn trích từ tài liệu\"]')).fontSize)>=16"),true);
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"Chi tiết trích dẫn\"] details').open"),false);
+  const cleanedExcerpt=await evaluate("document.querySelector('[aria-label=\"Đoạn trích từ tài liệu\"]').textContent");
+  assert.match(cleanedExcerpt,/Trọng số/);assert.match(cleanedExcerpt,/Ưu điểm/);assert.match(cleanedExcerpt,/Nhược điểm/);
+  assert.equal((cleanedExcerpt.match(/Trọng số/g)||[]).length,1);
+  assert.doesNotMatch(cleanedExcerpt,/Tr ọng|đi ểm|Như ợc|PTIT/);
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"Chi tiết trích dẫn\"] details p').textContent.includes('Tr ọng')"),true);
+  const citationPreview=await command('Page.captureScreenshot',{format:'png'});
+  fs.writeFileSync(path.join(previewDirectory,'personal-citation-clean.png'),Buffer.from(citationPreview.data,'base64'));
+  await click('[aria-label="Đóng chi tiết trích dẫn"]');
+  failPersonalDocuments=true;
+  await command("Page.reload");
+  await waitFor("document.body.innerText.includes('Synthetic PDF load failure')");
+  failPersonalDocuments=false;
+  await evaluate("Array.from(document.querySelectorAll('main aside button')).find(button=>button.textContent==='Thử tải lại tài liệu').click()");
+  await waitFor("document.querySelectorAll('main aside button strong').length===4");
+  await waitFor("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"] button[aria-current=\"true\"]')!==null");
+  holdConversationDetails=true;
+  await click('nav[aria-label="Lịch sử hội thoại"] button[aria-current="true"]');
+  await waitFor("document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Đang tải…')");
+  for(let attempt=0;attempt<40 && heldConversationDetailsRequests.length===0;attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.ok(heldConversationDetailsRequests.length>0);
+  holdConversationDetails=false;
+  for(const requestId of heldConversationDetailsRequests.splice(0)) await releaseChatRequest(requestId,200,{...personalConversation,messages:[{...richAnswer,content:richAnswer.content.repeat(16)}]});
+  await waitFor("!!document.querySelector('main .katex-display') && !document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]').textContent.includes('Đang tải…')");
+  await waitFor("document.querySelector('[aria-label=\"Tin nhắn hội thoại\"]').scrollHeight>document.querySelector('[aria-label=\"Tin nhắn hội thoại\"]').clientHeight");
+  assert.equal(await evaluate("document.documentElement.scrollHeight<=innerHeight+1 && document.querySelector('main textarea').getBoundingClientRect().bottom<=innerHeight"),true,'Chat must stay in one viewport with the composer visible');
+  const composerTop=await evaluate("document.querySelector('main textarea').getBoundingClientRect().top");
+  await evaluate("(() => {const log=document.querySelector('[aria-label=\"Tin nhắn hội thoại\"]');log.scrollTop=log.scrollHeight;})()");
+  assert.equal(await evaluate("document.querySelector('main textarea').getBoundingClientRect().top"),composerTop,'Scrolling messages must not move the composer');
+  await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+  assert.equal(await evaluate("document.documentElement.scrollHeight<=innerHeight+1 && document.querySelector('main textarea').getBoundingClientRect().bottom<=innerHeight"),true,'Short desktop viewport must keep the composer visible');
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),true);
+  assert.equal(await evaluate("document.documentElement.scrollHeight<=innerHeight+1 && document.querySelector('main textarea').getBoundingClientRect().bottom<=innerHeight"),true,'Mobile chat must also fit one viewport');
+  await click('[aria-label="Mở nguồn tài liệu"]');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('aside[aria-label=\"Nguồn tài liệu\"]')).display!=='none'"),true);
+  await click('[aria-label="Đóng nguồn tài liệu"]');
+  await click('[aria-label="Mở lịch sử hội thoại"]');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('nav[aria-label=\"Lịch sử hội thoại\"]')).display!=='none'"),true);
+  await click('[aria-label="Đóng lịch sử hội thoại"]');
+  await evaluate("Array.from(document.querySelectorAll('main button')).find(button=>button.textContent.includes('Quay lại kho tài liệu')).click()");
+  await waitFor("!document.getElementById('personal-ai-assistant') && document.body.innerText.includes('Kho Tài liệu Cá nhân')");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('main[data-app-content]')).overflowY!=='hidden'"),true,'Returning to the library must restore normal page scrolling');
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Personal AI: history stays loading past 15s during chat, retries/merges without losing new session; full-width layout, stop, citations and mobile fit');
+}
+
+/** Args: none. Input: held synthetic optional statistics/enrollment responses.
+ * Output: void; verifies class content renders before optional results and class metadata is not refetched.
+ * Errors: blocking page render, duplicated list reads or runtime/API mismatch fail CLI. */
+async function runLoadingPerformanceFlow() {
+  await visit('/dashboard','STUDENT');
+  await waitFor("document.body.innerText.includes('Fixture course') && document.body.innerText.includes('Đang tải mục tiêu ngày')");
+  assert.ok(heldDashboardRequests.length>0,'Optional statistics must still be pending when classes render');
+  holdDashboardStats=false;
+  for(const held of heldDashboardRequests.splice(0)) await releaseChatRequest(held.requestId,200,fixture(held.endpoint,'GET',{}));
+  await waitFor("!document.body.innerText.includes('Đang tải mục tiêu ngày')");
+  await visit('/teacher/course-offerings','TEACHER');
+  await waitFor("document.body.innerText.includes('Fixture course') && document.body.innerText.includes('Mở không gian lớp')");
+  assert.ok(heldEnrollmentRequests.length>0,'Class cards should render before enrollment counts finish');
+  const listReads=performanceRequests.filter(endpoint=>endpoint==='/teacher/course-offerings').length;
+  assert.ok(listReads<=2,`Each Strict Mode mount should fetch the class list once, got ${listReads}`);
+  holdEnrollments=false;
+  for(const held of heldEnrollmentRequests.splice(0)) await releaseChatRequest(held.requestId,200,fixture(held.endpoint,'GET',{}));
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS classes render before optional statistics/enrollment counts, with one class-list request per load');
+}
+
+/** Args: none. Input: three-role synthetic fixtures and representative lists/forms/details.
+ * Output: void; verifies page wrappers fill desktop space and stay within the mobile viewport.
+ * Errors: narrow page, duplicated outer padding, horizontal overflow or fixture failure fail the CLI. */
+async function runWideLayoutFlow() {
+  const routes=[
+    ['ADMIN','/admin/users'],['ADMIN','/admin/users/user1/edit'],['ADMIN','/admin/users/new'],
+    ['ADMIN','/admin/catalog/subjects/new'],['ADMIN','/admin/catalog/semesters/new'],['ADMIN','/admin/feedback/report1'],
+    ['TEACHER','/teacher/assignments'],['TEACHER','/teacher/assignments/new?offeringId=off1'],
+    ['TEACHER','/teacher/documents/upload'],['TEACHER','/teacher/course-offerings/new'],
+    ['STUDENT','/assignments'],['STUDENT','/quiz/create'],['STUDENT','/plan/new']
+  ];
+  const selectedRole=process.argv.find(argument=>argument.startsWith('--wide-role='))?.split('=')[1];
+  assert.ok(!selectedRole || ['STUDENT','TEACHER','ADMIN'].includes(selectedRole),'Unknown wide-layout role');
+  const selectedRoutes=selectedRole ? routes.filter(([actor])=>actor===selectedRole) : routes;
+  for(const [actor,route] of selectedRoutes) {
+    await command('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,deviceScaleFactor:1,mobile:false});
+    await visit(route,actor);
+    await waitFor("!!document.querySelector('main[data-app-content]')");
+    const dimensions=await evaluate("(() => { const shell=document.querySelector('main[data-app-content]'); const inner=shell.querySelector('main'); const css=getComputedStyle(shell); return {width:shell.getBoundingClientRect().width,available:shell.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight),inner:inner?.getBoundingClientRect().width,padding:inner?parseFloat(getComputedStyle(inner).paddingLeft):0}; })()");
+    assert.ok(dimensions.width>1280,`${actor} ${route}: outer content is capped`);
+    if(dimensions.inner!==undefined) assert.ok(Math.abs(dimensions.inner-dimensions.available)<=2,`${actor} ${route}: nested page remains narrow ${JSON.stringify(dimensions)}`);
+    assert.equal(dimensions.padding,0,`${actor} ${route}: duplicate nested padding`);
+    await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true,`${actor} ${route}: mobile overflow`);
+  }
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log(`PASS ${selectedRoutes.length} ${selectedRole || 'Student/Teacher/Admin'} feature pages fill desktop width and fit mobile without duplicate page padding`);
+}
+
+/** Args: none. Input: held page-aware Tutor/history responses and safe PNG fixture.
+ * Output: void; proves immediate question visibility, hidden intro, captured page, math and failure/reload behavior.
+ * Errors: missing/duplicated question, raw formatting, lost composer draft or API mismatch fail CLI. */
+async function runSlideTutorFlow() {
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+  await visit('/materials/doc1/viewer','STUDENT');
+  await waitFor("!!document.querySelector('aside[aria-label=\"AI Tutor theo slide\"]')");
+  await click('aside[aria-label="AI Tutor theo slide"] button[aria-expanded]');
+  await waitFor("document.body.innerText.includes('Đang tải lịch sử AI Tutor')");
+  const asked='Định lý De Morgan là gì?';
+  await fill('#tutor-question',asked);
+  await evaluate("document.querySelector('#tutor-question').closest('form').requestSubmit()");
+  await waitFor("!!document.querySelector('[data-testid=\"tutor-question\"]') && document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('AI Tutor đang trả lời theo trang 1')");
+  assert.equal(await evaluate("document.querySelector('#tutor-question').value"),'');
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Đặt câu hỏi về slide đang xem')"),false);
+  assert.equal(await evaluate("document.querySelectorAll('[data-testid=\"tutor-question\"]').length"),1);
+  holdTutorHistory=false;
+  for(const requestId of heldTutorHistoryRequests.splice(0)) await releaseChatRequest(requestId,200,tutorHistoryFixture);
+  await click('[aria-label="Slide sau"]');
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-question\"]').textContent.includes('Hỏi tại trang 1')"),true);
+  await fill('#tutor-question','Synthetic next draft');
+  for(let attempt=0;attempt<40 && heldTutorAnswerRequests.length===0;attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(tutorQuestionRequests.length,1);
+  assert.equal(tutorQuestionRequests[0].endpoint,'/student/materials/doc1/pages/1/tutor');
+  tutorHistoryFixture.messages=[{id:'user1',role:'USER',pageNumber:1,content:asked,status:null,citations:[],createdAt:timestamp},{id:'assistant1',role:'ASSISTANT',pageNumber:1,content:deMorganAnswer,status:'ANSWERED',citations:tutorReply.citations,createdAt:timestamp}];
+  for(const requestId of heldTutorAnswerRequests.splice(0)) await releaseChatRequest(requestId,200,tutorReply);
+  await waitFor("document.querySelectorAll('[data-testid=\"tutor-answer\"] .katex-display').length===2");
+  assert.equal(await evaluate("document.querySelector('#tutor-question').value"),'Synthetic next draft');
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-answer\"] ol[start=\"2\"]')!==null"),true);
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-answer\"]').innerText.includes('chunk:')"),false);
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-answer\"] strong').textContent"),'AND thành OR');
+  assert.equal(await evaluate("document.querySelectorAll('[data-testid=\"tutor-question\"]').length"),1);
+  await waitFor("(() => {const question=document.querySelector('[data-testid=\"tutor-question\"]').getBoundingClientRect();const region=document.querySelector('[data-testid=\"tutor-scroll-region\"]').getBoundingClientRect();return question.top>=region.top && question.bottom<=region.bottom;})()");
+  const preview=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+  const previewDirectory=path.resolve(process.cwd(),'../../.runtime');fs.mkdirSync(previewDirectory,{recursive:true});
+  fs.writeFileSync(path.join(previewDirectory,'slide-tutor-question-math.png'),Buffer.from(preview.data,'base64'));
+  rejectTutorQuestion=true;
+  await evaluate("document.querySelector('#tutor-question').closest('form').requestSubmit()");
+  await waitFor("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Synthetic Tutor failure')");
+  assert.equal(await evaluate("document.querySelectorAll('[data-testid=\"tutor-question\"]').length"),2);
+  assert.equal(await evaluate("document.querySelector('#tutor-question').value"),'Synthetic next draft');
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Đặt câu hỏi về slide đang xem')"),false);
+  await command('Page.reload');
+  await waitFor("!!document.querySelector('aside[aria-label=\"AI Tutor theo slide\"]')");
+  await click('aside[aria-label="AI Tutor theo slide"] button[aria-expanded]');
+  await waitFor("document.querySelectorAll('[data-testid=\"tutor-answer\"] .katex-display').length===2");
+  assert.equal(await evaluate("document.querySelectorAll('[data-testid=\"tutor-question\"]').length"),1);
+  assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Đặt câu hỏi về slide đang xem')"),false);
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Slide Tutor: immediate pending question, hidden intro, delayed history retained, captured page, De Morgan math, failure and reload');
+}
+
+/** Args: none. Input: held synthetic Quiz requests. Output: Promise<void>; verifies cancellation/idempotency, answer disclosure and viewport scrolling. Errors: assertion/API mismatch fails run. */
+async function runQuizGenerationFlow() {
+  await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+  await visit('/quiz/create','STUDENT');
+  await waitFor("document.querySelectorAll('form input[type=checkbox]').length===4");
+  await click('form[aria-label="Yêu cầu sinh Quiz"] input[type=checkbox]');
+  await fill('#quiz-prompt','Tạo 10 câu mức độ khó');
+  await evaluate("document.querySelector('form[aria-label=\"Yêu cầu sinh Quiz\"]').requestSubmit();document.querySelector('form[aria-label=\"Yêu cầu sinh Quiz\"]').requestSubmit()");
+  await waitFor("document.body.innerText.includes('AI đang xử lý tài liệu')");
+  for(let i=0;i<40 && quizGenerationRequests.length<1;i++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(quizGenerationRequests.length,1,'Duplicate submits must send one POST');
+  assert.equal(await evaluate("document.querySelector('#quiz-prompt').disabled && [...document.querySelectorAll('form input[type=checkbox]')].every(input=>input.disabled)"),true);
+  assert.equal(await evaluate("document.documentElement.scrollHeight<=innerHeight+1"),true,'Create page stays in viewport');
+  const stopSelector='form[aria-label="Yêu cầu sinh Quiz"] button[type=button]';
+  await click(stopSelector);
+  await waitFor("document.body.innerText.includes('Đã dừng chờ')");
+  assert.equal(await evaluate("document.querySelector('#quiz-prompt').value"),'Tạo 10 câu mức độ khó');
+  await click('form[aria-label="Yêu cầu sinh Quiz"] button[type=submit]');
+  for(let i=0;i<40 && quizGenerationRequests.length<2;i++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(quizGenerationRequests.length,2);
+  assert.equal(quizGenerationRequests[1].key,quizGenerationRequests[0].key,'Unchanged retry retains operation key');
+  await releaseChatRequest(heldQuizRequests[1],503,{code:'AI_SERVICE_UNAVAILABLE',message:'Synthetic Quiz service failure'});
+  await waitFor("document.body.innerText.includes('Synthetic Quiz service failure')");
+  await fill('#quiz-prompt','Tạo 12 câu mức độ khó');
+  await click('form[aria-label="Yêu cầu sinh Quiz"] button[type=submit]');
+  for(let i=0;i<40 && quizGenerationRequests.length<3;i++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(quizGenerationRequests.length,3);
+  assert.notEqual(quizGenerationRequests[2].key,quizGenerationRequests[1].key,'Changed request starts new operation');
+  await releaseChatRequest(heldQuizRequests[2],200,draft);
+  await waitFor("location.pathname==='/quiz/drafts/q1' && document.querySelectorAll('article').length===12");
+  assert.equal(await evaluate("document.querySelectorAll('article details[open]').length"),0);
+  assert.equal(await evaluate("document.querySelector('article').innerText.includes('Đáp án đúng:')"),false);
+  assert.equal(await evaluate("document.querySelector('article').innerText.includes('✓')"),false);
+  assert.equal(await evaluate("document.querySelectorAll('article:first-child .grid > p > strong').length"),4);
+  assert.equal(await evaluate("document.querySelector('article').textContent.includes('Synthetic evidence')"),false,'No source citation displayed');
+  await click('article summary');
+  await waitFor("document.querySelector('article').innerText.includes('Đáp án đúng: B. Option B') && !!document.querySelector('article .katex')");
+  assert.equal(await evaluate("document.querySelector('article').innerText.includes('Vì sao chọn đáp án này:')"),true);
+  assert.equal(await evaluate("document.querySelector('article').innerText.includes('chunk:')"),false);
+  await click('article summary');
+  assert.equal(await evaluate("document.querySelector('article details').open"),false);
+  for(const width of [1366,390]) {
+    await command('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:768,deviceScaleFactor:1,mobile:width===390});
+    const geometry=await evaluate(`(() => {const region=document.querySelector('[aria-label="Bộ câu hỏi đã sinh"]'); const title=document.querySelector('h1').getBoundingClientRect().top;region.scrollTop=500;return {pageFits:document.documentElement.scrollHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1,scrolled:region.scrollTop>0,titleUnchanged:document.querySelector('h1').getBoundingClientRect().top===title};})()`);
+    assert.deepEqual(geometry,{pageFits:true,scrolled:true,titleUnchanged:true},'Only the question region scrolls');
+  }
+  await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+  await evaluate("document.querySelector('[aria-label=\"Bộ câu hỏi đã sinh\"]').scrollTop=0");
+  await click('article summary');
+  const preview=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  const directory=path.resolve(process.cwd(),'../../.runtime');fs.mkdirSync(directory,{recursive:true});
+  fs.writeFileSync(path.join(directory,'quiz-answer-review.png'),Buffer.from(preview.data,'base64'));
+  await visit('/quiz/create','STUDENT');
+  await waitFor("document.querySelectorAll('form input[type=checkbox]').length===4");
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate("(() => {const form=document.querySelector('form[aria-label=\"Yêu cầu sinh Quiz\"]');form.scrollTop=1000;return document.documentElement.scrollHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth+1 && form.scrollTop>0;})()"),true,'Mobile form scrolls inside frame');
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Quiz pending/cancel/retry keys, error recovery, hidden sources, per-question answer/reason toggle and fixed desktop/mobile frames');
+}
+
 /** Args: none. Input: synthetic role fixtures and running Next app. Output: Promise<void>; exercises route separation, browser history, reload and write payloads. Errors: assertion/protocol/API mismatch fails the CLI. */
 async function run() {
   assert.ok(fs.existsSync(chromePath), "Chrome is required");
@@ -444,6 +763,29 @@ async function run() {
         const { requestId, request } = message.params;
         const endpoint = new URL(request.url).pathname.replace(/^.*\/api\/v1/, "");
         let body = {}; try { body = JSON.parse(request.postData || "{}"); } catch { /* Multipart form contents are irrelevant to navigation fixtures. */ }
+        if(quizGenerationOnly && request.method==='POST' && endpoint==='/quizzes') {
+          const key=Object.entries(request.headers).find(([name])=>name.toLowerCase()==='idempotency-key')?.[1];
+          quizGenerationRequests.push({key,body});heldQuizRequests.push(requestId);return;
+        }
+        if(slideTutorOnly && request.method==='GET' && /^\/student\/materials\/doc1\/slides\/\d+$/.test(endpoint)) {
+          await command('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'image/png'},{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Credentials',value:'true'}],body:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZKkAAAAASUVORK5CYII='}).catch(error=>{if(!/Invalid InterceptionId/i.test(error.message)) throw error;});return;
+        }
+        if(slideTutorOnly && request.method==='GET' && endpoint==='/student/materials/doc1/tutor/history' && holdTutorHistory) {heldTutorHistoryRequests.push(requestId);return;}
+        if(slideTutorOnly && request.method==='POST' && /^\/student\/materials\/doc1\/pages\/\d+\/tutor$/.test(endpoint)) {
+          tutorQuestionRequests.push({endpoint,body});
+          if(rejectTutorQuestion) await releaseChatRequest(requestId,503,{code:'AI_SERVICE_UNAVAILABLE',message:'Synthetic Tutor failure'});
+          else heldTutorAnswerRequests.push(requestId);
+          return;
+        }
+        if(loadingPerformanceOnly && request.method==='GET') {
+          performanceRequests.push(endpoint);
+          if(holdDashboardStats && ['/student/daily-goal','/student/streak'].includes(endpoint)) {heldDashboardRequests.push({requestId,endpoint});return;}
+          if(holdEnrollments && /^\/teacher\/course-offerings\/[^/]+\/enrollments$/.test(endpoint)) {heldEnrollmentRequests.push({requestId,endpoint});return;}
+        }
+        if(personalAiOnly && request.method==="GET" && endpoint==="/student/chat/conversations" && holdChatHistory) {heldChatHistoryRequests.push(requestId);return;}
+        if(personalAiOnly && request.method==="GET" && endpoint==="/student/chat/conversations/conversation1" && holdConversationDetails) {heldConversationDetailsRequests.push(requestId);return;}
+        if(personalAiOnly && request.method==="POST" && endpoint.endsWith('/messages')) {chatMessageCalls++;if(holdChatAnswer){heldChatAnswerRequests.push(requestId);return;}}
+        if(personalAiOnly && request.method==="GET" && endpoint==="/personal-documents" && failPersonalDocuments) {await releaseChatRequest(requestId,503,{code:"SERVICE_UNAVAILABLE",message:"Synthetic PDF load failure"});return;}
         const denyExpansion = rejectPlanUpdate && request.method === "PUT" && endpoint === "/study-plans/plan1";
         const feedbackPost = request.method === "POST" && /^\/(student|teacher)\/feedback-reports$/.test(endpoint);
         const denyFeedback = feedbackPost && rejectFeedbackOnce;
@@ -457,7 +799,7 @@ async function run() {
         if(denyClassDelete) rejectClassDeleteOnce=false;
         if (denyFeedback) rejectFeedbackOnce = false;
         const result = request.method === "OPTIONS" ? null : invalidSession ? {code:"UNAUTHENTICATED",message:"Synthetic expired session"} : unavailableMe ? {code:"SERVICE_UNAVAILABLE",message:"Synthetic session service unavailable"} : wrongStudentRole ? {code:"FORBIDDEN",message:"Bạn không có quyền thực hiện thao tác này"} : denyClassDelete ? {code:"DELETE_FAILED",message:"Synthetic deletion failure"} : denyStudentOfferings ? {code:"SERVICE_UNAVAILABLE",message:"Synthetic class load failure"} : denyExpansion ? { code: "FIXTURE_RANGE_REJECTED", message: "Fixture range update rejected" } : denyFeedback ? { code: "INVALID_FEEDBACK", message: "Synthetic feedback validation failure" } : fixture(endpoint, request.method, body);
-        await command("Fetch.fulfillRequest", { requestId, responseCode: invalidSession ? 401 : unavailableMe ? 503 : wrongStudentRole ? 403 : denyClassDelete || denyStudentOfferings ? 503 : classDelete ? 204 : denyExpansion || denyFeedback ? 422 : feedbackPost ? 201 : 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: origin }, { name: "Access-Control-Allow-Credentials", value: "true" }, { name: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" }, { name: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Idempotency-Key" }], ...(classDelete && !denyClassDelete ? {} : {body: Buffer.from(JSON.stringify(result)).toString("base64")}) });
+        await command("Fetch.fulfillRequest", { requestId, responseCode: invalidSession ? 401 : unavailableMe ? 503 : wrongStudentRole ? 403 : denyClassDelete || denyStudentOfferings ? 503 : classDelete ? 204 : denyExpansion || denyFeedback ? 422 : feedbackPost ? 201 : 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: origin }, { name: "Access-Control-Allow-Credentials", value: "true" }, { name: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" }, { name: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Idempotency-Key" }], ...(classDelete && !denyClassDelete ? {} : {body: Buffer.from(JSON.stringify(result)).toString("base64")}) }).catch((error)=>{if(!/Invalid InterceptionId|Invalid requestId/i.test(error.message)) throw error;});
       }
     });
     await command("Runtime.enable"); await command("Page.enable"); await command("Fetch.enable", { patterns: [{ urlPattern: "*/api/v1/*", requestStage: "Request" }] });
@@ -469,6 +811,11 @@ async function run() {
     if (studentDashboardOnly) { await runStudentDashboardFlow(); return; }
     if (classDeleteOnly) { await runClassDeleteFlow(); return; }
     if (sessionSyncOnly) { await runSessionSyncFlow(); return; }
+    if (personalAiOnly) { await runPersonalAiFlow(); return; }
+    if (wideLayoutOnly) { await runWideLayoutFlow(); return; }
+    if (loadingPerformanceOnly) { await runLoadingPerformanceFlow(); return; }
+    if (slideTutorOnly) { await runSlideTutorFlow(); return; }
+    if (quizGenerationOnly) { await runQuizGenerationFlow(); return; }
 
     await visit("/teacher/assignments");
     await waitFor("document.body.innerText.includes('Fixture assignment')");

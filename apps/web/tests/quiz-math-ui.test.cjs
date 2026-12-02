@@ -21,7 +21,7 @@ test("Quiz math rendering is safe and shared by Student and Teacher flows", asyn
   await t.test("Student assignment, review and creation views use the shared renderer", () => {
     assert.match(studentAssignments, /<MathText text=\{question\.questionText\}/);
     assert.match(studentAssignments, /<MathText text=\{option\.text\}/);
-    assert.match(studentQuizCreate, /<MathText text=\{question\.explanation\}/);
+    assert.match(studentQuizCreate, /<AssistantMessageContent text=\{question\.explanation\}/);
   });
 
   await t.test("Teacher assignment and draft views use the shared renderer and scale score to ten", () => {

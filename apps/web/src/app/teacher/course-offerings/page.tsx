@@ -22,7 +22,9 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-export default function TeacherCourseOfferingsPage() {
+/** Args: none. Input: owner Java classes/requests. Output: class workspace; counts load after the list.
+ * Errors: class failure shown inline, enrollment count failure remains unavailable. */
+export default function TeacherCourseOfferingsPage(): React.JSX.Element {
   const router = useRouter();
   const [offerings, setOfferings] = useState<CourseOffering[]>([]);
   const [enrollmentCounts, setEnrollmentCounts] = useState<
@@ -53,10 +55,11 @@ export default function TeacherCourseOfferingsPage() {
     try {
       const offeringsData = await teacherApi.getOfferings();
       setOfferings(offeringsData);
+      setIsLoading(false);
 
       setEnrollmentCountsStatus("loading");
       try {
-        const enrollments: CourseEnrollment[] = await teacherApi.getEnrollments();
+        const enrollments: CourseEnrollment[] = await teacherApi.getEnrollments(undefined, offeringsData);
         const counts: Record<string, { approved: number; pending: number }> = {};
         for (const enrollment of enrollments) {
           const count = counts[enrollment.offeringId] ?? { approved: 0, pending: 0 };
