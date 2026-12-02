@@ -8,6 +8,7 @@
 | ADM-FR-002 | CRUD/activate Subject và Semester. |
 | ADM-FR-003 | Giám sát Course Offering theo Teacher/Subject/Semester/status. |
 | ADM-FR-004 | Lock/archive Course Offering khi vi phạm hoặc kết thúc vận hành. |
+| ADM-FR-009 | Xóa mềm lớp ở mọi trạng thái sau xác nhận; ẩn khỏi các vai trò, tắt join code và giữ toàn bộ lịch sử/tài liệu gốc. |
 | ADM-FR-005 | Xem feedback, audit metadata và cấu hình an toàn. |
 | ADM-FR-006 | Trong Lớp học phần, duyệt yêu cầu mở nhóm lớp đúng môn được phân công của Teacher gửi yêu cầu; từ chối phải có lý do. |
 | ADM-FR-007 | Tạo Giảng viên bằng họ tên, email làm username, mật khẩu ban đầu, một môn đang hoạt động và quyền AI tùy chọn. |
@@ -25,6 +26,7 @@
 - `/api/v1/admin/semesters`: tạo/sửa/xóa danh mục, trạng thái UPCOMING/ACTIVE/CLOSED và bật/tắt mở lớp; date range hợp lệ. Không xóa học kỳ có lớp tham chiếu.
 - `GET /api/v1/admin/course-offerings`: filter/pagination, chỉ metadata vận hành.
 - `POST /api/v1/admin/course-offerings/{id}/lock` và `/archive`: audit reason theo contract; không hard-delete.
+- `DELETE /api/v1/admin/course-offerings/{id}`: xóa mềm, 204 và lặp an toàn; 404 nếu chưa từng tồn tại. Xem [SPEC-36](36-admin-soft-delete-course-offerings.md).
 - `/api/v1/admin/feedback-reports`, `/system-logs`, `/system-settings`: không trả nội dung riêng tư hoặc secret.
 
 ## 3. Acceptance

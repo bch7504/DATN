@@ -7,6 +7,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "course_offerings", schema = "app")
+@org.hibernate.annotations.SQLRestriction("deleted_at IS NULL")
 public class CourseOffering {
 
     @Id
@@ -46,6 +47,10 @@ public class CourseOffering {
 
     @Column(name = "locked_at")
     private Instant lockedAt;
+
+    // Only the Admin JDBC transaction sets this marker; ORM saves must never clear it.
+    @Column(name = "deleted_at", insertable = false, updatable = false)
+    private Instant deletedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

@@ -571,6 +571,13 @@ class RealHttpApiTest {
                 200);
         assertThat(teacherDetail.path("attemptId").asText()).isEqualTo(attemptId);
         assertThat(teacherDetail.path("score").decimalValue()).isEqualByComparingTo("0.00");
+        // Admin deletion hides the class but retains the Java-scored attempt and submission.
+        expect(send("DELETE","/api/v1/admin/course-offerings/"+offeringId,admin,null),204);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.quiz_attempts WHERE id=? AND status='SCORED' AND score=0",
+                Long.class,UUID.fromString(attemptId))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.assignment_submissions WHERE assignment_id=? AND quiz_attempt_id=?",
+                Long.class,UUID.fromString(assignmentId),UUID.fromString(attemptId))).isEqualTo(1);
+        expect(send("POST","/api/v1/student/assignments/"+assignmentId+"/quiz-attempts",student,null),403);
     }
 
     @Test
@@ -1154,6 +1161,57 @@ class RealHttpApiTest {
         }
         assertThat(expect(send("GET","/api/v1/admin/system-logs?action=USER_AI_REVOKED",admin,null),200)
                 .path("totalItems").asLong()).isGreaterThan(0);
+    }
+
+    /** Args: none. Input: synthetic approved classes, publication and submitted essay, isolated PostgreSQL.
+     * Output: void; verifies deletion/RBAC/idempotency, hidden read surfaces and retained history/files.
+     * Errors: any exposure, missing retained record or unexpected HTTP response fails this scenario. */
+    @Test void adminSoftDeletesClassWithoutErasingHistory() throws Exception {
+        String offering=approvedCourse();
+        UUID courseId=UUID.fromString(offering);
+        UUID doc=seedReadyCourseMaterial(syntheticPdf());
+        expect(send("POST","/api/v1/teacher/documents/"+doc+"/publications",teacher,
+                Map.of("courseOfferingIds",List.of(offering))),204);
+        String assignment=expect(send("POST","/api/v1/teacher/course-offerings/"+offering+"/assignments",teacher,
+                Map.of("title","Retained essay","description","Synthetic history","dueAt",Instant.now().plusSeconds(86400).toString())),201).path("id").asText();
+        expect(send("POST","/api/v1/teacher/assignments/"+assignment+"/publish",teacher,null),200);
+        expect(send("POST","/api/v1/student/assignments/"+assignment+"/submissions",student,Map.of("answerText","Retained answer")),200);
+        expect(send("PUT","/api/v1/student/materials/"+doc+"/pages/1/note",student,Map.of("content","Retained note")),200);
+        String code=expect(send("POST","/api/v1/teacher/course-offerings/"+offering+"/join-code/regenerate",teacher,null),200).path("rawJoinCode").asText();
+        String path="/api/v1/admin/course-offerings/"+offering;
+        expect(send("DELETE",path,null,null),401);
+        expect(send("DELETE",path,teacher,null),403);
+        expect(send("DELETE",path,student,null),403);
+        expect(send("DELETE","/api/v1/admin/course-offerings/"+UUID.randomUUID(),admin,null),404);
+        expect(send("DELETE",path,admin,null),204);
+        expect(send("DELETE",path,admin,null),204);
+        expect(send("GET",path,admin,null),404);
+        assertThat(expect(send("GET","/api/v1/admin/course-offerings?size=100",admin,null),200).toString()).doesNotContain(offering);
+        assertThat(expect(send("GET","/api/v1/teacher/course-offerings",teacher,null),200).toString()).doesNotContain(offering);
+        assertThat(expect(send("GET","/api/v1/student/course-offerings",student,null),200).toString()).doesNotContain(offering);
+        assertThat(expect(send("GET","/api/v1/student/course-enrollments",student,null),200).toString()).doesNotContain(offering);
+        assertThat(expect(send("GET","/api/v1/review/course-offerings",student,null),200).toString()).doesNotContain(offering);
+        assertThat(expect(send("GET","/api/v1/student/assignments",student,null),200).toString()).doesNotContain(assignment);
+        assertThat(expect(send("GET","/api/v1/teacher/course-opening-requests?size=100",teacher,null),200).toString()).doesNotContain(offering);
+        expect(send("GET","/api/v1/teacher/course-offerings/"+offering,teacher,null),404);
+        assertThat(send("GET","/api/v1/student/course-offerings/"+offering,student,null).statusCode()).isIn(403,404);
+        assertThat(send("GET","/api/v1/student/materials/"+doc+"/tutor/history",student,null).statusCode()).isIn(403,404);
+        assertThat(send("POST","/api/v1/student/assignments/"+assignment+"/submissions",student,Map.of("answerText","Blocked update")).statusCode()).isIn(403,404);
+        expect(send("POST","/api/v1/student/course-enrollments/join",otherStudent,Map.of("joinCode",code)),404);
+        JsonNode ownedDocs=expect(send("GET","/api/v1/teacher/documents",teacher,null),200);
+        assertThat(ownedDocs.toString()).contains(doc.toString()).doesNotContain(offering);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.course_enrollments WHERE course_offering_id=?",Long.class,courseId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.assignment_submissions WHERE assignment_id=?",Long.class,UUID.fromString(assignment))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.page_notes WHERE document_id=? AND student_id=?",Long.class,doc,studentId)).isEqualTo(1);
+        assertThat(send("GET","/api/v1/teacher/documents/"+doc+"/download",teacher,null).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.course_offerings WHERE id=? AND deleted_at IS NOT NULL AND status='LOCKED' AND NOT join_enabled",Long.class,courseId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.system_logs WHERE target_id=? AND action='COURSE_DELETED'",Long.class,courseId)).isEqualTo(1);
+        // Deletion must also work for previously archived/locked classes, not only ACTIVE.
+        for(String transition:List.of("archive","lock")) {
+            String extra=createCourse().path("id").asText();
+            expect(send("POST","/api/v1/admin/course-offerings/"+extra+"/"+transition,admin,null),200);
+            expect(send("DELETE","/api/v1/admin/course-offerings/"+extra,admin,null),204);
+        }
     }
 
     /** Synthetic PDF management preserves bytes/index identity and enforces owner-scoped atomic moves. */

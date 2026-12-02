@@ -10,7 +10,7 @@ import { LoadingSpinner } from "@/components/ui/loading-states";
 import { EmptyState } from "@/components/ui/empty-state";
 import { OpeningRequestsPanel } from "@/components/features/opening-requests-panel";
 
-type OfferingAction = { offering: AdminOffering; kind: "lock" | "archive" };
+type OfferingAction = { offering: AdminOffering; kind: "lock" | "archive" | "delete" };
 const statuses: AdminOfferingStatus[] = ["ACTIVE", "LOCKED", "ARCHIVED"];
 
 /** Args: none. Input: Admin monitoring APIs, optional status URL filter. Output: paginated offerings, details and lock/archive controls. Errors: shown inline. */
@@ -42,8 +42,9 @@ export default function AdminCourseOfferingsPage(): React.JSX.Element {
     return (): void => { active = false; };
   }, [ready, status, page, reload]);
 
-  /** Args: selected Offering and action. Input: ACTIVE offering. Output: in-app confirmation dialog. Errors: none. */
-  function prepareAction(offering: AdminOffering, kind: "lock" | "archive"): void {
+  /** Args: selected Offering and action. Input: visible class (any state for delete, ACTIVE for transitions).
+   * Output: confirmation dialog only; no mutation before confirmation. Errors: none. */
+  function prepareAction(offering: AdminOffering, kind: OfferingAction["kind"]): void {
     setActionError(null); setAction({ offering, kind });
   }
 
@@ -53,8 +54,10 @@ export default function AdminCourseOfferingsPage(): React.JSX.Element {
     setBusy(true); setActionError(null);
     try {
       if (action.kind === "lock") await adminApi.lockOffering(action.offering.id);
-      else await adminApi.archiveOffering(action.offering.id);
-      setSuccess(action.kind === "lock" ? "Đã khóa lớp học phần." : "Đã lưu trữ lớp học phần.");
+      else if (action.kind === "archive") await adminApi.archiveOffering(action.offering.id);
+      else await adminApi.deleteOffering(action.offering.id);
+      setSuccess(action.kind === "delete" ? "Đã xóa lớp học phần. Lịch sử học tập được giữ lại." : action.kind === "lock" ? "Đã khóa lớp học phần." : "Đã lưu trữ lớp học phần.");
+      if (action.kind === "delete") setPage(0);
       setAction(null); setLoading(true); setReload((value) => value + 1);
     } catch (cause: unknown) { setActionError(adminErrorMessage(cause)); }
     finally { setBusy(false); }
@@ -62,13 +65,13 @@ export default function AdminCourseOfferingsPage(): React.JSX.Element {
 
   return <div className="space-y-5">
     <OpeningRequestsPanel admin />
-    <AdminHeader title="Giám sát lớp học phần" description="Duyệt yêu cầu mở lớp và chuẩn hóa môn học; giám sát, khóa hoặc lưu trữ lớp đã hoạt động." />
+    <AdminHeader title="Giám sát lớp học phần" description="Duyệt yêu cầu mở lớp và chuẩn hóa môn học; giám sát, khóa, lưu trữ hoặc xóa lớp." />
     {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{success}</p>}
     {actionError && !action && <ErrorAlert message={actionError} />}
     <label className="block max-w-xs text-xs font-semibold text-slate-600">Trạng thái<select value={status} onChange={(event) => { setStatus(event.target.value as AdminOfferingStatus | "ALL"); setPage(0); setLoading(true); }} className={`mt-1 ${adminInput}`}><option value="ALL">Tất cả</option>{statuses.map((item) => <option value={item} key={item}>{adminLabel(item)}</option>)}</select></label>
     {error && <ErrorAlert message={error} onRetry={() => { setError(null); setLoading(true); setReload((value) => value + 1); }} />}
-    {loading && !error ? <div className="py-12"><LoadingSpinner size="lg" text="Đang tải lớp học phần..." /></div> : !error && data && (data.items.length === 0 ? <EmptyState title="Không có lớp phù hợp" description="Thử chọn trạng thái khác." /> : <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className={adminTable}><thead><tr>{["Mã / Tên lớp", "Môn / Học kỳ", "Giảng viên", "Sinh viên đã duyệt", "Trạng thái", ""].map((heading) => <th className={adminTh} key={heading}>{heading}</th>)}</tr></thead><tbody>{data.items.map((offering) => <tr key={offering.id}><td className={adminTd}><div className="font-semibold">{offering.code}</div><div className="text-xs text-slate-500">{offering.name}</div></td><td className={adminTd}>{offering.subjectCode} · {offering.semesterCode}</td><td className={adminTd}>{offering.teacherName}</td><td className={adminTd}>{offering.approvedStudents}</td><td className={adminTd}><AdminStatus status={offering.status} /></td><td className={`${adminTd} whitespace-nowrap`}><Link href={`/admin/course-offerings/${encodeURIComponent(offering.id)}`} className={adminSecondaryButton}>Chi tiết</Link>{offering.status === "ACTIVE" && <><button type="button" onClick={() => prepareAction(offering, "lock")} className="ml-2 text-sm font-semibold text-amber-700">Khóa</button><button type="button" onClick={() => prepareAction(offering, "archive")} className="ml-2 text-sm font-semibold text-red-600">Lưu trữ</button></>}</td></tr>)}</tbody></table></div>)}
+    {loading && !error ? <div className="py-12"><LoadingSpinner size="lg" text="Đang tải lớp học phần..." /></div> : !error && data && (data.items.length === 0 ? <EmptyState title="Không có lớp phù hợp" description="Thử chọn trạng thái khác." /> : <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className={adminTable}><thead><tr>{["Mã / Tên lớp", "Môn / Học kỳ", "Giảng viên", "Sinh viên đã duyệt", "Trạng thái", ""].map((heading) => <th className={adminTh} key={heading}>{heading}</th>)}</tr></thead><tbody>{data.items.map((offering) => <tr key={offering.id}><td className={adminTd}><div className="font-semibold">{offering.code}</div><div className="text-xs text-slate-500">{offering.name}</div></td><td className={adminTd}>{offering.subjectCode} · {offering.semesterCode}</td><td className={adminTd}>{offering.teacherName}</td><td className={adminTd}>{offering.approvedStudents}</td><td className={adminTd}><AdminStatus status={offering.status} /></td><td className={`${adminTd} whitespace-nowrap`}><Link href={`/admin/course-offerings/${encodeURIComponent(offering.id)}`} className={adminSecondaryButton}>Chi tiết</Link>{offering.status === "ACTIVE" && <><button type="button" onClick={() => prepareAction(offering, "lock")} className="ml-2 text-sm font-semibold text-amber-700">Khóa</button><button type="button" onClick={() => prepareAction(offering, "archive")} className="ml-2 text-sm font-semibold text-red-600">Lưu trữ</button></>}<button type="button" onClick={() => prepareAction(offering, "delete")} className="ml-2 text-sm font-semibold text-red-700">Xóa lớp</button></td></tr>)}</tbody></table></div>)}
     {data && !error && !loading && <AdminPagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} onChange={(next) => { setPage(next); setLoading(true); }} />}
-    {action && <AdminConfirmDialog title={action.kind === "lock" ? "Khóa lớp học phần?" : "Lưu trữ lớp học phần?"} message={`Lớp ${action.offering.code} sẽ chuyển khỏi trạng thái đang mở; mã tham gia bị tắt.`} confirmLabel={action.kind === "lock" ? "Khóa lớp" : "Lưu trữ lớp"} onCancel={() => setAction(null)} onConfirm={() => void runAction()} busy={busy} error={actionError} />}
+    {action && <AdminConfirmDialog title={action.kind === "delete" ? "Xóa lớp học phần?" : action.kind === "lock" ? "Khóa lớp học phần?" : "Lưu trữ lớp học phần?"} message={action.kind === "delete" ? `Lớp ${action.offering.code} sẽ bị xóa khỏi giao diện của giảng viên và sinh viên, mã tham gia bị tắt. Lịch sử bài nộp, điểm và tài liệu gốc của giảng viên vẫn được giữ lại.` : `Lớp ${action.offering.code} sẽ chuyển khỏi trạng thái đang mở; mã tham gia bị tắt.`} confirmLabel={action.kind === "delete" ? "Xóa lớp" : action.kind === "lock" ? "Khóa lớp" : "Lưu trữ lớp"} onCancel={() => setAction(null)} onConfirm={() => void runAction()} busy={busy} error={actionError} />}
   </div>;
 }

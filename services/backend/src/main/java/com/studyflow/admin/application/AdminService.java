@@ -203,6 +203,17 @@ public class AdminService {
         return offering(id);
     }
 
+    /** Args: authenticated Admin, class UUID, safe trace. Input: existing class in any lifecycle state.
+     * Output: void/204; atomically soft-deletes, disables joining and audits once. Repeat delete is a no-op.
+     * Errors: 404 COURSE_NOT_FOUND for unknown UUID, persistence failure rolls back; never deletes learning history. */
+    public void deleteOffering(UUID actor, UUID id, String traceId) {
+        if (store.softDeleteOffering(id,clock.instant())>0) {
+            audit(actor,"COURSE_DELETED","COURSE_OFFERING",id,traceId);
+        } else if (!store.offeringExistsIncludingDeleted(id)) {
+            throw missing("COURSE_NOT_FOUND","Không tìm thấy lớp học phần.");
+        }
+    }
+
     /** Args: authenticated Student/Teacher, validated report. Output: new OPEN report; side effect insert.
      * Errors: 422 INVALID_FEEDBACK. No report content is written to audit. */
     public AdminModels.Feedback submitFeedback(UUID reporter, AdminModels.FeedbackInput input) {

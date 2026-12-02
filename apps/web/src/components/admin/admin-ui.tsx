@@ -38,6 +38,7 @@ const ADMIN_LABELS: Record<string, string> = {
   SUBJECT_CREATED: "Thêm môn học", SUBJECT_UPDATED: "Cập nhật môn học", SUBJECT_DELETED: "Xóa môn học",
   SEMESTER_CREATED: "Thêm học kỳ", SEMESTER_UPDATED: "Cập nhật học kỳ", SEMESTER_DELETED: "Xóa học kỳ",
   COURSE_OPENING_APPROVED: "Duyệt yêu cầu mở lớp", COURSE_OPENING_REJECTED: "Từ chối yêu cầu mở lớp",
+  COURSE_DELETED: "Xóa lớp học phần",
   COURSE_OFFERING_LOCKED: "Khóa lớp học phần", COURSE_OFFERING_ARCHIVED: "Lưu trữ lớp học phần",
   FEEDBACK_UPDATED: "Xử lý phản hồi", SYSTEM_SETTINGS_UPDATED: "Cập nhật cài đặt hệ thống",
 };

@@ -69,7 +69,11 @@ PostgreSQL là nguồn dữ liệu trung tâm. Java/Flyway sở hữu schema `ap
 
 ### `course_offerings`
 
-`id`, `subject_id`, `semester_id`, `teacher_id`, `code`, `name`, `join_code_hash`, `join_code_hint`, `join_enabled`, `status (ACTIVE|ARCHIVED|LOCKED)`, `archived_at`, `locked_at`, timestamps.
+`id`, `subject_id`, `semester_id`, `teacher_id`, `code`, `name`, `join_code_hash`, `join_code_hint`, `join_enabled`, `status (ACTIVE|ARCHIVED|LOCKED)`, `archived_at`, `locked_at`, `deleted_at`, timestamps.
+
+V35/SPEC-36: `deleted_at` khác null là xóa mềm do Admin; bắt buộc status LOCKED,
+join_enabled=false. ORM và các danh sách vận hành bỏ lớp đã xóa, giữ toàn bộ khóa
+ngoại/lịch sử. Không giải phóng mã lớp, không xóa học liệu gốc hoặc lượt làm/điểm.
 
 - Index `(teacher_id, semester_id, status)` và `(subject_id, semester_id)`.
 - Unique đề xuất `(semester_id, code)`; join code lookup dùng hash có unique index.

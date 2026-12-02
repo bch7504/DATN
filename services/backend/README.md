@@ -74,6 +74,10 @@ Migration V32 thêm `users.teacher_subject_id` và chuyển kho SUBJECT cũ thà
 
 ## Chạy local
 
+SPEC-36: Admin có DELETE `/api/v1/admin/course-offerings/{id}` để xóa mềm mọi trạng
+thái lớp. V35 thêm deleted_at và tắt quyền truy cập/join nhưng giữ học liệu, điểm,
+bài nộp và Note. Các truy vấn class/enrollment/reminder bỏ lớp đã xóa; xem API plan.
+
 ### Quyền sử dụng AI (SPEC-34)
 
 V34 thêm `app.users.ai_enabled`: tài khoản hiện có giữ quyền, tài khoản mới mặc định

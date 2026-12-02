@@ -25,6 +25,18 @@ test("Admin AI grants accept explicit false, whitelist mutations and propagate a
   await assert.rejects(forbidden.adminApi.updateUser("student-1",{aiEnabled:true}),error=>error.status===403);
 });
 
+test("Admin deletes a class using DELETE without a body and preserves API failures",async()=>{
+  const calls=[];
+  const client=loadApiClient(async(url,options)=>{
+    calls.push({url,method:options.method,body:options.body});return new Response(null,{status:204});
+  },base);
+  assert.equal(await client.adminApi.deleteOffering("class-1"),undefined);
+  assert.deepEqual(calls,[{url:base+"/admin/course-offerings/class-1",method:"DELETE",body:undefined}]);
+  await assert.rejects(client.adminApi.deleteOffering(" "),error=>error.code==="INVALID_ID");
+  const failed=loadApiClient(async()=>json({code:"COURSE_NOT_FOUND",message:"Không tìm thấy lớp"},404),base);
+  await assert.rejects(failed.adminApi.deleteOffering("missing"),error=>error.code==="COURSE_NOT_FOUND");
+});
+
 test("Admin provisions one subject-bound Teacher through Java and cannot change account roles", async () => {
   const calls=[];
   const input={fullName:"Synthetic Teacher",email:"teacher@example.test",username:"teacher.test",password:"Synthetic123!",subjectId:"subject-1"};

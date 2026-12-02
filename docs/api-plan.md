@@ -533,6 +533,23 @@ Kho là lớp phân loại riêng của Teacher, không thay thế vòng đời 
 
 ## 6. Admin API
 
+### SPEC-36 — Admin xóa mềm lớp học phần
+
+- `DELETE /api/v1/admin/course-offerings/{id}`: Admin session + UUID; không có body.
+  Trả `204`, lặp lại cùng lớp đã xóa vẫn `204`; UUID chưa từng tồn tại trả
+  `404 COURSE_NOT_FOUND`, thiếu/sai quyền `401/403`. Xóa được ACTIVE/LOCKED/ARCHIVED.
+- Transaction đánh dấu `deleted_at`, chuyển trạng thái nội bộ sang LOCKED, tắt mã
+  tham gia và ghi audit `COURSE_DELETED` một lần. Không xóa enrollment, bài nộp,
+  điểm/lượt làm, tài liệu gốc, ghi chú hoặc dữ liệu học tập đã lưu.
+- Lớp đã xóa không xuất hiện trong danh sách/chi tiết Admin, Teacher, Student,
+  danh sách enrollment/ôn tập, lựa chọn công bố tài liệu và yêu cầu mở lớp đã duyệt.
+  Các đường dẫn cũ không cho mở lớp/học liệu/bài tập hoặc bắt đầu công việc mới.
+  Tài liệu trong kho riêng Teacher vẫn còn; publication theo lớp đã xóa không còn
+  cấp quyền Student. Mã/tên lớp giữ trong DB cho lịch sử; mã lớp cũ vẫn được giữ chỗ.
+- UI danh sách và chi tiết Admin có Xóa lớp, cần xác nhận trong ứng dụng, nói rõ
+  lớp bị ẩn và lịch sử được giữ. Lỗi giữ dialog, không báo thành công giả.
+  Chỉ sau API 204 mới bỏ lớp khỏi danh sách/chuyển về danh sách.
+
 ### SPEC-34 — Quyền sử dụng AI và giao diện Admin
 
 - `User` trong danh sách/cập nhật/tạo Teacher bổ sung `aiEnabled: boolean`. Mặc định
@@ -581,6 +598,7 @@ Mọi route dưới `/api/v1/admin/**` yêu cầu JWT role `ADMIN`, trả `401 U
 | GET | `/api/v1/admin/course-offerings/{id}` | `200` cùng metadata của một lớp | `404 COURSE_NOT_FOUND` |
 | POST | `/api/v1/admin/course-offerings/{id}/lock` | `200` Offering; `ACTIVE → LOCKED`, tắt mã tham gia | `404 COURSE_NOT_FOUND`, `409 COURSE_NOT_ACTIVE` |
 | POST | `/api/v1/admin/course-offerings/{id}/archive` | `200` Offering; `ACTIVE → ARCHIVED`, tắt mã tham gia | `404 COURSE_NOT_FOUND`, `409 COURSE_NOT_ACTIVE` |
+| DELETE | `/api/v1/admin/course-offerings/{id}` | `204`; xóa mềm mọi trạng thái, lặp an toàn; ẩn lớp và giữ lịch sử | `401/403`, `404 COURSE_NOT_FOUND` |
 | GET | `/api/v1/admin/feedback-reports?status=&page=&size=` | `200` page `{id,reporterId,type,title,content,status,resolution,createdAt,updatedAt}` | `422 INVALID_FILTER` |
 | PATCH | `/api/v1/admin/feedback-reports/{id}` | `{status:"OPEN"|"RESOLVED",resolution?}`; `200` report | `404 FEEDBACK_NOT_FOUND`, `422 INVALID_FEEDBACK_UPDATE` |
 | GET | `/api/v1/admin/system-logs?page=&size=` | `200` page `{id,actorId,action,targetType,targetId,status,traceId,createdAt}`; không trả token/prompt/nội dung tài liệu | — |

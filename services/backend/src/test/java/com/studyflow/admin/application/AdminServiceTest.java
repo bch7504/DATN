@@ -102,6 +102,27 @@ class AdminServiceTest {
         verifyNoInteractions(store);
     }
 
+    /** Soft deletion records a single safe audit without touching any learner/resource store. */
+    @Test void deletesOfferingAndAuditsOnce() {
+        when(store.softDeleteOffering(TARGET,NOW)).thenReturn(1);
+        service.deleteOffering(ADMIN,TARGET,"req");
+        verify(store).audit(ADMIN,"COURSE_DELETED","COURSE_OFFERING",TARGET,"SUCCESS","req",NOW);
+    }
+
+    /** Repeating a deletion is idempotent and does not duplicate the original audit. */
+    @Test void repeatedOfferingDeletionDoesNotAuditAgain() {
+        when(store.offeringExistsIncludingDeleted(TARGET)).thenReturn(true);
+        service.deleteOffering(ADMIN,TARGET,"req");
+        verify(store,never()).audit(any(),any(),any(),any(),any(),any(),any());
+    }
+
+    /** An unknown target returns a safe not-found business error, never a fake success. */
+    @Test void cannotDeleteUnknownOffering() {
+        assertThatThrownBy(()->service.deleteOffering(ADMIN,TARGET,"req"))
+                .isInstanceOf(ApiException.class).hasMessageContaining("Không tìm thấy lớp");
+        verify(store,never()).audit(any(),any(),any(),any(),any(),any(),any());
+    }
+
     /** Explicit false revokes only AI, audits once and leaves account sessions intact. */
     @Test void aiRevocationDoesNotLogOutOrLockTeacherWithActiveClasses() {
         AdminModels.User before=new AdminModels.User(TARGET,"t@example.test","t@example.test","T",

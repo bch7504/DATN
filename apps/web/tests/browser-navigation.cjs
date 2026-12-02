@@ -16,16 +16,25 @@ const feedbackOnly = process.argv.includes("--feedback-only");
 const adminUsersOnly = process.argv.includes("--admin-users-only");
 const adminLayoutOnly = process.argv.includes("--admin-layout-only");
 const studentDashboardOnly = process.argv.includes("--student-dashboard-only");
+const classDeleteOnly = process.argv.includes("--class-delete-only");
+const sessionSyncOnly = process.argv.includes("--session-sync-only");
 const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const port = 9234;
 const timestamp = "2030-01-07T02:00:00Z";
 let role = "TEACHER";
+let fixtureActorId="fixture-actor";
+let sessionValid=true;
+let meUnavailable=false;
+const sessionRequests=[];
 let starts = 0;
 const unexpected = [];
 const runtimeErrors = [];
 const offering = { id: "off1", code: "FIX101", name: "Fixture course", subjectId: "sub1", subjectCode: "FIX101", subjectName: "Fixture subject", semesterId: "sem1", semesterName: "Fixture semester", teacherId: "fixture-actor", teacherName: "Fixture teacher", status: "ACTIVE", joinCodeEnabled: true, joinCodeHint: "TEST", createdAt: timestamp };
 let studentOfferingFixtures=[offering];
 let failStudentOfferingLoad=false;
+const deletedOfferings=new Set();
+let rejectClassDeleteOnce=false;
+let classDeleteCalls=0;
 const subject = { id: "sub1", code: "FIX101", name: "Fixture subject", credits: 3, description: "Synthetic catalog", status: "ACTIVE" };
 const semester = { id: "sem1", code: "SEM1", name: "Fixture semester", academicYear: "2030-2031", startDate: "2030-01-01", endDate: "2030-06-30", status: "ACTIVE", offeringCreationEnabled: true };
 const document = { id: "doc1", title: "Fixture PDF", fileName: "fixture.pdf", fileType: "PDF", fileSize: 100, status: "READY", totalPages: 2, publishedOfferings: [{ offeringId: "off1", offeringCode: "FIX101", offeringName: "Fixture course", publishedAt: timestamp }], createdAt: timestamp };
@@ -50,7 +59,7 @@ let rejectFeedbackOnce = false;
 function page(records) { return { items: records, page: 0, size: 100, totalItems: records.length, totalPages: records.length ? 1 : 0 }; }
 /** @param {string} endpoint API path. @param {string} method HTTP method. @param {object} body JSON request. @returns {unknown} Synthetic API response; records unexpected endpoints. */
 function fixture(endpoint, method, body) {
-  if (endpoint === "/me") return { id: "fixture-actor", displayName: "Fixture actor", email: "actor@example.test", role, timeZone: "Asia/Ho_Chi_Minh" };
+  if (endpoint === "/me") return { id: fixtureActorId, displayName: "Fixture actor", email: "actor@example.test", role, timeZone: "Asia/Ho_Chi_Minh" };
   if (endpoint.includes("/notifications")) return page([]);
   if (endpoint === "/catalog/subjects") { catalogReads.push(endpoint); return page([subject]); }
   if (endpoint === "/catalog/semesters") { catalogReads.push(endpoint); return page([semester]); }
@@ -101,8 +110,12 @@ function fixture(endpoint, method, body) {
   if (endpoint === "/admin/users/user1") { Object.assign(adminUser, body); return adminUser; }
   if (endpoint === "/admin/feedback-reports") return page(feedbackReports);
   if (endpoint.startsWith("/admin/feedback-reports/")) { const report=feedbackReports.find((item)=>endpoint.endsWith(`/${item.id}`)); Object.assign(report, body); return report; }
-  if (endpoint === "/admin/course-offerings") return page([{ ...offering, approvedStudents: 1, semesterCode: "SEM1" }]);
-  if (endpoint === "/admin/course-offerings/off1") return { ...offering, approvedStudents: 1, semesterCode: "SEM1" };
+  if (endpoint === "/admin/course-opening-requests") return page([]);
+  if (endpoint === "/admin/course-offerings") return page(deletedOfferings.has(offering.id)?[]:[{ ...offering, approvedStudents: 1, semesterCode: "SEM1" }]);
+  if (endpoint === "/admin/course-offerings/off1") {
+    if(method==="DELETE") {classDeleteCalls++;deletedOfferings.add("off1");return null;}
+    return { ...offering, approvedStudents: 1, semesterCode: "SEM1" };
+  }
   if (endpoint === "/admin/subjects") return page([subject]);
   if (endpoint === "/admin/semesters") return page([semester]);
   unexpected.push(`${method} ${endpoint}`);
@@ -334,6 +347,82 @@ async function runStudentDashboardFlow() {
   console.log("PASS fresh Student 0/0, distinct enrolled subjects, archived exclusion, honest API error and no Student/Teacher semester strip");
 }
 
+/** Args: none. Input: synthetic archived class and rejecting/accepting Java responses.
+ * Output: Promise<void>; checks list/detail delete confirmation, cancellation, failure and success navigation.
+ * Errors: mutation without confirmation, fake success or missing delete on archive fails CLI. */
+async function runClassDeleteFlow() {
+  offering.status="ARCHIVED";
+  await visit("/admin/course-offerings","ADMIN");
+  await waitFor("!!document.querySelector('tbody') && document.body.innerText.includes('Fixture course')");
+  await evaluate("Array.from(document.querySelectorAll('tbody button')).find(button=>button.textContent==='Xóa lớp').click()");
+  await waitFor("!!document.querySelector('[role=dialog]')");
+  assert.equal(classDeleteCalls,0);
+  assert.equal(await evaluate("document.querySelector('[role=dialog]').textContent.includes('Lịch sử bài nộp, điểm và tài liệu gốc')"),true);
+  await evaluate("Array.from(document.querySelectorAll('[role=dialog] button')).find(button=>button.textContent==='Hủy').click()");
+  await waitFor("!document.querySelector('[role=dialog]')");
+  assert.equal(classDeleteCalls,0);
+  await visit("/admin/course-offerings/off1","ADMIN");
+  await waitFor("!!document.querySelector('main section')");
+  await evaluate("Array.from(document.querySelectorAll('main section button')).find(button=>button.textContent==='Xóa lớp').click()");
+  rejectClassDeleteOnce=true;
+  await evaluate("Array.from(document.querySelectorAll('[role=dialog] button')).find(button=>button.textContent==='Xóa lớp').click()");
+  await waitFor("document.body.innerText.includes('Synthetic deletion failure')");
+  assert.equal(classDeleteCalls,0);assert.equal(deletedOfferings.size,0);
+  assert.equal(await evaluate("!!document.querySelector('[role=dialog]')"),true);
+  await evaluate("Array.from(document.querySelectorAll('[role=dialog] button')).find(button=>button.textContent==='Xóa lớp').click()");
+  await waitFor("location.pathname==='/admin/course-offerings' && document.body.innerText.includes('Không có lớp phù hợp')");
+  assert.equal(classDeleteCalls,1);assert.equal(deletedOfferings.has("off1"),true);
+  await command("Page.reload");await waitFor("document.body.innerText.includes('Không có lớp phù hợp')");
+  // The list action also removes the row only after the real 204 contract is fulfilled.
+  deletedOfferings.clear();await command("Page.reload");await waitFor("document.body.innerText.includes('Fixture course')");
+  await evaluate("Array.from(document.querySelectorAll('tbody button')).find(button=>button.textContent==='Xóa lớp').click()");
+  await evaluate("Array.from(document.querySelectorAll('[role=dialog] button')).find(button=>button.textContent==='Xóa lớp').click()");
+  await waitFor("document.body.innerText.includes('Đã xóa lớp học phần.') && document.body.innerText.includes('Không có lớp phù hợp')");
+  assert.equal(classDeleteCalls,2);assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log("PASS archived class delete from list/detail: confirmation/cancel, retained dialog on failure, 204 and hidden row after reload");
+}
+
+/** Args: none. Input: simulated shared-cookie identities, storage/focus signals and server denials.
+ * Output: Promise<void>; proves stale roles clear, same-role account changes reload, logout syncs and failures do not replay writes.
+ * Errors: stale UI, role bypass, extra join attempts or false logout on 5xx fail this fixture-only CLI. */
+async function runSessionSyncFlow() {
+  await visit("/course-offerings","STUDENT");
+  await waitFor("document.body.innerText.includes('Lớp học phần của bạn')");
+  role="TEACHER"; // The server cookie has changed; the mounted tab still has its Student context.
+  await fill('main input[placeholder*="mã"]',"JOIN-SYN123");
+  await evaluate("Array.from(document.querySelectorAll('main button')).find(button=>button.textContent.includes('Tham gia')).click()");
+  await waitFor("location.pathname==='/teacher/dashboard' && !!document.querySelector('h1')");
+  assert.equal(sessionRequests.filter(x=>x==='POST /student/course-enrollments/join').length,1,"A denied join must never be replayed");
+  assert.equal(await evaluate("document.body.innerText.includes('Lớp học phần của bạn')"),false);
+  console.log("PASS stale Student tab detects Teacher cookie after generic 403; no mutation retry");
+  await visit("/course-offerings","STUDENT");
+  await waitFor("document.body.innerText.includes('Lớp học phần của bạn')");
+  meUnavailable=true;
+  const readsBefore=sessionRequests.filter(x=>x==='GET /me').length;
+  await evaluate("window.dispatchEvent(new Event('studyflow:session-check'))");
+  await waitFor(`${JSON.stringify(true)} && document.body.innerText.includes('Lớp học phần của bạn')`);
+  for(let attempt=0;attempt<30 && sessionRequests.filter(x=>x==='GET /me').length===readsBefore;attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.ok(sessionRequests.filter(x=>x==='GET /me').length>readsBefore);
+  assert.equal(await evaluate("location.pathname"),"/course-offerings","Temporary /me failure must not log out");
+  meUnavailable=false;
+  fixtureActorId="second-student";
+  await evaluate("window.dispatchEvent(new StorageEvent('storage',{key:'studyflow:session-change',newValue:'opaque-change-marker'}))");
+  await waitFor("location.pathname==='/dashboard' && document.body.innerText.includes('Xin chào')");
+  console.log("PASS same-role account change reloads to clear previous account state; 5xx retains session");
+  sessionValid=false;
+  await evaluate("window.dispatchEvent(new StorageEvent('storage',{key:'studyflow:session-change',newValue:'logout-marker'}))");
+  await waitFor("location.pathname==='/login' && !!document.querySelector('input[type=password]')");
+  assert.equal(await evaluate("document.body.innerText.includes('Đang xác thực quyền truy cập')"),false);
+  console.log("PASS cross-tab logout reaches login without a stuck initial spinner");
+  sessionValid=true;fixtureActorId="fixture-actor";
+  await visit("/course-offerings","STUDENT");await waitFor("document.body.innerText.includes('Lớp học phần của bạn')");
+  role="TEACHER";
+  await evaluate("window.dispatchEvent(new Event('focus'))");
+  await waitFor("location.pathname==='/teacher/dashboard' && !!document.querySelector('h1')");
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log("PASS returning focus revalidates role even without storage signals");
+}
+
 /** Args: none. Input: synthetic role fixtures and running Next app. Output: Promise<void>; exercises route separation, browser history, reload and write payloads. Errors: assertion/protocol/API mismatch fails the CLI. */
 async function run() {
   assert.ok(fs.existsSync(chromePath), "Chrome is required");
@@ -359,9 +448,16 @@ async function run() {
         const feedbackPost = request.method === "POST" && /^\/(student|teacher)\/feedback-reports$/.test(endpoint);
         const denyFeedback = feedbackPost && rejectFeedbackOnce;
         const denyStudentOfferings = failStudentOfferingLoad && endpoint === "/student/course-offerings";
+        const classDelete=request.method==="DELETE" && /^\/admin\/course-offerings\/[^/]+$/.test(endpoint);
+        const denyClassDelete=classDelete && rejectClassDeleteOnce;
+        if(sessionSyncOnly) sessionRequests.push(`${request.method} ${endpoint}`);
+        const invalidSession=request.method!=="OPTIONS" && sessionSyncOnly && !sessionValid && (endpoint==='/me' || endpoint==='/auth/refresh');
+        const unavailableMe=request.method!=="OPTIONS" && sessionSyncOnly && meUnavailable && endpoint==='/me';
+        const wrongStudentRole=request.method!=="OPTIONS" && sessionSyncOnly && role!=="STUDENT" && endpoint.startsWith('/student/');
+        if(denyClassDelete) rejectClassDeleteOnce=false;
         if (denyFeedback) rejectFeedbackOnce = false;
-        const result = request.method === "OPTIONS" ? null : denyStudentOfferings ? {code:"SERVICE_UNAVAILABLE",message:"Synthetic class load failure"} : denyExpansion ? { code: "FIXTURE_RANGE_REJECTED", message: "Fixture range update rejected" } : denyFeedback ? { code: "INVALID_FEEDBACK", message: "Synthetic feedback validation failure" } : fixture(endpoint, request.method, body);
-        await command("Fetch.fulfillRequest", { requestId, responseCode: denyStudentOfferings ? 503 : denyExpansion || denyFeedback ? 422 : feedbackPost ? 201 : 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: origin }, { name: "Access-Control-Allow-Credentials", value: "true" }, { name: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" }, { name: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Idempotency-Key" }], body: Buffer.from(JSON.stringify(result)).toString("base64") });
+        const result = request.method === "OPTIONS" ? null : invalidSession ? {code:"UNAUTHENTICATED",message:"Synthetic expired session"} : unavailableMe ? {code:"SERVICE_UNAVAILABLE",message:"Synthetic session service unavailable"} : wrongStudentRole ? {code:"FORBIDDEN",message:"Bạn không có quyền thực hiện thao tác này"} : denyClassDelete ? {code:"DELETE_FAILED",message:"Synthetic deletion failure"} : denyStudentOfferings ? {code:"SERVICE_UNAVAILABLE",message:"Synthetic class load failure"} : denyExpansion ? { code: "FIXTURE_RANGE_REJECTED", message: "Fixture range update rejected" } : denyFeedback ? { code: "INVALID_FEEDBACK", message: "Synthetic feedback validation failure" } : fixture(endpoint, request.method, body);
+        await command("Fetch.fulfillRequest", { requestId, responseCode: invalidSession ? 401 : unavailableMe ? 503 : wrongStudentRole ? 403 : denyClassDelete || denyStudentOfferings ? 503 : classDelete ? 204 : denyExpansion || denyFeedback ? 422 : feedbackPost ? 201 : 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: origin }, { name: "Access-Control-Allow-Credentials", value: "true" }, { name: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" }, { name: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Idempotency-Key" }], ...(classDelete && !denyClassDelete ? {} : {body: Buffer.from(JSON.stringify(result)).toString("base64")}) });
       }
     });
     await command("Runtime.enable"); await command("Page.enable"); await command("Fetch.enable", { patterns: [{ urlPattern: "*/api/v1/*", requestStage: "Request" }] });
@@ -371,6 +467,8 @@ async function run() {
     if (adminUsersOnly) { await runAdminUsersFlow(); return; }
     if (adminLayoutOnly) { await runAdminLayoutFlow(); return; }
     if (studentDashboardOnly) { await runStudentDashboardFlow(); return; }
+    if (classDeleteOnly) { await runClassDeleteFlow(); return; }
+    if (sessionSyncOnly) { await runSessionSyncFlow(); return; }
 
     await visit("/teacher/assignments");
     await waitFor("document.body.innerText.includes('Fixture assignment')");

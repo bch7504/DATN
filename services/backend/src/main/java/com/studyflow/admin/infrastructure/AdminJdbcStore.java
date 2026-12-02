@@ -29,9 +29,11 @@ public class AdminJdbcStore {
                        (SELECT COUNT(*) FROM app.users WHERE role = 'STUDENT') AS students,
                        (SELECT COUNT(*) FROM app.users WHERE role = 'TEACHER') AS teachers,
                        (SELECT COUNT(*) FROM app.course_offerings WHERE status = 'ACTIVE') AS active_offerings,
-                       (SELECT COUNT(*) FROM app.course_enrollments WHERE status = 'PENDING') AS pending_enrollments,
-                       (SELECT COUNT(DISTINCT document_id) FROM app.document_publications
-                           WHERE status = 'PUBLISHED') AS published_documents,
+                       (SELECT COUNT(*) FROM app.course_enrollments e JOIN app.course_offerings o ON o.id=e.course_offering_id
+                           WHERE e.status = 'PENDING' AND o.deleted_at IS NULL) AS pending_enrollments,
+                       (SELECT COUNT(DISTINCT p.document_id) FROM app.document_publications p
+                           JOIN app.course_offerings o ON o.id=p.course_offering_id
+                           WHERE p.status = 'PUBLISHED' AND o.deleted_at IS NULL) AS published_documents,
                        (SELECT COUNT(*) FROM app.feedback_reports WHERE status = 'OPEN') AS open_feedback
                 """, (rs, row) -> new AdminModels.Dashboard(rs.getLong("users"), rs.getLong("students"),
                 rs.getLong("teachers"), rs.getLong("active_offerings"), rs.getLong("pending_enrollments"),
@@ -214,7 +216,7 @@ public class AdminJdbcStore {
 
     /** Args: optional validated status, page and size. Output: safe offering list. Errors: database failures. */
     public Page<AdminModels.Offering> offerings(String status, int page, int size) {
-        String filter = status == null ? "" : " WHERE o.status = ?";
+        String filter = " WHERE o.deleted_at IS NULL" + (status == null ? "" : " AND o.status = ?");
         List<Object> args = status == null ? List.of() : List.of(status);
         return page(offeringSelect() + filter,
                 "SELECT COUNT(*) FROM app.course_offerings o" + filter, args,
@@ -223,7 +225,7 @@ public class AdminJdbcStore {
 
     /** Args: Offering UUID. Output: optional safe metadata. Errors: database failures. */
     public Optional<AdminModels.Offering> offering(UUID id) {
-        return jdbc.query(offeringSelect() + " WHERE o.id = ?", AdminJdbcStore::offering, id)
+        return jdbc.query(offeringSelect() + " WHERE o.id = ? AND o.deleted_at IS NULL", AdminJdbcStore::offering, id)
                 .stream().findFirst();
     }
 
@@ -234,9 +236,23 @@ public class AdminJdbcStore {
                 UPDATE app.course_offerings SET status=?, join_enabled=FALSE,
                     locked_at=CASE WHEN ?='LOCKED' THEN ? ELSE locked_at END,
                     archived_at=CASE WHEN ?='ARCHIVED' THEN ? ELSE archived_at END,
-                    updated_at=? WHERE id=? AND status='ACTIVE'
+                    updated_at=? WHERE id=? AND status='ACTIVE' AND deleted_at IS NULL
                 """, nextStatus, nextStatus, Timestamp.from(now), nextStatus, Timestamp.from(now),
                 Timestamp.from(now), id);
+    }
+
+    /** Args: class UUID and time. Input: Admin-validated identity. Output: changed row count.
+     * Side effects: mark deleted, lock class, disable join. Errors: database failure; no history/resource deletes. */
+    public int softDeleteOffering(UUID id, Instant now) {
+        return jdbc.update("""
+                UPDATE app.course_offerings SET deleted_at=?,status='LOCKED',join_enabled=false,
+                    locked_at=COALESCE(locked_at,?),updated_at=? WHERE id=? AND deleted_at IS NULL
+                """,Timestamp.from(now),Timestamp.from(now),Timestamp.from(now),id);
+    }
+
+    /** Args: class UUID. Output: physical existence including deleted history for idempotency; errors: DB failure. */
+    public boolean offeringExistsIncludingDeleted(UUID id) {
+        return count("SELECT count(*) FROM app.course_offerings WHERE id=?",id)>0;
     }
 
     /** Args: authenticated reporter, validated report and time. Output: void; saves OPEN report. Errors: database failures. */

@@ -37,6 +37,10 @@ Thư mục này mô tả chức năng, luồng sử dụng và các lần thay �
 
 26. [`35-admin-layout-localization-and-student-dashboard.md`](35-admin-layout-localization-and-student-dashboard.md) — sửa bố cục/Việt hóa Admin, bỏ thanh học kỳ và đếm môn sinh viên theo lớp đã tham gia; xử lý liên kết Slide chương 2
 
+27. [`36-admin-soft-delete-course-offerings.md`](36-admin-soft-delete-course-offerings.md) — Admin xóa mềm lớp ở mọi trạng thái; ẩn khỏi các vai trò và giữ bài nộp, điểm, ghi chú, tài liệu gốc
+
+28. [`37-shared-session-tab-synchronization.md`](37-shared-session-tab-synchronization.md) — đồng bộ giao diện theo phiên cookie chung khi đổi tài khoản, quay lại tab hoặc gặp lỗi quyền; không tự gửi lại thao tác
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.

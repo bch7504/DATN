@@ -135,6 +135,14 @@ public class AdminController {
     public AdminModels.Offering archive(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             HttpServletRequest request) { return service.transitionOffering(actor(jwt), id, "ARCHIVED", trace(request)); }
 
+    /** Args: Admin JWT, class UUID and trace; no request body. Output: 204, including repeated deletion.
+     * Side effects: hides class and disables joins, preserving history. Errors: 401/403/404 or persistence failure. */
+    @DeleteMapping("/course-offerings/{id}")
+    public ResponseEntity<Void> deleteOffering(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,HttpServletRequest request) {
+        service.deleteOffering(actor(jwt),id,trace(request));
+        return ResponseEntity.noContent().build();
+    }
+
     /** Args: optional status and bounded page/size. Output: 200 feedback page. Errors: 422. */
     @GetMapping("/feedback-reports")
     public AdminModels.Page<AdminModels.Feedback> feedback(@RequestParam(required = false) String status,

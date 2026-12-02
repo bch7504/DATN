@@ -30,7 +30,7 @@ public class OpeningRequestStore {
     /** Args: optional owner/status filter and validated page/size. Output: bounded metadata page.
      * Errors: database failures; all filter values use bound parameters. */
     public Page list(UUID teacherId, String status, int page, int size) {
-        String filter=" WHERE 1=1";
+        String filter=" WHERE NOT EXISTS (SELECT 1 FROM app.course_offerings hidden WHERE hidden.id=r.course_offering_id AND hidden.deleted_at IS NOT NULL)";
         List<Object> args=new ArrayList<>();
         if(teacherId!=null) { filter+=" AND r.teacher_id=?"; args.add(teacherId); }
         if(status!=null) { filter+=" AND r.status=?"; args.add(status); }

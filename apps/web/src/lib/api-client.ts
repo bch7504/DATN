@@ -289,6 +289,10 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
         }
         catch {
         }
+        if (response.status === 403 && errorEnvelope.code === "FORBIDDEN" && endpoint !== "/me" && typeof window !== "undefined") {
+            // Revalidate the shared cookie after a possible role change in another tab; never retry this request.
+            window.dispatchEvent(new Event("studyflow:session-check"));
+        }
         throw new ApiClientError(response.status, errorEnvelope);
     }
     if (response.status === 204 || response.headers.get("content-length") === "0") {
@@ -1027,6 +1031,11 @@ export const adminApi = {
      * Output: safe TEACHER metadata; errors: 401/403/404/409/422. Password is not persisted by the client. */
     createTeacher(input: CreateTeacherInput): Promise<AdminUser> {
         return apiFetch<AdminUser>("/admin/teachers", { method: "POST", body: JSON.stringify(input) });
+    },
+    /** Args: class UUID. Input: confirmed Admin action. Output: void after 204; repeated deletion is safe.
+     * Side effects: hides class, preserves learning history and Teacher source files. Errors: 401/403/404 or HTTP. */
+    async deleteOffering(id: string): Promise<void> {
+        await apiFetch<void>(`/admin/course-offerings/${adminId(id)}`, { method: "DELETE" });
     },
     /** Args: page and size. Output: Subject page. Errors: INVALID_PAGE or HTTP. */
     getSubjects(page = 0, size = 20): Promise<AdminPage<AdminSubject>> {
