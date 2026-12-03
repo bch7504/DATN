@@ -1,6 +1,6 @@
 # Cấu trúc repository StudyFlow
 
-Đây là cấu trúc repository theo baseline Course Offering. Frontend đã có scaffold Next.js, các màn hình demo và test; chưa kết nối Java Backend production. Backend và AI hiện chủ yếu giữ cấu trúc, README và kế hoạch, chưa có runtime/migration hoàn chỉnh. Cây dưới đây kết hợp phần đã có với cấu trúc đích, không mặc định mọi module đã được triển khai.
+Đây là bản đồ mã nguồn hiện có của StudyFlow, được đối chiếu với các thư mục trong repository ngày 01/12/2026. Web, Java Backend và Python AI đều có runtime, API và kiểm thử; cây dưới đây chỉ liệt kê các khu vực chính, không phải danh sách đầy đủ từng file. Đặc tả nghiệp vụ và contract hiện hành nằm trong `docs/specification.md`, `docs/architecture.md` và `docs/api-plan.md`.
 
 ```text
 DATN/
@@ -29,15 +29,15 @@ DATN/
 │       │   │   │   ├── course-offerings/
 │       │   │   │   ├── enrollments/
 │       │   │   │   ├── documents/
-│       │   │   │   ├── publications/
-│       │   │   │   └── quizzes/create/
+│       │   │   │   ├── assignments/
+│       │   │   │   └── quizzes/
 │       │   │   └── admin/
 │       │   │       ├── dashboard/
 │       │   │       ├── users/
 │       │   │       ├── catalog/
 │       │   │       ├── course-offerings/
 │       │   │       ├── feedback/
-│       │   │       ├── logs/
+│       │   │       ├── audit/
 │       │   │       └── settings/
 │       │   ├── components/
 │       │   ├── lib/
@@ -50,18 +50,25 @@ DATN/
 │   │   │   ├── auth/
 │   │   │   ├── user/
 │   │   │   ├── academic/
+│   │   │   ├── admin/
+│   │   │   ├── assignment/
+│   │   │   ├── audit/
+│   │   │   ├── classroom/
+│   │   │   ├── conversation/
 │   │   │   ├── courseoffering/
 │   │   │   ├── enrollment/
 │   │   │   ├── document/
 │   │   │   ├── publication/
 │   │   │   ├── material/
 │   │   │   ├── note/
+│   │   │   ├── notification/
 │   │   │   ├── progress/
 │   │   │   ├── study/
 │   │   │   ├── review/
 │   │   │   ├── feedback/
-│   │   │   ├── audit/
 │   │   │   ├── settings/
+│   │   │   ├── slide/
+│   │   │   ├── subject/
 │   │   │   └── integration/
 │   │   │       ├── ai/
 │   │   │       └── storage/
@@ -69,14 +76,12 @@ DATN/
 │   │   └── src/test/java/com/studyflow/
 │   └── ai/
 │       ├── app/
-│       │   ├── api/routes/      # health, documents, personal_assistant, course_materials, quizzes
+│       │   ├── api/routes/      # internal health, document jobs, Assistant, Tutor, Quiz
 │       │   ├── core/
-│       │   ├── agents/          # Single Agent orchestration và tool allowlist
-│       │   ├── tools/           # ask_document, summarize_document, generate_quiz
+│       │   ├── services/        # orchestration, retrieval, generation, reranking
 │       │   ├── schemas/
 │       │   ├── repositories/
 │       │   ├── pipelines/
-│       │   ├── services/
 │       │   ├── workers/
 │       │   └── clients/
 │       ├── migrations/
@@ -99,8 +104,9 @@ DATN/
 ```
 
 Script hạ tầng local hiện có: `database.ps1` cho PostgreSQL/pgvector, `storage.ps1` cho Object
-Storage S3-compatible và `backend-e2e.ps1` cho kiểm thử Backend. Repository chưa dùng launcher
-chạy toàn hệ thống; mỗi service được khởi động riêng cho đến khi có Docker Compose thống nhất.
+Storage S3-compatible, `backend-e2e.ps1` cho kiểm thử Backend và các script Supabase trong
+`scripts/`. Các service ứng dụng được khởi động riêng; Compose hiện có phục vụ database và
+Mailpit, chưa phải launcher thống nhất cho toàn bộ hệ thống.
 
 ## Ranh giới
 
@@ -108,7 +114,7 @@ chạy toàn hệ thống; mỗi service được khởi động riêng cho đ�
 |---|---|
 | Web | UI ba vai trò; chỉ gọi Java |
 | Java `academic` | Subject và Semester do Admin quản lý |
-| Java `courseoffering/enrollment` | Teacher tự tạo Course Offering/join code; Teacher duyệt Enrollment; Admin giám sát |
+| Java `courseoffering/enrollment` | Teacher gửi yêu cầu mở lớp; Admin duyệt để tạo Course Offering; Teacher quản lý join code và duyệt Enrollment |
 | Java `document/publication` | Kho tài liệu, ownership, public/revoke |
 | Java `material/note` | Course Material PDF/page access, Page Note và `VIEW_PAGE` event |
 | Java `progress/study/review` | Dashboard/Streak/Daily Goal, Kế hoạch & Lịch tuần, Quiz destination, attempt/scoring và wrong-answer review |

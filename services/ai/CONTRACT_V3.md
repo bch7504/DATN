@@ -1,6 +1,8 @@
-# Python internal API — schema 3
+# Python internal API — historical schema 3/4
 
-Đây là wire shape đang hiện thực trong Python, cần đối chiếu DTO Java và cập nhật `docs/api-plan.md` khi tích hợp. Không coi việc test Python đạt là đã kiểm thử cả hai service.
+> **Tài liệu lịch sử, đã lỗi thời.** Runtime Java/Python hiện dùng `X-Schema-Version: 5`. Không dùng các request/response dưới đây để tích hợp mới; xem [contract hiện hành](../../docs/api-plan.md), mục 7.
+
+Đây là bản ghi wire shape ở các phiên bản cũ; giữ lại để tra cứu thay đổi lịch sử. Không coi nội dung hoặc test của tài liệu này là contract runtime hiện tại hay kiểm thử hai service.
 
 Tất cả đường dẫn bắt đầu bằng `/internal/v1`. Header bắt buộc: `Authorization: Bearer <service token>`, `X-Request-Id` và `X-Schema-Version: 4`. Index/deindex/Quiz trực tiếp bắt buộc `Idempotency-Key` dài 8–255 ký tự. Tên file được giữ để không làm hỏng liên kết tài liệu cũ; nội dung hiện mô tả schema v4.
 

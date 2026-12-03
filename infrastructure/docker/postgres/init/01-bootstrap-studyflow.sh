@@ -1,4 +1,16 @@
 #!/usr/bin/env bash
+
+# Contract:
+# - args: none.
+# - input: POSTGRES_USER, POSTGRES_DB, STUDYFLOW_APP_PASSWORD, and
+#   STUDYFLOW_AI_PASSWORD from the local PostgreSQL container environment.
+# - output: void; creates/updates the local app and ai roles, schemas, extension,
+#   and role search paths.
+# - errors: exits non-zero if required environment values are missing or psql fails.
+# - side effects: updates local database roles and schema permissions; does not
+#   create, update, or delete application rows.
+# - retry/idempotency: safe to repeat; role/schema/extension creation is guarded.
+
 set -Eeuo pipefail
 
 : "${POSTGRES_USER:?POSTGRES_USER is required}"

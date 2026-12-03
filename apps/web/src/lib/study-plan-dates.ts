@@ -42,6 +42,18 @@ export function planInputToInstant(value: string, timeZone: string, originalInst
 }
 
 /**
+ * Args: plan with inclusive YYYY-MM-DD startDate/endDate, and a required YYYY-MM-DD calendar date.
+ * Input: a validated Java study plan and a local calendar day; no task or learning event is created.
+ * Output: true when the day falls within the plan's date range, including both endpoints.
+ * Errors: none; malformed or reversed ranges return false.
+ */
+export function planCoversDate(plan: PlanDateRange, date: string): boolean {
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  if (!isoDate.test(plan.startDate) || !isoDate.test(plan.endDate) || !isoDate.test(date) || plan.startDate > plan.endDate) return false;
+  return plan.startDate <= date && date <= plan.endDate;
+}
+
+/**
  * Args: required existing ISO date range, optional schedule/deadline strings, and required IANA account time zone.
  * Input: an owned plan and timestamps (ISO instants or account-local datetime inputs); no persisted data changes.
  * Output: a new date range covering both the entire existing plan and every supplied timestamp in the account zone.

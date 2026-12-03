@@ -7,6 +7,8 @@
 
 **Bổ sung 12/11/2026:** Contract hiện dùng schema version 5. Course Tutor nhận slide chính và tối đa 10 `SUPPORTING_PDF` đã được giảng viên đính kèm lúc tải slide lên, còn công bố trong cùng lớp. Python thử trang hiện tại → phạm vi slide → slide cùng nguồn hỗ trợ; chỉ chuyển bước khi chưa đủ bằng chứng. Java kiểm quyền lại sau khi AI hoàn tất. Phạm vi triển khai và kết quả nghiệm thu của lần này nằm trong [SPEC-11](specs/11-course-tutor-live-completion.md); các số liệu cũ bên trên là kết quả lịch sử.
 
+**Đính chính tài liệu 01/12/2026:** Runtime Java và Python hiện cùng yêu cầu `X-Schema-Version: 5`. Các dòng milestone và số liệu ở phần trên ghi nhận những lần kiểm tra lịch sử, không mô tả lần chạy mới nhất. Personal Assistant hiện có bốn tool, bao gồm nhập Quiz từ văn bản.
+
 ## 0. Trạng thái hiện tại và kế hoạch làm tiếp
 
 ### 0.1. Phần đã có
@@ -15,7 +17,7 @@
 |---|---|
 | API nội bộ | Đã có health, index, deindex, job polling, Personal Assistant, Course Material Tutor và Quiz Generator theo schema version 5 |
 | Xử lý PDF | Đã có kiểm tra PDF có lớp văn bản, tách nội dung theo trang, chunk, embedding 1024 chiều và lưu pgvector |
-| Personal Assistant | Đã có bộ điều phối một agent để chọn hỏi đáp, tóm tắt hoặc tạo Quiz; có hỏi lại khi thiếu thông tin |
+| Personal Assistant | Đã có bộ điều phối một agent chọn đúng một trong bốn tool: hỏi đáp PDF, tóm tắt PDF, tạo Quiz có nguồn hoặc nhập Quiz từ văn bản; có hỏi lại khi thiếu thông tin |
 | Retrieval/Grounding | Đã có vector search + full-text search, RRF, LLM reranker có output schema, LangChain orchestration, giới hạn phạm vi tài liệu, `NO_EVIDENCE`, citation theo trang và kiểm tra lại nguồn |
 | Quiz | Đã kiểm tra đúng `MCQ_SINGLE`, bốn phương án, một đáp án đúng, citation và chống tạo trùng |
 | Kiểm thử | Có 95 ca mặc định đạt và một ca tích hợp được bỏ qua; migration hybrid và pgvector integration test đã đạt trên PostgreSQL local; bộ 12 câu tiếng Việt mới là baseline trước LLM reranker |
@@ -26,7 +28,7 @@
 |---|---|---|---|
 | 1 | AI-N1 — PostgreSQL thật | **Đã chạy:** 6 migration, vector 1024 chiều, HNSW cosine, `tsvector`/GIN, index lặp và Hybrid retrieval | Tiếp tục giữ role AI cô lập khỏi schema `app` |
 | 2 | AI-N2 — Worker và Storage | **Đã có code/test:** signed URL, validation PDF, lease/retry/fencing, index/deindex | Còn stress test nhiều worker và revoke đồng thời |
-| 3 | AI-N3 — Java contract v3 | **Đã đối chiếu:** DTO, credential, request ID, schema version, timeout và idempotency | Duy trì contract test hai phía khi schema thay đổi |
+| 3 | AI-N3 — Java contract | **Đã đối chiếu:** DTO, credential, request ID, schema version 5, timeout và idempotency | Duy trì contract test hai phía khi schema thay đổi |
 | 4 | AI-N4 — E2E Personal Assistant | **Đã có luồng và test phân quyền:** hỏi đáp, tóm tắt, tạo Quiz | Chạy lại provider thật sau LLM reranker |
 | 5 | AI-N5 — E2E Course AI | **Đã có luồng, contract và Java HTTP E2E cho memory:** Tutor Student, Quiz Teacher, scope enrollment/publication | Chạy lại provider thật sau LLM reranker |
 | 6 | AI-N6 — Provider thật | **Đã chạy lại:** Hybrid RAG dùng `openai/gpt-5.6-luna` và `openai/text-embedding-3-large` | Tiếp tục theo dõi timeout/refusal/chi phí trên nhiều tài liệu hơn |

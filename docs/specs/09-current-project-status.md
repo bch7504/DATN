@@ -5,6 +5,8 @@
 **Vai trò thực hiện:** Architect/Integration  
 **Không thay thế:** Các đặc tả chức năng `00`–`08`, `docs/api-plan.md` hoặc `docs/database-plan.md`
 
+> Đây là ảnh chụp lịch sử chốt ngày 11/11/2026, không phải trạng thái runtime hiện tại. Contract Java ↔ Python từ đó đã lên schema version 5; hãy dùng README service và `docs/api-plan.md` cho thông tin hiện hành. Kết quả kiểm tra trong tài liệu này chỉ áp dụng cho lần chạy được ghi nhận.
+
 ## 1. Mục tiêu của lần thực hiện
 
 Tài liệu này trả lời bốn câu hỏi tại thời điểm chốt:

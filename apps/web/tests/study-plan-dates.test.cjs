@@ -85,3 +85,13 @@ test("the same account input produces the same instant on UTC, Tokyo and Los Ang
     assert.equal(result.stdout, "2026-11-17T14:00:00.000Z");
   }
 });
+
+test("a plan appears on every day from its start through its end, including later weeks", () => {
+  const plan = { startDate: "2026-12-02", endDate: "2026-12-16" };
+  for (const date of ["2026-12-02", "2026-12-06", "2026-12-07", "2026-12-13", "2026-12-16"]) {
+    assert.equal(api.planCoversDate(plan, date), true);
+  }
+  assert.equal(api.planCoversDate(plan, "2026-12-01"), false);
+  assert.equal(api.planCoversDate(plan, "2026-12-17"), false);
+  assert.equal(api.planCoversDate(plan, "invalid"), false);
+});

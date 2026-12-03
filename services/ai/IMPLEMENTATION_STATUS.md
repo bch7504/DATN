@@ -1,11 +1,13 @@
 # Trạng thái triển khai AI Service — 03/11/2026
 
+> Đây là ảnh chụp lịch sử ngày 03/11/2026. Runtime hiện tại dùng schema version 5 và Personal Assistant có bốn tool; xem [README](README.md), [API contract hiện hành](../../docs/api-plan.md) và [kế hoạch AI](../../docs/ai-implementation-plan.md) để biết contract hiện tại. Các số liệu kiểm thử bên dưới không phải kết quả chạy ngày hôm nay.
+
 Phạm vi: Python AI Service và trạng thái tích hợp Java/Object Storage liên quan. Tài liệu này ghi nhận phần đã hiện thực và kiểm tra; không thay thế tiêu chí nghiệm thu bằng dữ liệu thật của kế hoạch toàn dự án.
 
 | Nhóm mốc | Đã hiện thực trong Python | Còn thiếu để nghiệm thu |
 |---|---|---|
 | M0 — Nền tảng | FastAPI, service auth, cấu hình, model/repository, 6 migration, OpenRouter adapter, LangChain Core và dependency injection; migration và role isolation đã kiểm tra trên PostgreSQL/pgvector local | Đối chiếu cấu hình môi trường triển khai thực tế |
-| M1 — Contract/vận hành nền | Schema v3, camelCase, error envelope, request ID, counters, DTO Java và contract test hai phía | Export metrics vào hệ thống giám sát nếu cần |
+| M1 — Contract/vận hành nền | Tại thời điểm ảnh chụp: schema v3, camelCase, error envelope, request ID, counters, DTO Java và contract test hai phía | Runtime hiện dùng schema version 5; xem contract hiện hành |
 | M2 — Tài liệu | PDF parser, chunking không mất chữ, đọc block theo bố cục, tách bảng Markdown, giữ công thức LaTeX, page-level Vision cho ảnh nhúng/sơ đồ vector, embedding batch, index/deindex API, hàng đợi, worker lease/retry/fencing, lưu vector, chống trùng; live đạt 48/48 trang, 354 block, 7 bảng và 40 trang có LaTeX trên bốn Slide PDF Kỹ thuật số | Integration test cạnh tranh nhiều worker/revoke; đánh giá thủ công chất lượng kỹ thuật của mẫu caption/bảng/công thức |
 | M3 — Hỏi đáp/tóm tắt/Tutor | Hybrid search (cosine + full-text), RRF, LLM reranker theo batch có schema và giảm trùng lặp, lọc quyền hai lớp, ưu tiên trang hiện tại, citation, NO_EVIDENCE, hỏi đáp và tóm tắt trong Personal Assistant | Live 04/11/2026: 12 ca, recall@8 100%, citation precision 60%, NO_EVIDENCE 100%; còn human groundedness và thử thu hồi quyền Java → Python |
 | M4 — Quiz | Student/Teacher scope, đúng 4 phương án, một đáp án, số câu, nguồn, replay theo key; nhập Quiz từ văn bản có nguồn IMPORTED_TEXT và hỏi lại khi thiếu dữ liệu; Java đã có lưu bản nháp, duyệt/công bố và validate output | Import văn bản đã pass OpenRouter live 04/11/2026; còn cạnh tranh request trên DB thật và E2E Quiz Assignment |
@@ -43,7 +45,7 @@ Phạm vi: Python AI Service và trạng thái tích hợp Java/Object Storage l
 
 ## Trạng thái contract Java ↔ Python
 
-Xem [CONTRACT_V3.md](CONTRACT_V3.md). DTO Java, policy signed URL và `docs/api-plan.md` đã được đồng bộ với schema v3.
+[CONTRACT_V3.md](CONTRACT_V3.md) là tài liệu lịch sử, không phải contract runtime hiện tại. Contract hiện hành dùng schema version 5 và được mô tả trong [docs/api-plan.md](../../docs/api-plan.md); DTO Java/Python phải được kiểm thử cùng phiên bản đó khi thay đổi.
 
 Danh sách nghiệm thu còn lại: [INTEGRATION_CHECKLIST.md](INTEGRATION_CHECKLIST.md).
 

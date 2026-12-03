@@ -109,6 +109,7 @@ function fixture(endpoint, method, body) {
   if (endpoint === "/student/daily-goal") return {date:"2030-01-07",targetPages:8,actualPages:0,pagesPercentage:0,targetQuizQuestions:10,actualQuizQuestions:0,quizPercentage:0,targetTasks:2,actualTasks:0,tasksPercentage:0,isCompleted:false};
   if (endpoint === "/student/streak") return {currentStreak:0,longestStreak:0,lastActiveDate:null,weeklyActivity:[]};
   if (endpoint.endsWith("/enrollments") || endpoint === "/student/course-enrollments") return page([{ id: "enr1", courseOfferingId: "off1", offeringId: "off1", studentId: "user1", studentName: "Fixture student", studentEmail: "student@example.test", status: "APPROVED", requestedAt: timestamp }]);
+  if (endpoint === "/teacher/resource-libraries") return [{ id: "library1", name: "Tài liệu tải lên", libraryType: "DEFAULT", subjectId: null, subjectCode: null, subjectName: null, items: [], createdAt: timestamp }];
   if (endpoint === "/teacher/documents" && method === "POST") return document;
   if (endpoint === "/teacher/documents" || endpoint === "/student/materials" || endpoint.endsWith("/materials")) return page([document]);
   if (/^\/student\/materials\/doc1\/slides\/\d+\/text-layer$/.test(endpoint)) return {pageNumber:Number(endpoint.split('/')[5]),pageWidth:800,pageHeight:600,items:[]};
@@ -829,8 +830,9 @@ async function run() {
     await fill('main input:not([type])', "Fixture created assignment"); await fill('main input[type="datetime-local"]', "2030-01-08T17:00"); await fill("main textarea", "Fixture new instructions"); await click('main button:not([type="button"])');
     await waitFor("location.pathname === '/teacher/assignments/a2'");
     console.log("PASS assignment create/save opens detail route");
-    for (const route of ["/teacher/assignments/a1/edit", "/teacher/course-offerings/new", "/teacher/documents", "/teacher/documents/off1", "/teacher/documents/off1/upload", "/teacher/documents/publications/doc1?offeringId=off1", "/teacher/quizzes/create", "/teacher/quizzes/q1"]) await visit(route);
+    for (const route of ["/teacher/assignments/a1/edit", "/teacher/course-offerings/new", "/teacher/documents", "/teacher/documents/off1", "/teacher/documents/upload", "/teacher/documents/publications/doc1?offeringId=off1", "/teacher/quizzes/create", "/teacher/quizzes/q1"]) await visit(route);
     await visit("/teacher/quizzes/create");
+    await click('main input[type="checkbox"]');
     await click('main form button[type="submit"], form button[type="submit"]');
     await waitFor("location.pathname === '/teacher/quizzes/q1'");
     console.log("PASS teacher generation opens separate review screen");

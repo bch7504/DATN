@@ -77,7 +77,7 @@ services/backend/
 │       ├── ai/
 │       │   ├── AiClient.java
 │       │   ├── HttpAiClient.java
-│       │   ├── dto/          # internal schema v3 request/response
+│       │   ├── dto/          # Java ↔ Python DTO; current wire schema version 5
 │       │   └── AiClientConfiguration.java
 │       └── storage/
 │           ├── ObjectStorage.java

@@ -46,7 +46,7 @@ Next.js Web → Java Spring Boot → Python FastAPI
 
 ### Personal Document Assistant
 
-Dùng một Single Orchestrator Agent với ba tool schema:
+Dùng một Single Orchestrator Agent với bốn tool schema: hỏi đáp PDF, tóm tắt PDF, tạo Quiz có nguồn và nhập Quiz từ văn bản. Tool nhập văn bản chỉ xử lý nội dung Student gửi, không truy xuất PDF và không gắn citation; Quiz mang nguồn `IMPORTED_TEXT`.
 
 ```text
 ask_document

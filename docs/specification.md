@@ -1,7 +1,7 @@
 # StudyFlow — Master Specification
 
 - **Trạng thái:** Baseline MVP hiện hành
-- **Phiên bản tài liệu:** 4.0 — PDF + Single Agent + Teacher AI Quiz
+- **Phiên bản tài liệu:** 4.1 — PDF + Single Agent bốn tool + Teacher AI Quiz
 - **Phạm vi:** MVP đồ án tốt nghiệp
 - **Chi tiết AI:** `ai-implementation-plan.md`
 
@@ -12,7 +12,8 @@ Semester → Course Offering → Enrollment → Course Material PDF
                                   ├→ SLIDE_PDF → Slide Viewer + Page Note + Student AI Tutor
                                   └→ REFERENCE_PDF → Download only
 
-Student → Personal PDF → Single Agent → Ask | Summarize | Create Quiz
+Student → Personal PDF → Single Agent → Ask | Summarize | Create grounded Quiz
+Student → Prompt text → Single Agent → Import Quiz (IMPORTED_TEXT, no citation)
 Teacher → Course Material PDF → AI Quiz Generator → Review → Publish
 Quiz → Attempt/Scoring → Wrong-answer Review → Dashboard/Plan
 ```
@@ -21,8 +22,8 @@ Giá trị cốt lõi:
 
 1. Teacher gửi yêu cầu mở lớp với môn tự nhập; Admin chuẩn hóa và duyệt trước khi lớp hoạt động. Teacher kiểm soát enrollment/học liệu sau khi duyệt.
 2. Student chỉ truy cập Course Material sau khi `APPROVED`.
-3. Toàn bộ nguồn AI trong MVP là PDF có text layer và citation theo trang.
-4. Personal Document Assistant dùng một Agent với ba tool; Teacher chỉ có AI Quiz Generator, không có chatbot/Tutor.
+3. Nội dung AI dựa trên PDF phải dùng PDF có text layer và citation theo trang; ngoại lệ là Quiz nhập từ chính văn bản Student gửi, mang nguồn `IMPORTED_TEXT` và citation rỗng.
+4. Personal Document Assistant dùng một Agent với bốn tool: hỏi đáp PDF, tóm tắt PDF, tạo Quiz có nguồn và nhập Quiz từ văn bản; Teacher chỉ có AI Quiz Generator, không có chatbot/Tutor.
 5. Java sở hữu authorization, lifecycle, scoring, progress, Streak, Daily Goal và Plan; Python chỉ xử lý document intelligence.
 
 ## 2. Actor và quyền sở hữu

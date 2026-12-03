@@ -22,6 +22,7 @@ from dotenv import dotenv_values
 def launch(config_path: Path, service: str) -> int:
     """Args: explicit private file and backend/ai/worker service. Returns: launched process PID.
     Preconditions: shared database already provisioned and runtime role/token fields present.
+    The optional OPENROUTER_API_KEY is forwarded from the private config to AI processes.
     No migration/admin password or machine-local copy marker is required on another developer's machine.
     Side effects: starts one hidden local process with private values in environment only.
     Raises: ValueError for missing settings/service or OSError for launch failure.
@@ -50,6 +51,8 @@ def launch(config_path: Path, service: str) -> int:
         if not key.startswith("SUPABASE_")
     }
     env.update({key: str(values[key]) for key in required})
+    if values.get("OPENROUTER_API_KEY"):
+        env["OPENROUTER_API_KEY"] = str(values["OPENROUTER_API_KEY"])
     env.update(
         {
             "SPRING_PROFILES_ACTIVE": "local",

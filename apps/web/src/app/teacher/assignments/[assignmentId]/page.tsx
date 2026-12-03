@@ -218,7 +218,11 @@ export default function TeacherAssignmentDetailPage(): ReactElement {
                           <td className="p-2">{student.submissionState === "NOT_SUBMITTED" ? <span className="text-amber-700">Chưa nộp</span> : student.status === "LATE" ? <span className="text-orange-700">Nộp muộn</span> : <span className="text-emerald-700">Đã nộp đúng hạn</span>}</td>
                           <td className="p-2">{student.submittedAt ? new Date(student.submittedAt).toLocaleString("vi-VN") : "—"}</td>
                           <td className="p-2">
-                            {student.score !== null && <p className="mb-2 font-extrabold text-red-700">Điểm {(student.score / 10).toFixed(1)}/10</p>}
+                            {report.type === "QUIZ" && (typeof student.score === "number" && Number.isFinite(student.score) ? (
+                              <p className="mb-2 font-extrabold text-red-700">Điểm {(student.score / 10).toFixed(1)}/10</p>
+                            ) : (
+                              <p className="mb-2 text-slate-500">Chưa có điểm</p>
+                            ))}
                             {report.type === "QUIZ" && student.submissionState === "SUBMITTED" && <button type="button" onClick={() => void showQuizDetail(student.studentId, student.fullName)} className="mb-2 text-sm font-semibold text-red-700 underline">Xem câu đúng/sai</button>}
                             {student.answerText && <p className="mb-1 max-w-sm whitespace-pre-wrap">{student.answerText}</p>}
                             <div className="flex flex-wrap gap-3">{student.attachments?.map((file) => (

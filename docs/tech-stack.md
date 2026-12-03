@@ -19,7 +19,7 @@
 
 - FastAPI, Pydantic, SQLAlchemy/Alembic và worker tách biệt API.
 - Parsing Personal PDF và Course Material PDF; chunk/embed/retrieval; RAG/citation theo trang; Course Material Tutor; Quiz draft; evaluation.
-- LangChain `create_agent` trên LangGraph runtime cho một Single Orchestrator Agent với ba tool có schema: hỏi đáp, tóm tắt và tạo Quiz. Không dùng multi-agent/Supervisor trong MVP.
+- LangChain `create_agent` trên LangGraph runtime cho một Single Orchestrator Agent với bốn tool có schema: hỏi đáp PDF, tóm tắt PDF, tạo Quiz có nguồn và nhập Quiz từ văn bản. Tool nhập văn bản không truy xuất PDF, không gắn citation; không dùng multi-agent/Supervisor trong MVP.
 
 ## Data và storage
 

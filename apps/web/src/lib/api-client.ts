@@ -362,7 +362,7 @@ export type AssignmentSubmission = {
     answerText: string | null;
     submittedAt: string;
     status: "ON_TIME" | "LATE";
-    score: number | null;
+    score?: number | null;
     quizAttemptId: string | null;
     attachments: AssignmentAttachment[];
 };
@@ -387,7 +387,7 @@ export type AssignmentStudentResult = {
     submittedAt: string | null;
     status: "ON_TIME" | "LATE" | null;
     answerText: string | null;
-    score: number | null;
+    score?: number | null;
     quizAttemptId: string | null;
     attachments: AssignmentAttachment[];
 };

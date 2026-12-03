@@ -17,7 +17,7 @@ import {
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { useAuth } from "@/context/auth-context";
-import { planDateLabel, planDateTimeInput, planInputToInstant } from "@/lib/study-plan-dates";
+import { planCoversDate, planDateLabel, planDateTimeInput, planInputToInstant } from "@/lib/study-plan-dates";
 import {
   ApiClientError,
   StudyPlanItemRecord,
@@ -218,7 +218,7 @@ export default function StudentPlanPage(): ReactElement {
   }, [weekWindow, reloadKey, selectedPlanId]);
 
   const weekItems = items
-    .filter((item) => item.status !== "CANCELLED" && (item.scheduledStart || item.dueAt))
+    .filter((item) => item.planId === activePlan?.id && item.status !== "CANCELLED" && (item.scheduledStart || item.dueAt))
     .sort((left, right) => Date.parse(left.scheduledStart ?? left.dueAt ?? "") - Date.parse(right.scheduledStart ?? right.dueAt ?? ""));
   const weekAssignments = assignments.filter((assignment) => {
     if (assignment.status !== "PUBLISHED" || !assignment.publishedAt) return false;
@@ -361,15 +361,25 @@ export default function StudentPlanPage(): ReactElement {
             </div>
 
             <p className="px-4 pt-3 text-xs text-slate-500">Chọn ngày và giờ bất kỳ khi thêm lịch. Múi giờ tài khoản: {timeZone}.</p>
+            <div className="flex flex-wrap gap-2 px-4 pt-2 text-xs font-semibold">
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-800">Kế hoạch cá nhân</span>
+              <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-violet-800">Bài tập giảng viên giao</span>
+            </div>
             <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
               {weekDays.map(({ date, name }) => {
                 const dayItems = weekItems.filter((item) => dateInputValue(displayDateInWeek(item, weekStart, timeZone)) === dateInputValue(date));
                 const dayAssignments = weekAssignments.filter((assignment) => dateInputValue(assignmentDisplayDate(assignment, weekStart, timeZone)) === dateInputValue(date));
+                const dayPlan = activePlan && planCoversDate(activePlan, dateInputValue(date)) ? activePlan : null;
                 return <section key={name} className="flex min-h-48 flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
                   <h3 className="font-bold text-slate-800">{name} <span className="font-normal text-slate-500">{formatDate(date)}</span></h3>
                   <div className="mt-3 flex flex-1 flex-col gap-2">
-                    {dayItems.length === 0 && dayAssignments.length === 0 && <p className="py-4 text-center text-xs text-slate-400">Chưa có lịch</p>}
-                    {dayItems.map((item) => <article key={item.id} className={`rounded-xl border p-2.5 text-xs ${item.type === "QUIZ" ? "border-emerald-200 bg-emerald-50" : item.type === "TASK" ? "border-sky-200 bg-sky-50" : "border-amber-200 bg-amber-50"}`}>
+                    {!dayPlan && dayItems.length === 0 && dayAssignments.length === 0 && <p className="py-4 text-center text-xs text-slate-400">Chưa có lịch</p>}
+                    {dayPlan && <article className="rounded-xl border border-sky-300 bg-sky-100 p-2.5 text-xs">
+                      <p className="font-bold text-sky-950">{dayPlan.title}</p>
+                      <p className="mt-1 font-semibold text-sky-800">Kế hoạch cá nhân</p>
+                      <p className="mt-1 text-sky-800">{planDateLabel(dayPlan.startDate)} – {planDateLabel(dayPlan.endDate)}</p>
+                    </article>}
+                    {dayItems.map((item) => <article key={item.id} className="rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-xs">
                       <p className="font-bold text-slate-800">{item.title}</p>
                       {item.description && <p className="mt-1 text-slate-600">{item.description}</p>}
                       <p className="mt-1 text-slate-600">{item.type === "TASK" ? `Hạn ${localTime(item.dueAt, timeZone)} · Nhiệm vụ` : `${localTime(item.scheduledStart, timeZone)}–${localTime(item.scheduledEnd, timeZone)} · ${item.type === "QUIZ" ? "Ôn Quiz" : "Tự học"}`}</p>
@@ -380,7 +390,7 @@ export default function StudentPlanPage(): ReactElement {
                       <p className="mt-1 text-violet-700">Bài tập giáo viên giao</p>
                       <p className="mt-1 text-slate-600">Bắt đầu {formatDateTime(assignment.createdAt, timeZone)}</p>
                       <p className="mt-1 text-slate-600">Hạn nộp {formatDateTime(assignment.dueAt, timeZone)}</p>
-                      <p className="mt-1 font-semibold text-slate-700">{assignmentStateLabel(assignment, now)}</p>
+                      <p className={`mt-1 font-semibold ${assignment.submission ? "text-emerald-700" : "text-red-700"}`}>{assignmentStateLabel(assignment, now)}</p>
                       <Link href={`/assignments/${encodeURIComponent(assignment.id)}`} className="mt-1 inline-block font-semibold text-violet-700 underline">Xem và nộp bài</Link>
                     </article>)}
                   </div>
@@ -440,7 +450,7 @@ export default function StudentPlanPage(): ReactElement {
                 {assignment.description && <p className="mt-1 text-xs text-slate-600">{assignment.description}</p>}
                 <p className="mt-1 text-xs text-slate-600">Bắt đầu: {formatDateTime(assignment.createdAt, timeZone)}</p>
                 <p className="mt-1 text-xs text-slate-600">Hạn nộp: {formatDateTime(assignment.dueAt, timeZone)}</p>
-                <p className="mt-1 text-xs font-semibold text-slate-700">{assignmentStateLabel(assignment, now)}</p>
+                <p className={`mt-1 text-xs font-semibold ${assignment.submission ? "text-emerald-700" : "text-red-700"}`}>{assignmentStateLabel(assignment, now)}</p>
                 <Link href={`/assignments/${encodeURIComponent(assignment.id)}`} className="mt-2 inline-block text-xs font-semibold text-violet-700 underline">Xem và nộp bài</Link>
               </article>)}
             </div>}

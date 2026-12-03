@@ -5,8 +5,8 @@ spring:
     username: ${MAIL_USERNAME:local}
     password: ${MAIL_PASSWORD:local}
     properties:
-      mail.smtp.auth: false
-      mail.smtp.starttls.enable: false
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS_ENABLE:false}
 
 studyflow:
   auth:

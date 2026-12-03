@@ -1,18 +1,31 @@
 # Thiết kế lớp — Giảng viên giao bài tập và xem bài nộp
 
-Ngày đối chiếu code: 30/10/2026. Bản thiết kế để dựng trong Visual Paradigm theo ba vùng View – DAO – Entity.
+Ngày đối chiếu code: 30/10/2026. Bản thiết kế luồng chính trình diễn MVP, để dựng trong Visual Paradigm theo ba vùng View – DAO – Entity.
 
 ## 1. Phạm vi và quy ước
 
-- Luồng: danh sách bài tập → tạo nháp → chi tiết → sửa nháp/công bố → xem tình trạng nộp → xem/tải tệp. Bao gồm thông báo trong ứng dụng, nhắc hạn, báo hết hạn và hàng đợi email liên quan.
-- Thao tác Student nhập câu trả lời, tải tệp và nộp/nộp lại thuộc sơ đồ tiếp theo. Trong sơ đồ này Teacher chỉ đọc dữ liệu bài nộp.
+- Luồng duy nhất: danh sách bài tập → tạo bài tập → lưu nháp → mở chi tiết → công bố → xem thông báo công bố → xem tình trạng nộp → mở xem tệp bài nộp.
+- Điều kiện đầu vào: Teacher đã đăng nhập, có lớp đang hoạt động và có Student được duyệt. Đến bước xem bài, Student đã nộp bài có tệp qua luồng Student riêng.
+- Lưu nháp là bước lưu dữ liệu bắt buộc trong code trước khi công bố, không phải nhánh chỉnh sửa. Không đưa màn sửa nháp hoặc thao tác cập nhật bài đã tạo vào hình này.
+- Sơ đồ chỉ thể hiện đường đi thành công. Sửa/xóa bài, tải tệp về, nộp lại, nhắc hạn, báo hết hạn, xử lý lỗi và retry email nằm ngoài phạm vi trình diễn này. Các tính năng đó trong ứng dụng được giữ nguyên.
+- Công bố vẫn tạo thông báo trong ứng dụng và xếp hàng email cho Student đủ điều kiện; vì vậy các lớp thông báo/outbox vẫn tham gia luồng.
 - Tên View kết thúc bằng `.view`; tên DAO kết thúc bằng `DAO`; Entity dùng tên nghiệp vụ bình thường.
 - Các tên DAO là tên thiết kế ánh xạ tới Repository/Store/Port có thật; không phải các file `...DAO.java` hiện có.
 - Lời gọi thật đi qua Java API và application service. Phụ thuộc View → DAO trong mô hình rút gọn không có nghĩa frontend kết nối trực tiếp database.
 - `AssignmentService` và `NotificationService` vẫn sở hữu luật nghiệp vụ, kiểm quyền và phối hợp truy cập dữ liệu. Không chuyển các luật này vào DAO chỉ để giống mẫu trình bày.
 - Lược getter/setter, constructor JPA, loading/error và chi tiết HTTP trong hình.
 
-**Phạm vi đầy đủ bên dưới gồm 6 View, 10 DAO và 10 Entity.** Enum và DTO không được tính là bảng dữ liệu.
+**Phạm vi luồng này gồm 5 View, 10 DAO và 10 Entity.** View gồm 3 màn theo route và 2 popup. Enum và DTO không được tính là bảng dữ liệu; thuộc tính Entity giữ để đối chiếu code, còn phương thức chỉ chọn phần tham gia luồng chính.
+
+### Trình tự trình diễn
+
+1. Teacher mở danh sách bài tập và bấm **Giao bài tập**.
+2. Chọn lớp hiện có, nhập tiêu đề, hướng dẫn và hạn nộp hợp lệ.
+3. Bấm **Lưu bản nháp**; hệ thống lưu bài DRAFT và mở trang chi tiết.
+4. Bấm **Công bố**; hệ thống lưu PUBLISHED, tạo thông báo Teacher/Student và xếp hàng email cho Student đủ điều kiện.
+5. Teacher mở chuông để xem và đánh dấu đã đọc thông báo công bố.
+6. Sau khi Student đã nộp qua luồng riêng, Teacher mở chi tiết bài tập và xem bảng tình trạng nộp. Thông báo bài nộp là sự kiện đầu vào từ luồng Student.
+7. Teacher bấm xem tệp của một bài nộp; hệ thống mở popup PDF/ảnh.
 
 ## 2. Vùng View
 
@@ -22,12 +35,11 @@ Tên View là tên thiết kế; không khẳng định mỗi View là một cla
 | --- | --- | --- | --- |
 | `TeacherAssignments.view` | `/teacher/assignments` | `offerings: CourseOffering[]`; `offeringId: UUID [0..1]`; `items: CourseAssignment[]` | `changeOffering(offeringId: UUID): void`; `openAssignment(item: CourseAssignment): void`; mở màn tạo mới |
 | `NewAssignment.view` | `/teacher/assignments/new` | `offerings: CourseOffering[]`; `offeringId: UUID`; `title: String`; `description: String`; `dueAt: DateTime` | `loadEditor(): Promise<void>`; `saveDraft(): Promise<void>` |
-| `EditAssignment.view` | `/teacher/assignments/{assignmentId}/edit` | `assignmentId: UUID`; `offeringId: UUID`; `title: String`; `description: String`; `dueAt: DateTime` | `loadEditor(): Promise<void>`; `saveDraft(): Promise<void>` |
-| `AssignmentDetail.view` | `/teacher/assignments/{assignmentId}` | `assignment: CourseAssignment`; `offering: CourseOffering`; `report: AssignmentStats [0..1]` | `loadDetail(): Promise<void>`; `publish(): Promise<void>`; `refreshReport(): Promise<void>`; `previewAttachment(studentId: UUID, attachmentId: UUID, fileName: String): Promise<void>`; `download(studentId: UUID, attachmentId: UUID, fileName: String): Promise<void>` |
+| `AssignmentDetail.view` | `/teacher/assignments/{assignmentId}` | `assignment: CourseAssignment`; `offering: CourseOffering`; `report: AssignmentStats [0..1]` | `loadDetail(): Promise<void>`; `publish(): Promise<void>`; `refreshReport(): Promise<void>`; `previewAttachment(studentId: UUID, attachmentId: UUID, fileName: String): Promise<void>` |
 | `AssignmentPreview.view` | Popup trong màn chi tiết | `url: String`; `fileName: String`; `contentType: String` | hiển thị PDF/ảnh; `closePreview(): void` |
 | `NotificationBell.view` | Chuông và popup dùng chung của Teacher | `userId: UUID`; `notifications: StudentNotification[]`; `unreadOnly: boolean`; `unreadCount: int [0..1]`; `page: int`; `totalPages: int` | `refreshUnreadCount(): Promise<void>`; `loadPage(nextPage: int, append: boolean): Promise<void>`; `markRead(notificationId: UUID): Promise<void>` |
 
-- Tạo và sửa dùng chung `AssignmentEditor`, nhưng có hai route và hai mục đích riêng nên trình bày thành hai View.
+- `NewAssignment.view` dùng component `AssignmentEditor` ở chế độ tạo mới. Chế độ sửa của component không được mô hình hóa trong luồng này.
 - Bảng tình trạng nộp nằm trong `AssignmentDetail.view`; hiện không có màn/route độc lập cho danh sách bài nộp.
 - `AssignmentPreview.view` là biên giao diện mô hình hóa từ popup nhúng; chưa có component/file riêng. `url` là object URL tạm sau khi Java trả nội dung tệp, không phải storage key hay URL S3 công khai.
 - Chuông có tên component `NotificationBell`, dù file vẫn tên `student-notification-bell.tsx`.
@@ -48,7 +60,7 @@ Service phải kiểm tra Teacher đang hoạt động và quyền sở hữu l�
 | `AssignmentSubmissionDAO` | `AssignmentSubmissionRepository` | `findByAssignmentId(assignmentId: UUID): AssignmentSubmission[]`; `findByAssignmentIdAndStudentId(assignmentId: UUID, studentId: UUID): AssignmentSubmission [0..1]` |
 | `AssignmentSubmissionAttachmentDAO` | `AssignmentSubmissionAttachmentRepository` | `findBySubmissionIdOrderByCreatedAt(submissionId: UUID): AssignmentSubmissionAttachment[]`; `findByIdAndSubmissionId(id: UUID, submissionId: UUID): AssignmentSubmissionAttachment [0..1]` |
 | `NotificationDAO` | `NotificationStore` | Các phương thức tạo sự kiện bên dưới; `findOwned(userId: UUID, unreadOnly: boolean, page: int, size: int): PageResult<StudentNotification>`; `findOwned(notificationId: UUID, userId: UUID): StudentNotification [0..1]`; `save(item: StudentNotification): StudentNotification` |
-| `NotificationEmailOutboxDAO` | `NotificationEmailOutbox`, `JdbcNotificationEmailOutbox` | `enqueue(notificationId: UUID, nextAttemptAt: Instant): void`; `lockDue(now: Instant, limit: int): PendingNotificationEmail[]`; `markSent(notificationId: UUID, deliveredAt: Instant): void`; `markSkipped(notificationId: UUID): void`; `markAttemptFailed(notificationId: UUID, attemptCount: int, retryAt: Instant, terminal: boolean): void` |
+| `NotificationEmailOutboxDAO` | `NotificationEmailOutbox`, `JdbcNotificationEmailOutbox` | `enqueue(notificationId: UUID, nextAttemptAt: Instant): void` |
 
 Các chữ ký đầy đủ để nhập vào Visual Paradigm:
 
@@ -58,22 +70,9 @@ Các chữ ký đầy đủ để nhập vào Visual Paradigm:
   dueAt: Instant [0..1], createdAt: Instant, emailStudent: boolean): boolean
 +createAssignmentPublishedIfAbsent(studentId: UUID, assignmentId: UUID,
   assignmentTitle: String, dueAt: Instant, createdAt: Instant): boolean
-+createAssignmentDeadlineReminderIfAbsent(studentId: UUID, assignmentId: UUID,
-  assignmentTitle: String, dueAt: Instant, createdAt: Instant): boolean
 ```
 
-`true` nghĩa là vừa tạo thông báo; `false` nghĩa là sự kiện đã tồn tại. Lỗi persistence được chuyển về service để rollback transaction.
-
-Nếu thể hiện nhắc hạn và hết hạn trong cùng hình, `CourseAssignmentDAO` có thêm:
-
-```text
-+findByStatusAndReminderAtLessThanEqualAndReminderSentAtIsNull(
-  status: AssignmentStatus, now: Instant): CourseAssignment[]
-+findByStatusAndDueAtLessThanEqualAndExpiryNotifiedAtIsNull(
-  status: AssignmentStatus, now: Instant): CourseAssignment[]
-```
-
-`AssignmentReminderJob` gọi tác vụ nhắc hạn/hết hạn; `NotificationEmailDeliveryJob` xử lý email. Đây là các job thực thi, không phải Entity hoặc View. Có thể đặt chúng trong ghi chú cạnh vùng thông báo.
+Trong lượt công bố mới của demo, thao tác tạo thông báo trả `true`. Hình chỉ thể hiện việc xếp hàng email khi công bố; quá trình job gửi thư, retry và nhắc hạn không đưa vào luồng này.
 
 ## 4. Vùng Entity
 
@@ -184,14 +183,10 @@ Enrollment xác định mọi Student hiện được duyệt, kể cả ngườ
 -publishedAt: Instant [0..1]
 -createdAt: Instant
 -updatedAt: Instant
-+update(title: String, description: String, dueAt: Instant,
-  reminderAt: Instant, now: Instant): void
 +publish(now: Instant): void
-+markReminderSent(now: Instant): void
-+markExpiryNotified(now: Instant): void
 ```
 
-`AssignmentStatus = {DRAFT, PUBLISHED}`. Không tự thêm `OVERDUE` vào enum. Hết hạn được xác định bằng `dueAt`; marker ghi nhận việc phát thông báo. Chỉ bản nháp mới được sửa.
+Chuyển trạng thái duy nhất trong demo: `DRAFT → PUBLISHED`. Các thuộc tính reminder/expiry là dữ liệu hiện có trong entity, không mở thêm nhánh tác vụ trong hình này. Chỉ đưa `publish()` vào ô hành vi; lược thao tác cập nhật và đánh dấu đã phát thông báo hạn.
 
 ### 4.7 AssignmentSubmission — app.assignment_submissions
 
@@ -206,7 +201,7 @@ Enrollment xác định mọi Student hiện được duyệt, kể cả ngườ
 -updatedAt: Instant
 ```
 
-`SubmissionStatus = {ON_TIME, LATE}`. Chưa nộp nghĩa là không có submission tương ứng; `NOT_SUBMITTED` chỉ là kết quả đối chiếu trong báo cáo.
+Code có `SubmissionStatus = {ON_TIME, LATE}`; demo chọn bài đã nộp đúng hạn (`ON_TIME`). Chưa nộp trong bảng báo cáo nghĩa là không có submission tương ứng, không tạo thêm Entity hoặc thao tác riêng.
 
 Không đưa thao tác `resubmit()`/upload của Student vào sơ đồ Teacher. Code nghiệp vụ hiện không expose chấm điểm/nhận xét bài tập; không thêm chức năng này chỉ vì CSDL còn cột lịch sử.
 
@@ -252,7 +247,7 @@ Record `StudentNotification` hiện được dùng cho cả Teacher và Student.
 -deliveredAt: Instant [0..1]
 ```
 
-Tên Entity trong thiết kế ánh xạ tới `NotificationEmailOutboxJpaEntity`. Trạng thái gồm `PENDING`, `SENT`, `SKIPPED`, `FAILED`. Khóa chính cũng là FK tới thông báo. Teacher nhận trong ứng dụng; email được xếp hàng cho Student đủ điều kiện.
+Tên Entity trong thiết kế ánh xạ tới `NotificationEmailOutboxJpaEntity`. Ở bước công bố, bản ghi được tạo với trạng thái `PENDING`. Khóa chính cũng là FK tới thông báo. Teacher nhận trong ứng dụng; email được xếp hàng cho Student đủ điều kiện. Các thuộc tính phục vụ lần gửi được giữ để đối chiếu entity nhưng quá trình gửi không mở rộng thành luồng phụ trong hình.
 
 ## 5. Quan hệ Entity
 
@@ -272,9 +267,9 @@ Tên Entity trong thiết kế ánh xạ tới `NotificationEmailOutboxJpaEntity
 | StudentNotification | `1 ◆— 0..1` | NotificationEmailOutbox | hàng đợi email thuộc riêng thông báo |
 
 - Hình thoi đen đặt ở AssignmentSubmission và StudentNotification. Căn cứ là sở hữu riêng và vòng đời; migration V6/V8 cũng đặt FK ON DELETE CASCADE cho hai quan hệ này.
-- Cặp `(assignmentId, studentId)` duy nhất: mỗi Student có tối đa một bài nộp hiện tại cho một bài tập. Nộp lại thay nội dung hiện tại.
+- Cặp `(assignmentId, studentId)` duy nhất: mỗi Student có tối đa một bài nộp hiện tại cho một bài tập.
 - Các liên kết còn lại dùng association thường. Không suy ra composition chỉ từ tên FK hoặc giả định xóa cha thì mất con.
-- `CourseEnrollment.decidedBy` có thể được thể hiện bằng association tùy chọn tới UserAccount, vai trò người quyết định. Đây là liên kết phụ chỉ đọc trong luồng này.
+- Lược association người duyệt của `CourseEnrollment.decidedBy`; thao tác duyệt ghi danh đã hoàn tất trước khi bắt đầu demo.
 
 ## 6. Phụ thuộc giữa các vùng
 
@@ -283,7 +278,7 @@ Lời gọi thật đi qua Java API và application service:
 ```text
 TeacherAssignments.view
   → CourseOfferingDAO, SubjectDAO, SemesterDAO, CourseAssignmentDAO
-NewAssignment.view / EditAssignment.view
+NewAssignment.view
   → CourseOfferingDAO, CourseAssignmentDAO
 AssignmentDetail.view
   → CourseAssignmentDAO, CourseOfferingDAO, CourseEnrollmentDAO,
@@ -301,14 +296,14 @@ Khi công bố, AssignmentService đọc enrollment APPROVED và gọi Notificat
 
 1. Lưu nháp chưa giao bài; công bố tạo thông báo cho Teacher và các Student hiện được duyệt.
 2. Báo cáo dựa trên mọi enrollment hiện APPROVED, kể cả người được duyệt sau hạn. Chưa nộp được xác định bằng đối chiếu roster với submission.
-3. Nhắc hạn chỉ gửi trước hạn cho Student chưa nộp. Hết hạn có thông báo cho Teacher và Student được duyệt chưa nộp; marker và khóa sự kiện chống trùng.
+3. Student nộp đúng hạn là dữ liệu đầu vào cho bước Teacher xem bài; không vẽ các nhánh muộn, nộp lại, nhắc hạn hoặc hết hạn.
 4. Thông báo Teacher nhận khi Student nộp lần đầu là sự kiện đầu vào từ sơ đồ Student nộp bài; không đưa thao tác submit của Student vào View Teacher.
-5. AssignmentStats, StudentResult, AttachmentDownload và PendingNotificationEmail là DTO/projection, không phải bảng/entity riêng.
+5. AssignmentStats, StudentResult và AttachmentDownload là DTO/projection, không phải bảng/entity riêng.
 6. Không có lớp con Teacher/Student trong code hiện tại; thể hiện vai trò trên association tới UserAccount.
 
 ## 8. Nguồn đối chiếu
 
-- [Danh sách bài tập](../apps/web/src/app/teacher/assignments/page.tsx), [tạo/sửa](../apps/web/src/app/teacher/assignments/assignment-editor.tsx), [chi tiết và popup](../apps/web/src/app/teacher/assignments/[assignmentId]/page.tsx).
+- [Danh sách bài tập](../apps/web/src/app/teacher/assignments/page.tsx), [form tạo bài](../apps/web/src/app/teacher/assignments/assignment-editor.tsx), [chi tiết và popup](../apps/web/src/app/teacher/assignments/[assignmentId]/page.tsx).
 - [Chuông thông báo](../apps/web/src/components/layout/student-notification-bell.tsx).
 - [AssignmentService](../services/backend/src/main/java/com/studyflow/assignment/application/AssignmentService.java), [DTO bài tập/báo cáo](../services/backend/src/main/java/com/studyflow/assignment/api/AssignmentResponses.java), [Entity và repository bài tập](../services/backend/src/main/java/com/studyflow/assignment/domain/).
 - [Lớp học phần](../services/backend/src/main/java/com/studyflow/courseoffering/domain/CourseOffering.java), [ghi danh](../services/backend/src/main/java/com/studyflow/enrollment/domain/CourseEnrollment.java), [người dùng](../services/backend/src/main/java/com/studyflow/user/domain/UserAccount.java).

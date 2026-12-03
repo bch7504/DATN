@@ -77,13 +77,16 @@ Ranh giới bắt buộc:
 
 ## 6. Personal Document Assistant — Single Agent
 
-StudyFlow dùng một Single Orchestrator Agent, không dùng multi-agent. Agent chỉ chọn một trong ba tool có schema:
+StudyFlow dùng một Single Orchestrator Agent, không dùng multi-agent. Agent chỉ chọn đúng một trong bốn tool có schema:
 
 ```text
 ask_document       → ANSWERED | NO_EVIDENCE
 summarize_document → SUMMARIZED | NO_EVIDENCE
 generate_quiz      → QUIZ_CREATED | NEEDS_CLARIFICATION | NO_EVIDENCE
+import_quiz_from_text → QUIZ_CREATED | NEEDS_CLARIFICATION
 ```
+
+`import_quiz_from_text` chỉ xử lý nội dung Student gửi trong prompt, không truy xuất PDF và không gắn citation. Quiz nhập từ văn bản mang nguồn `IMPORTED_TEXT`, citation rỗng và phải được Student duyệt trước khi luyện.
 
 Luồng:
 
