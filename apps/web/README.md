@@ -12,6 +12,8 @@ Từ thư mục `apps/web`, chạy:
 npm.cmd run dev
 ```
 
+Lối tắt `docs/runtime/Start-StudyFlow.ps1` mặc định chạy Next.js bản production đã build. Lần chạy đầu hoặc sau khi sửa mã Web, Start sẽ build lại trước khi mở `/login`. Dùng `-Dev` khi đang sửa giao diện để có hot reload; lần đầu mở mỗi route ở chế độ này có thể chậm hơn. Cả hai chế độ đều gọi cùng Java API và dùng Supabase làm cơ sở dữ liệu.
+
 Lệnh `dev` được cố định dùng Webpack. Không bỏ cờ này để quay lại Turbopack khi chưa
 kiểm chứng, vì Turbopack của Next.js 16.3.6 từng dừng khi xử lý `globals.css` và làm
 route `/login` trả HTTP 500 trên môi trường Windows local. Giao diện mặc định mở tại

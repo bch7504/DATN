@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,7 +28,7 @@ interface TeacherDocumentLibraryProps {
   libraryId?: string;
 }
 
-/** Teacher-owned resource libraries and Course Material PDFs, opened through dedicated detail routes. */
+/** Args: optional offeringId/libraryId route strings. Input: authenticated Teacher-owned resources from Java. Output: React.JSX.Element for library/class views. Errors: API failures appear inline. */
 export default function TeacherDocumentLibrary({ offeringId, libraryId }: TeacherDocumentLibraryProps): React.JSX.Element {
   const router = useRouter();
   const [documents, setDocuments] = useState<TeacherDocument[]>([]);
@@ -42,9 +42,9 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
   const [isBulkBusy, setIsBulkBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [targetLibraryId, setTargetLibraryId] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState("");
   const [documentBusy, setDocumentBusy] = useState(false);
+  const [isTitleSyncing, setIsTitleSyncing] = useState(false);
+  const titleSyncAttempted = useRef(false);
   const selectedOfferingId = offeringId ?? null;
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -54,6 +54,12 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
   const classDocuments = selectedOffering
     ? documents.filter((document) => document.publishedOfferings.some((publication) => publication.offeringId === selectedOffering.id))
     : [];
+  const primaryLibrary = libraries.find((item) => item.libraryType === "DEFAULT") ?? libraries[0];
+  const selectedDocuments = documents.filter((document) => selectedDocumentIds.includes(document.id));
+  const unpublishedSelectedDocuments = bulkTargetOfferingId
+    ? selectedDocuments.filter((document) => !document.publishedOfferings.some((publication) => publication.offeringId === bulkTargetOfferingId))
+    : selectedDocuments;
+  const alreadyPublishedSelectedCount = selectedDocuments.length - unpublishedSelectedDocuments.length;
   /** Args: none. Input: legacy offeringId query. Output: void; redirects to the class detail route. Errors: none. */
   useEffect(() => {
     const legacyId = new URLSearchParams(window.location.search).get("offeringId");
@@ -85,6 +91,60 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
   useEffect(() => {
     void loadData();
   }, []);
+
+  /**
+   * Args: sourceDocuments (required TeacherDocument[], owned documents returned by Java).
+   * Input: source fileName is the canonical display title; Java accepts titles of 1..200 characters.
+   * Output: Promise<void>; renames existing mismatches through the owner-scoped Java API and refreshes document/library metadata.
+   * Errors: failed or overlong filenames remain untouched and a summary is shown in the page alert.
+   */
+  const syncExistingTitles = async (sourceDocuments: TeacherDocument[]): Promise<void> => {
+    const mismatched = sourceDocuments.filter((document) => document.fileName.trim() && document.title !== document.fileName.trim());
+    if (mismatched.length === 0) return;
+    const renameable = mismatched.filter((document) => document.fileName.trim().length <= 200);
+    let failedCount = mismatched.length - renameable.length;
+    let renamedCount = 0;
+    setIsTitleSyncing(true);
+    for (let start = 0; start < renameable.length; start += 4) {
+      const results = await Promise.allSettled(renameable.slice(start, start + 4).map((document) =>
+        teacherDocApi.renameDocument(document.id, document.fileName.trim()),
+      ));
+      renamedCount += results.filter((result) => result.status === "fulfilled").length;
+      failedCount += results.filter((result) => result.status === "rejected").length;
+    }
+    try {
+      if (renamedCount > 0) {
+        const [documentData, libraryData] = await Promise.all([teacherDocApi.getDocuments(), teacherLibraryApi.list()]);
+        setDocuments(documentData);
+        setLibraries(libraryData);
+      }
+      if (failedCount > 0) {
+        setErrorMsg(`Đã cập nhật ${renamedCount} tên tài liệu. Còn ${failedCount} tên chưa đổi được; tên tệp dài quá 200 ký tự hoặc API từ chối.`);
+      } else {
+        setSuccessMsg(`Đã cập nhật ${renamedCount} tên tài liệu cũ theo tên tệp PDF.`);
+      }
+    } catch (error: unknown) {
+      setErrorMsg(error instanceof Error ? error.message : "Đã đổi tên nhưng chưa tải lại được danh sách tài liệu.");
+    } finally {
+      setIsTitleSyncing(false);
+    }
+  };
+
+  /** Args: none. Input: first loaded Teacher document list. Output: void; starts one owner-scoped title sync per page visit. Errors: reported by syncExistingTitles. */
+  useEffect(() => {
+    if (isLoading || errorMsg || documents.length === 0 || titleSyncAttempted.current) return;
+    titleSyncAttempted.current = true;
+    void syncExistingTitles(documents);
+  }, [isLoading, errorMsg, documents]);
+
+  /** Args: none. Input: targetOfferingId in the library URL and Teacher-owned offerings from Java. Output: void; preselects a valid class for publication. Errors: ignores unknown class IDs. */
+  useEffect(() => {
+    if (!libraryId || offerings.length === 0) return;
+    const targetOfferingId = new URLSearchParams(window.location.search).get("targetOfferingId");
+    if (targetOfferingId && offerings.some((item) => item.id === targetOfferingId)) {
+      setBulkTargetOfferingId(targetOfferingId);
+    }
+  }, [libraryId, offerings]);
 
   /** Args: current Java document metadata. Input: owner-scoped pending jobs only.
    * Output: polls status every 10 seconds without replacing the page or selection.
@@ -170,32 +230,43 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
 
   /**
    * Args: no positional parameters; reads selectedDocumentIds and bulkTargetOfferingId from state.
-   * Input: current publication list returned by Java; the selected class must belong to the signed-in Teacher.
-   * Output: Promise<void>; preserves existing class links and adds the selected class idempotently.
-   * Errors: Java authorization/readiness errors are shown inline and no local publication state is fabricated.
+   * Input: fresh Teacher-owned document metadata from Java; the selected class must belong to the signed-in Teacher.
+   * Output: Promise<void>; publishes only documents absent from the target class, preserving their other class links.
+   * Errors: authorization/readiness/network errors are shown inline; a stale or duplicate selection is never reported as newly published.
    */
   const addSelectedDocumentsToClass = async (): Promise<void> => {
     if (!bulkTargetOfferingId) { setErrorMsg("Hãy chọn lớp học phần."); return; }
-    const selected = documents.filter((document) => selectedDocumentIds.includes(document.id));
-    if (selected.length === 0) { setErrorMsg("Hãy chọn ít nhất một tài liệu trong bảng."); return; }
-    const notReady = selected.find((document) => document.status !== "READY");
-    if (notReady) { setErrorMsg(`Tài liệu “${notReady.title}” chưa sẵn sàng.`); return; }
+    if (selectedDocumentIds.length === 0) { setErrorMsg("Hãy chọn ít nhất một tài liệu trong bảng."); return; }
     setIsBulkBusy(true); setErrorMsg(null); setSuccessMsg(null);
     let publishedCount = 0;
+    let pendingCount = 0;
     try {
-      for (const document of selected) {
+      const latestDocuments = await teacherDocApi.getDocuments();
+      setDocuments(latestDocuments);
+      const selected = latestDocuments.filter((document) => selectedDocumentIds.includes(document.id));
+      if (selected.length === 0) { setErrorMsg("Không tìm thấy tài liệu đã chọn. Hãy tải lại danh sách."); return; }
+      const toPublish = selected.filter((document) => !document.publishedOfferings.some((publication) => publication.offeringId === bulkTargetOfferingId));
+      if (toPublish.length === 0) {
+        setSelectedDocumentIds([]);
+        setSuccessMsg("Các tài liệu đã chọn đều đã có trong lớp này; không cần thêm lại.");
+        return;
+      }
+      const notReady = toPublish.find((document) => document.status !== "READY");
+      if (notReady) { setErrorMsg(`Tài liệu “${notReady.title}” chưa sẵn sàng.`); return; }
+      pendingCount = toPublish.length;
+      for (const document of toPublish) {
         const publicationIds = new Set(document.publishedOfferings.map((item) => item.offeringId));
         publicationIds.add(bulkTargetOfferingId);
         await teacherDocApi.publishDocument(document.id, Array.from(publicationIds));
         publishedCount += 1;
       }
-      setSuccessMsg(`Đã thêm ${selected.length} tài liệu vào lớp học phần.`);
+      setSuccessMsg(`Đã thêm ${publishedCount} tài liệu mới vào lớp.${selected.length > publishedCount ? ` ${selected.length - publishedCount} tài liệu đã có sẵn.` : ""}`);
       setSelectedDocumentIds([]);
       await loadData();
     } catch (error: unknown) {
       const detail = error instanceof Error ? error.message : "Không thể hoàn tất thao tác hàng loạt.";
       await loadData();
-      setErrorMsg(`Đã công bố ${publishedCount}/${selected.length} tài liệu. ${detail} Có thể chọn lại và thử tiếp.`);
+      setErrorMsg(pendingCount > 0 ? `Đã công bố ${publishedCount}/${pendingCount} tài liệu mới. ${detail} Có thể chọn lại và thử tiếp.` : detail);
     } finally { setIsBulkBusy(false); }
   };
 
@@ -210,21 +281,10 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
     return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/gi, "d").toLowerCase().trim();
   }
 
-  /** Args: none. Input: currently edited owned PDF/title. Output: metadata rename and refresh.
-   * Errors: Java validation/ownership errors displayed inline, edit retained on failure. */
-  async function renameDocument(): Promise<void> {
-    if (!editingId || documentBusy) return;
-    if (!editingTitle.trim()) { setErrorMsg("Hãy nhập tên tài liệu."); return; }
-    setDocumentBusy(true); setErrorMsg(null);
-    try { await teacherDocApi.renameDocument(editingId, editingTitle.trim()); setEditingId(null); await loadData(); setSuccessMsg("Đã đổi tên tài liệu."); }
-    catch (cause: unknown) { setErrorMsg(cause instanceof Error ? cause.message : "Không đổi được tên tài liệu."); }
-    finally { setDocumentBusy(false); }
-  }
-
   /** Args: owned PDF. Input: explicit confirmation of global deletion.
    * Output: revokes/deletes through Java and refreshes metadata. Errors: shown inline; source stays until Java confirms. */
   async function deleteDocument(document: TeacherDocument): Promise<void> {
-    if (documentBusy || !window.confirm(`Xóa tài liệu “${document.title}”? Tài liệu sẽ bị gỡ khỏi mọi kho và lớp đã công bố. Hành động này không thể hoàn tác.`)) return;
+    if (documentBusy || isTitleSyncing || !window.confirm(`Xóa tài liệu “${document.fileName}”? Tài liệu sẽ bị gỡ khỏi mọi kho và lớp đã công bố. Hành động này không thể hoàn tác.`)) return;
     setDocumentBusy(true); setErrorMsg(null);
     try { await teacherDocApi.deleteDocument(document.id); setSelectedDocumentIds((current) => current.filter((id) => id !== document.id)); await loadData(); setSuccessMsg("Đã xóa tài liệu và gỡ công bố."); }
     catch (cause: unknown) { setErrorMsg(cause instanceof Error ? cause.message : "Không xóa được tài liệu."); }
@@ -245,20 +305,27 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">Teacher Workspace</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">Khu vực giảng viên</p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Kho tài liệu</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             {selectedOffering
               ? `Học liệu đã công bố cho lớp ${selectedOffering.code}.`
               : selectedLibrary
                 ? `Các tài liệu, Quiz và bài tập trong ${selectedLibrary.name}.`
-                : "Sắp xếp PDF, Quiz và bài tập trong các kho riêng của bạn."}
+                : "Lưu tài liệu vào kho, sau đó chọn lớp để công bố cho sinh viên."}
           </p>
         </div>
         {selectedOffering && (
-          <Link href="/teacher/documents" className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
-            <BookOpen className="h-4 w-4" /> Mở kho giảng viên
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/teacher/documents" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">
+              <BookOpen className="h-4 w-4" /> Mở kho giảng viên
+            </Link>
+            {primaryLibrary && selectedOffering.status === "ACTIVE" && classDocuments.length > 0 && (
+              <Link href={`/teacher/documents/libraries/${encodeURIComponent(primaryLibrary.id)}?targetOfferingId=${encodeURIComponent(selectedOffering.id)}`} className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
+                <PlusCircle className="h-4 w-4" /> Thêm tài liệu từ kho
+              </Link>
+            )}
+          </div>
         )}
         {selectedLibrary && (
           <Link href={`/teacher/documents/upload?libraryId=${encodeURIComponent(selectedLibrary.id)}`} className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
@@ -267,18 +334,21 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
         )}
       </div>
 
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         {selectedOffering
-          ? `Kho lớp ${selectedOffering.code} chỉ nhận tài liệu được công bố từ kho riêng của giảng viên. Hãy tải tệp vào kho giảng viên trước, sau đó chọn tài liệu để thêm vào lớp.`
-          : "Tài liệu chỉ hiển thị cho sinh viên sau khi được công bố vào lớp. Nhận PDF có lớp văn bản hoặc PPTX, tối đa 20 MB."}
+          ? `Lớp ${selectedOffering.code} chỉ hiển thị tài liệu đã công bố. Bạn có thể chọn tài liệu sẵn sàng từ kho giảng viên để thêm vào lớp.`
+          : selectedLibrary
+            ? "Tài liệu trong kho chưa tự hiển thị cho sinh viên. Chọn tài liệu đã sẵn sàng và một lớp học phần, rồi nhấn “Thêm vào lớp”."
+            : "Tải vào kho → Chờ xử lý xong → Chọn tài liệu và thêm vào lớp. Sinh viên chỉ thấy tài liệu đã được công bố."}
       </div>
 
-      {errorMsg && <ErrorAlert message={errorMsg} onRetry={() => void loadData()} />}
+      {errorMsg && <ErrorAlert message={errorMsg} onRetry={() => { titleSyncAttempted.current = false; void loadData(); }} />}
       {successMsg && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
           <CheckCircle2 className="h-4 w-4" /> {successMsg}
         </div>
       )}
+      {isTitleSyncing && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">Đang đồng bộ tên tài liệu cũ theo tên tệp PDF đã tải lên...</div>}
 
       {isLoading ? (
         <div className="flex justify-center py-16"><LoadingSpinner size="lg" text="Đang tải lớp và học liệu..." /></div>
@@ -317,7 +387,12 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
                 <BookOpen className="mx-auto h-8 w-8 text-slate-400" />
                 <p className="mt-3 font-semibold text-slate-800">Lớp chưa có tài liệu được công bố</p>
-                <p className="mt-1 text-sm text-slate-500">Mở kho giảng viên và chọn tài liệu để công bố vào lớp.</p>
+                <p className="mt-1 text-sm text-slate-600">Chọn tài liệu đã sẵn sàng trong kho để công bố vào lớp.</p>
+                {primaryLibrary && selectedOffering.status === "ACTIVE" && (
+                  <Link href={`/teacher/documents/libraries/${encodeURIComponent(primaryLibrary.id)}?targetOfferingId=${encodeURIComponent(selectedOffering.id)}`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white">
+                    <PlusCircle className="h-4 w-4" /> Thêm tài liệu từ kho
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -328,8 +403,7 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700"><FileText className="h-3.5 w-3.5" /> {document.materialType === "SLIDE_PDF" ? "Slide PDF" : document.materialType === "SUPPORTING_PDF" ? "PDF hỗ trợ" : "Tài liệu tham khảo"} · {document.totalPages} trang</span>
                         <StatusBadge status={document.status} size="sm" />
                       </div>
-                      <h3 className="mt-3 text-base font-bold text-slate-900">{document.title}</h3>
-                      <p className="mt-1 truncate text-xs text-slate-500">{document.fileName}</p>
+                      <h3 className="mt-3 break-words text-base font-bold text-slate-900">{document.fileName}</h3>
                       <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
                         Đã công bố cho lớp {selectedOffering.code}
                       </div>
@@ -381,10 +455,10 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
                   <button type="button" disabled={isBulkBusy || !targetLibraryId || selectedDocumentIds.length === 0} onClick={() => void moveDocuments()} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Chuyển sang kho</button>
                 </div>
                 <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 lg:flex-row lg:items-center lg:justify-between">
-                  <p className="text-sm font-semibold text-slate-700">Đã chọn {selectedDocumentIds.length} tài liệu</p>
+                  <p className="text-sm font-semibold text-slate-700">Đã chọn {selectedDocumentIds.length} tài liệu{bulkTargetOfferingId && alreadyPublishedSelectedCount > 0 ? ` · ${alreadyPublishedSelectedCount} đã có trong lớp` : ""}</p>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <select aria-label="Chọn lớp học phần" value={bulkTargetOfferingId} onChange={(event) => setBulkTargetOfferingId(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">Chọn lớp học phần</option>{offerings.map((offering) => <option key={offering.id} value={offering.id}>{offering.code} · {offering.name}</option>)}</select>
-                    <button type="button" disabled={isBulkBusy || selectedDocumentIds.length === 0 || !bulkTargetOfferingId} onClick={() => void addSelectedDocumentsToClass()} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300">{isBulkBusy ? "Đang thêm..." : "Thêm vào lớp"}</button>
+                    <button type="button" disabled={isBulkBusy || unpublishedSelectedDocuments.length === 0 || !bulkTargetOfferingId} onClick={() => void addSelectedDocumentsToClass()} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300">{isBulkBusy ? "Đang thêm..." : selectedDocumentIds.length > 0 && bulkTargetOfferingId && unpublishedSelectedDocuments.length === 0 ? "Đã có trong lớp" : "Thêm vào lớp"}</button>
                   </div>
                 </div>
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -397,14 +471,14 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
                         const typeLabel = !sourceDocument ? (item.itemType === "QUIZ" ? "Quiz" : "Bài tập") : sourceDocument.materialType === "SLIDE_PDF" ? "Slide PDF" : sourceDocument.materialType === "SUPPORTING_PDF" ? "PDF hỗ trợ" : "PDF tải xuống";
                         return (
                           <tr key={item.id}>
-                            <td className="px-3 py-3"><input type="checkbox" aria-label={`Chọn ${item.title}`} disabled={!sourceDocument} checked={selectedDocumentIds.includes(item.itemId)} onChange={(event) => setSelectedDocumentIds((current) => event.target.checked ? Array.from(new Set([...current, item.itemId])) : current.filter((id) => id !== item.itemId))} /></td>
+                            <td className="px-3 py-3"><input type="checkbox" aria-label={`Chọn ${sourceDocument?.fileName ?? item.title}`} disabled={!sourceDocument} checked={selectedDocumentIds.includes(item.itemId)} onChange={(event) => setSelectedDocumentIds((current) => event.target.checked ? Array.from(new Set([...current, item.itemId])) : current.filter((id) => id !== item.itemId))} /></td>
                             <td className="px-3 py-3 text-slate-500">{index + 1}</td>
-                            <td className="px-3 py-3 font-semibold text-slate-800">{editingId === item.itemId ? <div className="min-w-48 space-y-2"><input autoFocus aria-label="Tên tài liệu mới" maxLength={200} value={editingTitle} onChange={(event) => setEditingTitle(event.target.value)} className="w-full rounded-lg border border-slate-300 p-2 text-sm" /><div className="flex gap-3 text-xs"><button type="button" disabled={documentBusy} onClick={() => void renameDocument()} className="font-bold text-red-700">Lưu</button><button type="button" disabled={documentBusy} onClick={() => setEditingId(null)}>Hủy</button></div></div> : item.title}</td>
+                            <td className="min-w-64 max-w-lg break-words px-3 py-3 font-semibold text-slate-800">{sourceDocument?.fileName ?? item.title}</td>
                             <td className="px-3 py-3 text-slate-600">{typeLabel}</td>
                             <td className="px-3 py-3 text-slate-600">{sourceDocument?.totalPages ?? "—"}</td>
-                            <td className="px-3 py-3"><StatusBadge status={item.status} size="sm" /></td>
+                            <td className="px-3 py-3"><StatusBadge status={item.status} size="sm" />{bulkTargetOfferingId && sourceDocument?.publishedOfferings.some((publication) => publication.offeringId === bulkTargetOfferingId) && <span className="mt-1 block text-xs font-semibold text-emerald-700">Đã có trong lớp đã chọn</span>}</td>
                             <td className="px-3 py-3 text-right">
-                              {sourceDocument && <div className="mb-2 flex justify-end gap-3 whitespace-nowrap text-xs font-bold text-red-700"><button type="button" disabled={documentBusy} onClick={() => { setEditingId(sourceDocument.id); setEditingTitle(sourceDocument.title); }}>Sửa tên</button><button type="button" disabled={documentBusy} onClick={() => void deleteDocument(sourceDocument)}>Xóa tài liệu</button></div>}
+                              {sourceDocument && <div className="mb-2 flex justify-end gap-3 whitespace-nowrap text-xs font-bold text-red-700"><button type="button" disabled={documentBusy || isTitleSyncing} onClick={() => void deleteDocument(sourceDocument)}>Xóa tài liệu</button></div>}
                               {sourceDocument?.status === "FAILED" && <button type="button" onClick={() => void retryDocumentIndex(sourceDocument.id)} className="mr-2 rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white">Thử xử lý lại</button>}
                               {selectedLibrary.libraryType !== "DEFAULT" && <button type="button" onClick={() => void removeLibraryItem(item.id)} className="rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-red-700">Bỏ khỏi kho</button>}
                             </td>
@@ -424,41 +498,47 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
           </div>
         )
       ) : (
-        <section className="space-y-4">
+        <section className="grid items-start gap-5 xl:grid-cols-2">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-base font-extrabold text-slate-900">Kho chung của giảng viên</h2><p className="mt-1 text-xs text-slate-500">Tài liệu chưa chọn kho sẽ vào “Tài liệu tải lên”; nhấn một kho để xem chi tiết.</p></div>
-              <div className="flex gap-2"><Link href="/teacher/documents/upload" className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white"><PlusCircle className="h-4 w-4" />Thêm tài liệu</Link><button type="button" onClick={() => setShowCreateLibrary((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700"><FolderPlus className="h-4 w-4" />Tạo kho</button></div>
+              <div><h2 className="text-base font-extrabold text-slate-900">Kho chung của giảng viên</h2><p className="mt-1 text-sm text-slate-600">Tài liệu tải lên được lưu tại đây. Chọn kho để xem trạng thái và thêm tài liệu vào lớp.</p></div>
+              <div className="flex flex-wrap gap-2"><Link href="/teacher/documents/upload" className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white"><PlusCircle className="h-4 w-4" />Thêm tài liệu</Link><button type="button" onClick={() => setShowCreateLibrary((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700"><FolderPlus className="h-4 w-4" />Tạo kho</button></div>
             </div>
             {showCreateLibrary && <div className="grid gap-3 rounded-xl border border-red-100 bg-red-50 p-4 sm:grid-cols-[1fr_auto]"><input maxLength={120} value={newLibraryName} onChange={(event) => setNewLibraryName(event.target.value)} placeholder="Tên kho" className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" /><button type="button" onClick={() => void createLibrary()} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white">Tạo kho</button></div>}
-            {libraries.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Đang tạo kho Tài liệu tải lên mặc định.</div> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{libraries.map((library) => <button key={library.id} type="button" onClick={() => router.push(`/teacher/documents/libraries/${encodeURIComponent(library.id)}`)} className="rounded-xl border border-slate-200 bg-white p-4 text-left"><div className="flex items-start justify-between gap-2"><p className="font-bold text-slate-900">{library.name}</p><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">{library.libraryType === "DEFAULT" ? "MẶC ĐỊNH" : "RIÊNG"}</span></div><p className="mt-1 text-xs text-slate-500">{library.libraryType === "DEFAULT" ? "Tài liệu chưa được sắp xếp" : assignedSubject?.name ?? "Kho riêng tư"}</p><p className="mt-3 text-xs font-semibold text-red-700">{library.items.length} mục · Mở kho →</p></button>)}</div>}
+            {libraries.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">Đang tạo kho Tài liệu tải lên mặc định.</div> : <div className={`grid gap-3 ${libraries.length > 1 ? "md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2" : "grid-cols-1"}`}>{libraries.map((library) => <button key={library.id} type="button" onClick={() => router.push(`/teacher/documents/libraries/${encodeURIComponent(library.id)}`)} className="rounded-xl border border-slate-200 bg-white p-5 text-left transition hover:border-red-200 hover:shadow-sm"><div className="flex items-start justify-between gap-2"><p className="font-bold text-slate-900">{library.name}</p><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-600">{library.libraryType === "DEFAULT" ? "MẶC ĐỊNH" : "RIÊNG"}</span></div><p className="mt-2 text-sm text-slate-600">{library.libraryType === "DEFAULT" ? "Tài liệu chưa được sắp xếp" : assignedSubject?.name ?? "Kho riêng tư"}</p><p className="mt-4 text-sm font-semibold text-red-700">{library.items.length} mục trong kho · Mở kho →</p></button>)}</div>}
+            <p className="text-sm text-slate-600">Các mục trong kho chưa tự hiển thị cho sinh viên.</p>
           </section>
 
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Lớp học phần của tôi</h2>
-            <p className="mt-1 text-xs text-slate-500">Chọn một lớp để xem học liệu đã công bố và thêm PDF vào lớp đó.</p>
-          </div>
-          {offerings.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-500">Bạn chưa có lớp học phần. Kho riêng vẫn có thể được sử dụng độc lập.</div> : <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Lớp học phần của tôi</h2>
+              <p className="mt-1 text-sm text-slate-600">Chỉ tài liệu đã công bố vào lớp mới hiển thị cho sinh viên.</p>
+            </div>
+          {offerings.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">Bạn chưa có lớp học phần. Kho riêng vẫn có thể được sử dụng độc lập.</div> : <div className={`grid gap-3 ${offerings.length > 1 ? "md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2" : "grid-cols-1"}`}>
             {offerings.map((offering) => {
               const materialCount = documents.filter((document) => document.publishedOfferings.some((publication) => publication.offeringId === offering.id)).length;
               return (
-                <button key={offering.id} type="button" onClick={() => navigateToOffering(offering.id)} className="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md">
+                <div key={offering.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-extrabold text-red-700">{offering.code}</span>
                     <StatusBadge status={offering.status} size="sm" />
                   </div>
                   <h3 className="mt-4 line-clamp-2 text-base font-bold text-slate-900">{offering.name}</h3>
-                  <p className="mt-1 text-xs text-slate-500">{offering.subjectName} · {offering.semesterName}</p>
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <p className="mt-1 text-sm text-slate-600">{offering.subjectName} · {offering.semesterName}</p>
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                     <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
-                      <FileText className="h-4 w-4 text-red-600" /> {materialCount} tài liệu
+                      <FileText className="h-4 w-4 text-red-600" /> {materialCount} tài liệu đã công bố
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700">Mở lớp <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
                   </div>
-                </button>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => navigateToOffering(offering.id)} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 hover:border-red-200 hover:text-red-700">Xem tài liệu lớp <ChevronRight className="h-4 w-4" /></button>
+                    {primaryLibrary && offering.status === "ACTIVE" && <Link href={`/teacher/documents/libraries/${encodeURIComponent(primaryLibrary.id)}?targetOfferingId=${encodeURIComponent(offering.id)}`} className="inline-flex items-center gap-1 rounded-xl border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50"><PlusCircle className="h-4 w-4" /> Thêm tài liệu từ kho</Link>}
+                  </div>
+                </div>
               );
             })}
           </div>}
+          </section>
         </section>
       )}
 

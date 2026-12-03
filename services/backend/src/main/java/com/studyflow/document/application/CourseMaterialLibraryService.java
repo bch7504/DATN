@@ -35,6 +35,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -338,10 +340,22 @@ public class CourseMaterialLibraryService {
     /** Args: authenticated teacherId. Input: none. Output: owned non-deleted documents with active publications. Errors: storage-independent repository failure. */
     @Transactional(readOnly = true)
     public List<TeacherDocumentResponse> listTeacher(UUID teacherId) {
-        return documents.findByOwnerIdAndDocumentScopeAndDeletedAtIsNullOrderByCreatedAtDesc(
-                        teacherId, "COURSE_MATERIAL").stream()
-                .map(document -> response(document, publications.findByDocumentIdAndStatus(document.getId(), "PUBLISHED")))
-                .toList();
+        List<CourseMaterialDocument> owned = documents
+                .findByOwnerIdAndDocumentScopeAndDeletedAtIsNullOrderByCreatedAtDesc(teacherId, "COURSE_MATERIAL");
+        if (owned.isEmpty()) return List.of();
+        Set<UUID> documentIds = owned.stream().map(CourseMaterialDocument::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        List<DocumentPublication> active = publications.findByDocumentIdInAndStatus(documentIds, "PUBLISHED");
+        Map<UUID, List<DocumentPublication>> byDocument = active.stream()
+                .collect(java.util.stream.Collectors.groupingBy(DocumentPublication::getDocumentId));
+        Map<UUID, CourseOffering> byOffering = new HashMap<>();
+        if (!active.isEmpty()) {
+            Set<UUID> offeringIds = active.stream().map(DocumentPublication::getCourseOfferingId)
+                    .collect(java.util.stream.Collectors.toSet());
+            offerings.findAllById(offeringIds).forEach(offering -> byOffering.put(offering.getId(), offering));
+        }
+        return owned.stream().map(document -> response(document,
+                byDocument.getOrDefault(document.getId(), List.of()), byOffering)).toList();
     }
 
     /**
@@ -792,9 +806,23 @@ public class CourseMaterialLibraryService {
         return document;
     }
 
+    /** Args: document and active publications. Input: already authorized document metadata.
+     * Output: public DTO with currently resolved classes. Errors: persistence failure. */
     private TeacherDocumentResponse response(CourseMaterialDocument document, List<DocumentPublication> active) {
+        Map<UUID, CourseOffering> byOffering = new HashMap<>();
+        for (DocumentPublication publication : active) {
+            offerings.findById(publication.getCourseOfferingId())
+                    .ifPresent(offering -> byOffering.put(offering.getId(), offering));
+        }
+        return response(document, active, byOffering);
+    }
+
+    /** Args: document, active publications and preloaded class map. Input: authorized document metadata.
+     * Output: public DTO in publication order. Errors: none; absent classes are omitted. */
+    private TeacherDocumentResponse response(CourseMaterialDocument document, List<DocumentPublication> active,
+                                              Map<UUID, CourseOffering> byOffering) {
         List<TeacherDocumentResponse.PublishedOffering> offeringDtos = active.stream().map(publication -> {
-            CourseOffering offering = offerings.findById(publication.getCourseOfferingId()).orElse(null);
+            CourseOffering offering = byOffering.get(publication.getCourseOfferingId());
             return offering == null ? null : new TeacherDocumentResponse.PublishedOffering(offering.getId(), offering.getCode(), offering.getName(), publication.getPublishedAt());
         }).filter(java.util.Objects::nonNull).toList();
         return new TeacherDocumentResponse(document.getId(), document.getDisplayName(), document.getFileName(), "PDF",

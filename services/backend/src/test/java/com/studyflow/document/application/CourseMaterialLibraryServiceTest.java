@@ -13,6 +13,7 @@ import static org.mockito.Mockito.doThrow;
 import com.studyflow.common.exception.ApiException;
 import com.studyflow.common.exception.ValidationException;
 import com.studyflow.courseoffering.domain.CourseOfferingRepository;
+import com.studyflow.courseoffering.domain.CourseOffering;
 import com.studyflow.document.domain.CourseMaterialDocument;
 import com.studyflow.document.domain.CourseMaterialDocumentRepository;
 import com.studyflow.document.domain.CourseMaterialType;
@@ -21,11 +22,13 @@ import com.studyflow.enrollment.domain.CourseEnrollmentRepository;
 import com.studyflow.integration.document.PresentationToPdfConverter;
 import com.studyflow.integration.storage.AssignmentAttachmentStorage;
 import com.studyflow.publication.domain.DocumentPublicationRepository;
+import com.studyflow.publication.domain.DocumentPublication;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -43,6 +46,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 class CourseMaterialLibraryServiceTest {
     private CourseMaterialDocumentRepository documents;
+    private DocumentPublicationRepository publications;
+    private CourseOfferingRepository offerings;
     private CourseMaterialTutorSourceLinkRepository sourceLinks;
     private AssignmentAttachmentStorage storage;
     private PresentationToPdfConverter converter;
@@ -54,8 +59,8 @@ class CourseMaterialLibraryServiceTest {
     void setUp() {
         documents = org.mockito.Mockito.mock(CourseMaterialDocumentRepository.class);
         sourceLinks = org.mockito.Mockito.mock(CourseMaterialTutorSourceLinkRepository.class);
-        DocumentPublicationRepository publications = org.mockito.Mockito.mock(DocumentPublicationRepository.class);
-        CourseOfferingRepository offerings = org.mockito.Mockito.mock(CourseOfferingRepository.class);
+        publications = org.mockito.Mockito.mock(DocumentPublicationRepository.class);
+        offerings = org.mockito.Mockito.mock(CourseOfferingRepository.class);
         CourseEnrollmentRepository enrollments = org.mockito.Mockito.mock(CourseEnrollmentRepository.class);
         notifications = org.mockito.Mockito.mock(
                 com.studyflow.notification.application.port.NotificationStore.class);
@@ -69,6 +74,38 @@ class CourseMaterialLibraryServiceTest {
                 sourceLinks, offerings, enrollments,
                 storageProvider, converterProvider, org.mockito.Mockito.mock(TeacherResourceLibraryService.class), notifications,
                 Clock.fixed(Instant.parse("2026-10-15T00:00:00Z"), ZoneOffset.UTC));
+    }
+
+    @Test
+    void listsTeacherDocumentsWithBatchedPublicationAndOfferingQueries() {
+        UUID teacherId = UUID.randomUUID();
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        UUID offeringId = UUID.randomUUID();
+        Instant now = Instant.parse("2026-10-15T00:00:00Z");
+        CourseMaterialDocument first = new CourseMaterialDocument(firstId, teacherId,
+                "first.pdf", "First", "teacher/first", 100, 2, now);
+        CourseMaterialDocument second = new CourseMaterialDocument(secondId, teacherId,
+                "second.pdf", "Second", "teacher/second", 100, 2, now);
+        DocumentPublication publication = new DocumentPublication(UUID.randomUUID(), firstId,
+                offeringId, teacherId, now);
+        CourseOffering offering = new CourseOffering(offeringId, UUID.randomUUID(), UUID.randomUUID(),
+                teacherId, "CLASS-1", "Class One", null, null);
+        when(documents.findByOwnerIdAndDocumentScopeAndDeletedAtIsNullOrderByCreatedAtDesc(
+                teacherId, "COURSE_MATERIAL")).thenReturn(List.of(first, second));
+        when(publications.findByDocumentIdInAndStatus(any(), eq("PUBLISHED")))
+                .thenReturn(List.of(publication));
+        when(offerings.findAllById(any())).thenReturn(List.of(offering));
+
+        var result = service.listTeacher(teacherId);
+
+        assertEquals(List.of(firstId, secondId), result.stream().map(item -> item.id()).toList());
+        assertEquals("Class One", result.get(0).publishedOfferings().get(0).offeringName());
+        assertEquals(List.of(), result.get(1).publishedOfferings());
+        verify(publications).findByDocumentIdInAndStatus(any(), eq("PUBLISHED"));
+        verify(publications, never()).findByDocumentIdAndStatus(any(), any());
+        verify(offerings).findAllById(any());
+        verify(offerings, never()).findById(any());
     }
 
     /** Synthetic PDFs are saved in one transaction and linked before publication. */

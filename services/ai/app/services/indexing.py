@@ -28,6 +28,7 @@ class DocumentIndexWorker:
         overlap_characters: int = 200,
         embedding_batch_size: int = 32,
         max_vision_pages: int = 100,
+        vision_concurrency: int = 3,
         vision_timeout_seconds: float = 20.0,
         max_vision_context_characters: int = 400,
         max_vision_caption_characters: int = 4_000,
@@ -48,6 +49,7 @@ class DocumentIndexWorker:
             overlap_characters: Character overlap within the same page.
             embedding_batch_size: Maximum texts sent per provider request.
             max_vision_pages: Maximum visual pages sent to the provider per PDF.
+            vision_concurrency: Maximum simultaneous page-level Vision requests.
             vision_timeout_seconds: Maximum provider wait time per visual page.
             max_vision_context_characters: Maximum text context sent per visual page.
             max_vision_caption_characters: Maximum accepted visual caption length.
@@ -72,6 +74,8 @@ class DocumentIndexWorker:
             raise ValueError("embedding_batch_size must be between 1 and 256")
         if not 1 <= max_vision_pages <= 500:
             raise ValueError("max_vision_pages must be between 1 and 500")
+        if not 1 <= vision_concurrency <= 8:
+            raise ValueError("vision_concurrency must be between 1 and 8")
         if not 0.1 <= vision_timeout_seconds <= 120:
             raise ValueError("vision_timeout_seconds must be between 0.1 and 120")
         if not 1 <= max_vision_context_characters <= 4_000:
@@ -92,6 +96,7 @@ class DocumentIndexWorker:
         self._overlap_characters = overlap_characters
         self._embedding_batch_size = embedding_batch_size
         self._max_vision_pages = max_vision_pages
+        self._vision_concurrency = vision_concurrency
         self._vision_timeout_seconds = vision_timeout_seconds
         self._max_vision_context_characters = max_vision_context_characters
         self._max_vision_caption_characters = max_vision_caption_characters
@@ -126,6 +131,7 @@ class DocumentIndexWorker:
             max_bytes=self._max_pdf_bytes,
             vision_client=active_vision,
             max_vision_pages=self._max_vision_pages,
+            vision_concurrency=self._vision_concurrency,
             vision_timeout_seconds=self._vision_timeout_seconds,
             max_vision_context_characters=self._max_vision_context_characters,
             max_vision_caption_characters=self._max_vision_caption_characters,

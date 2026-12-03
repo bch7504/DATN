@@ -19,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -196,18 +198,34 @@ public class TeacherResourceLibraryService {
         }
     }
 
+    /** Args: owner ID and owned library. Input: active library with typed references.
+     * Output: library DTO with owner-scoped PDF metadata; missing references are omitted.
+     * Errors: persistence failure. */
     private TeacherResourceLibraryApi.Library response(UUID teacherId, TeacherResourceLibrary library) {
         Subject subject = library.getSubjectId() == null ? null : subjects.findById(library.getSubjectId()).orElse(null);
-        List<TeacherResourceLibraryApi.Item> itemResponses = items.findByLibraryIdOrderByAddedAtDesc(library.getId()).stream()
-                .map(item -> itemResponse(teacherId, item)).filter(java.util.Objects::nonNull).toList();
+        List<TeacherResourceLibraryItem> libraryItems = items.findByLibraryIdOrderByAddedAtDesc(library.getId());
+        Set<UUID> documentIds = libraryItems.stream()
+                .filter(item -> "DOCUMENT".equals(item.getItemType()))
+                .map(TeacherResourceLibraryItem::getItemId)
+                .collect(java.util.stream.Collectors.toSet());
+        Map<UUID, CourseMaterialDocument> byDocument = documentIds.isEmpty() ? Map.of()
+                : documents.findByIdInAndOwnerIdAndDocumentScopeAndDeletedAtIsNull(
+                        documentIds, teacherId, "COURSE_MATERIAL").stream()
+                .collect(java.util.stream.Collectors.toMap(CourseMaterialDocument::getId, value -> value));
+        List<TeacherResourceLibraryApi.Item> itemResponses = libraryItems.stream()
+                .map(item -> itemResponse(teacherId, item, byDocument))
+                .filter(java.util.Objects::nonNull).toList();
         return new TeacherResourceLibraryApi.Library(library.getId(), library.getName(), library.getLibraryType(),
                 library.getSubjectId(), subject == null ? null : subject.getCode(), subject == null ? null : subject.getName(),
                 itemResponses, library.getCreatedAt());
     }
 
-    private TeacherResourceLibraryApi.Item itemResponse(UUID teacherId, TeacherResourceLibraryItem item) {
+    /** Args: owner ID, typed reference and owner-scoped PDF map. Input: one library item.
+     * Output: DTO or null for a removed/foreign item. Errors: persistence failure for Quiz/Assignment. */
+    private TeacherResourceLibraryApi.Item itemResponse(UUID teacherId, TeacherResourceLibraryItem item,
+                                                         Map<UUID, CourseMaterialDocument> byDocument) {
         return switch (item.getItemType()) {
-            case "DOCUMENT" -> documents.findByIdAndOwnerIdAndDocumentScopeAndDeletedAtIsNull(item.getItemId(), teacherId, "COURSE_MATERIAL")
+            case "DOCUMENT" -> java.util.Optional.ofNullable(byDocument.get(item.getItemId()))
                     .map(value -> apiItem(item, value.getDisplayName(), value.getProcessingStatus())).orElse(null);
             case "QUIZ" -> quizzes.findOwned(teacherId, item.getItemId())
                     .map(value -> apiItem(item, value.title(), value.status())).orElse(null);

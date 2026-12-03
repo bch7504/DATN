@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import com.studyflow.academic.domain.Subject;
@@ -11,6 +12,7 @@ import com.studyflow.academic.domain.SubjectRepository;
 import com.studyflow.assignment.domain.CourseAssignmentRepository;
 import com.studyflow.common.exception.ApiException;
 import com.studyflow.document.domain.CourseMaterialDocument;
+import com.studyflow.document.api.TeacherResourceLibraryApi;
 import com.studyflow.document.domain.CourseMaterialDocumentRepository;
 import com.studyflow.document.domain.TeacherResourceLibrary;
 import com.studyflow.document.domain.TeacherResourceLibraryItem;
@@ -123,5 +125,35 @@ class TeacherResourceLibraryServiceTest {
 
         assertThat(result.id()).isEqualTo(LIBRARY_ID);
         verify(items).insertIgnore(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void listsMultipleDocumentsWithOneOwnerScopedLookup() {
+        UUID secondId = UUID.fromString("00000000-0000-0000-0000-000000000105");
+        TeacherResourceLibrary library = new TeacherResourceLibrary(LIBRARY_ID, TEACHER_ID, "Kho riêng", null, NOW);
+        TeacherResourceLibraryItem first = new TeacherResourceLibraryItem(UUID.randomUUID(), LIBRARY_ID,
+                "DOCUMENT", DOCUMENT_ID, NOW);
+        TeacherResourceLibraryItem second = new TeacherResourceLibraryItem(UUID.randomUUID(), LIBRARY_ID,
+                "DOCUMENT", secondId, NOW);
+        CourseMaterialDocument firstPdf = new CourseMaterialDocument(DOCUMENT_ID, TEACHER_ID,
+                "first.pdf", "First", "teacher/first", 100, 2, NOW);
+        CourseMaterialDocument secondPdf = new CourseMaterialDocument(secondId, TEACHER_ID,
+                "second.pdf", "Second", "teacher/second", 100, 2, NOW);
+        when(libraries.findByTeacherIdAndLibraryTypeAndDeletedAtIsNull(TEACHER_ID, "DEFAULT"))
+                .thenReturn(Optional.of(TeacherResourceLibrary.defaultLibrary(UUID.randomUUID(), TEACHER_ID, NOW)));
+        when(libraries.findByTeacherIdAndDeletedAtIsNullOrderByCreatedAtDesc(TEACHER_ID))
+                .thenReturn(List.of(library));
+        when(items.findByLibraryIdOrderByAddedAtDesc(LIBRARY_ID)).thenReturn(List.of(first, second));
+        when(documents.findByIdInAndOwnerIdAndDocumentScopeAndDeletedAtIsNull(
+                any(), org.mockito.ArgumentMatchers.eq(TEACHER_ID), org.mockito.ArgumentMatchers.eq("COURSE_MATERIAL")))
+                .thenReturn(List.of(firstPdf, secondPdf));
+
+        var result = service.list(TEACHER_ID);
+
+        assertThat(result.get(0).items()).extracting(TeacherResourceLibraryApi.Item::title)
+                .containsExactly("First", "Second");
+        verify(documents).findByIdInAndOwnerIdAndDocumentScopeAndDeletedAtIsNull(
+                any(), org.mockito.ArgumentMatchers.eq(TEACHER_ID), org.mockito.ArgumentMatchers.eq("COURSE_MATERIAL"));
+        verify(documents, never()).findByIdAndOwnerIdAndDocumentScopeAndDeletedAtIsNull(any(), any(), any());
     }
 }

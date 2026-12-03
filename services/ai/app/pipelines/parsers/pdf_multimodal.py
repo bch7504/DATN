@@ -3,6 +3,7 @@
 import asyncio
 import math
 import re
+from dataclasses import dataclass
 
 import pymupdf
 
@@ -14,6 +15,18 @@ from app.schemas.documents import ExtractedPage, ParsedPdf
 LATEX_PATTERN = re.compile(r"\$\$[^$]+\$\$|(?<!\$)\$[^$\n]+\$(?!\$)")
 
 
+@dataclass(frozen=True)
+class _PageDraft:
+    """Text-layer page metadata held until bounded Vision calls complete."""
+
+    page_number: int
+    text: str
+    tables: tuple[str, ...]
+    block_count: int
+    table_count: int
+    vision_status: str
+
+
 async def parse_pdf_multimodal(
     content: bytes,
     *,
@@ -23,6 +36,7 @@ async def parse_pdf_multimodal(
     vision_client: VisionCaptionClient | None = None,
     min_image_dimension: int = 100,
     max_vision_pages: int = 100,
+    vision_concurrency: int = 3,
     vision_timeout_seconds: float = 20.0,
     max_vision_context_characters: int = 400,
     max_vision_caption_characters: int = 4_000,
@@ -41,6 +55,7 @@ async def parse_pdf_multimodal(
         vision_client: Optional Vision LLM client to describe diagrams/schematics.
         min_image_dimension: Minimum pixel width/height to filter out small icons.
         max_vision_pages: Maximum page-level Vision calls for one document.
+        vision_concurrency: Maximum simultaneous Vision requests, from 1 to 8.
         vision_timeout_seconds: Maximum provider wait time for one visual page.
         max_vision_context_characters: Maximum text-layer context sent with one image.
         max_vision_caption_characters: Maximum accepted provider caption length.
@@ -76,6 +91,8 @@ async def parse_pdf_multimodal(
         raise ValueError("render_scale must be between 0.5 and 3.0")
     if not 0.1 <= vision_timeout_seconds <= 120:
         raise ValueError("vision_timeout_seconds must be between 0.1 and 120")
+    if not 1 <= vision_concurrency <= 8:
+        raise ValueError("vision_concurrency must be between 1 and 8")
     if not content:
         raise PdfProcessingError(code="PDF_EMPTY", message="PDF file is empty")
     if len(content) > max_bytes:
@@ -89,6 +106,7 @@ async def parse_pdf_multimodal(
             message="File is not a valid PDF",
         )
 
+    vision_tasks: dict[int, asyncio.Task[tuple[str, str | None]]] = {}
     try:
         doc = pymupdf.open(stream=content, filetype="pdf")
     except Exception as error:
@@ -113,10 +131,11 @@ async def parse_pdf_multimodal(
                 message=f"PDF contains {page_count} pages, exceeding the limit of {max_pages}",
             )
 
-        extracted_pages: list[ExtractedPage] = []
-        cumulative_characters = 0
+        page_drafts: list[_PageDraft] = []
+        base_characters = 0
         vision_page_count = 0
         text_layer_page_count = 0
+        vision_semaphore = asyncio.Semaphore(vision_concurrency)
 
         for page_index in range(page_count):
             page = doc[page_index]
@@ -136,7 +155,6 @@ async def parse_pdf_multimodal(
             # Render at most once per visual page. This also covers vector diagrams, which
             # are not returned by page.get_images(), and avoids one provider call per tiny
             # image fragment in exported lecture PDFs.
-            visual_captions: list[str] = []
             has_visual_content = _has_visual_content(page, min_image_dimension=min_image_dimension)
             vision_status = "NOT_VISUAL"
             if has_visual_content and vision_client is None:
@@ -144,49 +162,49 @@ async def parse_pdf_multimodal(
             elif has_visual_content and vision_client is not None:
                 vision_page_count += 1
                 if vision_page_count > max_vision_pages:
+                    if vision_tasks:
+                        await asyncio.gather(*vision_tasks.values())
                     raise PdfProcessingError(
                         code="PDF_VISION_PAGE_LIMIT",
                         message="PDF exceeds the configured visual page limit",
                     )
-                try:
-                    image_bytes = _render_page_png(
-                        page,
+                vision_status = "PENDING"
+                vision_tasks[page_number] = asyncio.create_task(
+                    _caption_visual_page(
+                        doc=doc,
+                        page_index=page_index,
+                        context=clean_text[:max_vision_context_characters],
+                        vision_client=vision_client,
+                        semaphore=vision_semaphore,
+                        timeout_seconds=vision_timeout_seconds,
+                        max_caption_characters=max_vision_caption_characters,
                         render_scale=render_scale,
                         max_render_pixels=max_render_pixels,
                     )
-                    caption = await asyncio.wait_for(
-                        vision_client.describe_image(
-                            image_bytes=image_bytes,
-                            mime_type="image/png",
-                            context=clean_text[:max_vision_context_characters],
-                        ),
-                        timeout=vision_timeout_seconds,
-                    )
-                    normalized_caption = caption.strip()
-                    if (
-                        not normalized_caption
-                        or len(normalized_caption) > max_vision_caption_characters
-                    ):
-                        vision_status = "FAILED"
-                    else:
-                        visual_captions.append(
-                            f"[Sơ đồ/Hình ảnh trang {page_number}]:\n{normalized_caption}"
-                        )
-                        vision_status = "CAPTIONED"
-                except Exception:
-                    # Vision is enrichment only: keep the authorized text layer and continue.
-                    vision_status = "FAILED"
+                )
 
-            # 3. Combine text layer and visual captions
-            page_parts: list[str] = []
-            if clean_text:
-                page_parts.append(clean_text)
-            if layout.tables:
-                page_parts.extend(layout.tables)
-            if visual_captions:
-                page_parts.extend(visual_captions)
+            base_parts = [clean_text, *layout.tables]
+            base_characters += len("\n\n".join(part for part in base_parts if part).strip())
+            if base_characters > max_text_characters:
+                raise PdfProcessingError(
+                    code="PDF_TEXT_TOO_LARGE",
+                    message="PDF exceeds maximum allowed extracted text length",
+                )
+            page_drafts.append(_PageDraft(page_number, clean_text, layout.tables,
+                                           layout.block_count, layout.table_count, vision_status))
 
-            full_page_text = "\n\n".join(page_parts).strip()
+        task_results = await asyncio.gather(*vision_tasks.values()) if vision_tasks else []
+        vision_results = dict(zip(vision_tasks, task_results, strict=True))
+        extracted_pages: list[ExtractedPage] = []
+        cumulative_characters = 0
+        for draft in page_drafts:
+            vision_status, caption = vision_results.get(
+                draft.page_number, (draft.vision_status, None)
+            )
+            page_parts = [draft.text, *draft.tables]
+            if caption is not None:
+                page_parts.append(f"[Sơ đồ/Hình ảnh trang {draft.page_number}]:\n{caption}")
+            full_page_text = "\n\n".join(part for part in page_parts if part).strip()
             if full_page_text:
                 cumulative_characters += len(full_page_text)
                 if cumulative_characters > max_text_characters:
@@ -196,11 +214,11 @@ async def parse_pdf_multimodal(
                     )
                 extracted_pages.append(
                     ExtractedPage(
-                        page_number=page_number,
+                        page_number=draft.page_number,
                         text=full_page_text,
-                        layout_block_count=layout.block_count,
-                        table_count=layout.table_count,
-                        vision_caption_count=len(visual_captions),
+                        layout_block_count=draft.block_count,
+                        table_count=draft.table_count,
+                        vision_caption_count=int(caption is not None),
                         vision_status=vision_status,
                         contains_latex=bool(LATEX_PATTERN.search(full_page_text)),
                     )
@@ -223,7 +241,56 @@ async def parse_pdf_multimodal(
         return ParsedPdf(page_count=page_count, pages=tuple(extracted_pages))
 
     finally:
+        for task in vision_tasks.values():
+            if not task.done():
+                task.cancel()
+        if vision_tasks:
+            await asyncio.gather(*vision_tasks.values(), return_exceptions=True)
         doc.close()
+
+
+async def _caption_visual_page(
+    *,
+    doc: pymupdf.Document,
+    page_index: int,
+    context: str,
+    vision_client: VisionCaptionClient,
+    semaphore: asyncio.Semaphore,
+    timeout_seconds: float,
+    max_caption_characters: int,
+    render_scale: float,
+    max_render_pixels: int,
+) -> tuple[str, str | None]:
+    """Describe one authorized page under the shared bounded provider slot.
+
+    Args:
+        doc: Open PDF owned by the parser; page_index: zero-based page number.
+        context: bounded text-layer context; vision_client: configured provider.
+        semaphore: request concurrency bound; timeout_seconds: per-page timeout.
+        max_caption_characters: accepted caption limit; render_scale: preferred raster scale.
+        max_render_pixels: hard raster pixel limit.
+    Returns:
+        CAPTIONED and caption, or FAILED and None; no document content is logged.
+    Raises:
+        asyncio.CancelledError when the parent parse is cancelled.
+    """
+    async with semaphore:
+        try:
+            image_bytes = _render_page_png(
+                doc[page_index], render_scale=render_scale, max_render_pixels=max_render_pixels
+            )
+            caption = await asyncio.wait_for(
+                vision_client.describe_image(
+                    image_bytes=image_bytes, mime_type="image/png", context=context
+                ), timeout=timeout_seconds
+            )
+            normalized = caption.strip()
+            if not normalized or len(normalized) > max_caption_characters:
+                return "FAILED", None
+            return "CAPTIONED", normalized
+        except Exception:
+            # Vision enriches the required text layer; provider failures leave that layer intact.
+            return "FAILED", None
 
 
 def _has_visual_content(page: pymupdf.Page, *, min_image_dimension: int) -> bool:

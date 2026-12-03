@@ -1,5 +1,6 @@
 package com.studyflow.document.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +19,10 @@ public interface CourseMaterialDocumentRepository extends JpaRepository<CourseMa
             UUID ownerId,
             String documentScope
     );
+    /** Args: IDs, owner ID and document scope. Input: owner-scoped active PDFs.
+     * Output: matching non-deleted documents; empty when none. Errors: persistence failure. */
+    List<CourseMaterialDocument> findByIdInAndOwnerIdAndDocumentScopeAndDeletedAtIsNull(
+            Collection<UUID> ids, UUID ownerId, String documentScope);
     boolean existsByOwnerIdAndDocumentScopeAndSha256AndDeletedAtIsNull(
             UUID ownerId,
             String documentScope,

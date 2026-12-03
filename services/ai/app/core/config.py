@@ -64,6 +64,12 @@ class Settings(BaseSettings):
         le=500,
         validation_alias="AI_VISION_MAX_PAGES_PER_DOCUMENT",
     )
+    ai_vision_concurrency: int = Field(
+        default=3,
+        ge=1,
+        le=8,
+        validation_alias="AI_VISION_CONCURRENCY",
+    )
     ai_vision_timeout_seconds: float = Field(
         default=20.0,
         ge=0.1,

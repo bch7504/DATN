@@ -8,17 +8,16 @@ import type { CourseMaterialType, TeacherResourceLibrary } from "@/types/materia
 import { ErrorAlert } from "@/components/ui/error-states";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 
-/** Uploads a private Teacher PDF/PPTX and optionally files it in one owned library. */
+/** Args: none. Input: authenticated Teacher and one owned library. Output: React.JSX.Element for filename-based PDF/PPTX upload. Errors: validation/API failures appear inline. */
 export default function TeacherPrivateDocumentUploadPage(): React.JSX.Element {
   const router = useRouter();
   const [libraries, setLibraries] = useState<TeacherResourceLibrary[]>([]);
   const [libraryId, setLibraryId] = useState("");
-  const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [supportingFiles, setSupportingFiles] = useState<File[]>([]);
   const [materialType, setMaterialType] = useState<CourseMaterialType>("SLIDE_PDF");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileTitle = file?.name.replace(/\.pptx$/i, ".pdf").trim() ?? "";
 
   useEffect(() => {
     teacherLibraryApi.list().then((items) => {
@@ -29,8 +28,8 @@ export default function TeacherPrivateDocumentUploadPage(): React.JSX.Element {
     }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Không tải được danh sách kho."));
   }, []);
 
-  /** Args: form event. Input: primary PDF/PPTX with 0–10 supporting PDFs, <=20 MiB total and owned library.
-   * Output: uploads the private bundle then navigates to its library. Errors: validation/API errors shown inline. */
+  /** Args: event (required FormEvent<HTMLFormElement>). Input: one PDF/PPTX <=20 MiB, an owned library, and its normalized filename as title (1..200 characters).
+   * Output: Promise<void>; uploads the private document through Java then navigates to its library. Errors: validation/API errors shown inline. */
   async function upload(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!libraryId) {
@@ -42,9 +41,13 @@ export default function TeacherPrivateDocumentUploadPage(): React.JSX.Element {
       setError("Hãy chọn một tệp PDF hoặc PPTX không rỗng, tối đa 20 MB.");
       return;
     }
+    if (!fileTitle || fileTitle.length > 200) {
+      setError("Tên tệp sau khi chuyển sang PDF phải dài từ 1 đến 200 ký tự. Hãy đổi tên tệp trên máy rồi chọn lại.");
+      return;
+    }
     setBusy(true); setError(null);
     try {
-      await teacherDocApi.uploadDocument(file, title.trim(), materialType, libraryId || undefined, supportingFiles);
+      await teacherDocApi.uploadDocument(file, fileTitle, materialType, libraryId || undefined);
       router.replace(libraryId ? `/teacher/documents/libraries/${encodeURIComponent(libraryId)}` : "/teacher/documents");
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : "Tải tài liệu thất bại.");
@@ -57,14 +60,11 @@ export default function TeacherPrivateDocumentUploadPage(): React.JSX.Element {
     {error && <ErrorAlert message={error} />}
     <form onSubmit={(event) => void upload(event)} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <label className="block text-sm font-semibold">Kho giảng viên<select value={libraryId} onChange={(event) => setLibraryId(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-normal"><option value="">Tài liệu tải lên (mặc định)</option>{libraries.map((item) => <option key={item.id} value={item.id}>{item.name}{item.libraryType === "DEFAULT" ? " · Mặc định" : item.subjectName ? ` · ${item.subjectName}` : ""}</option>)}</select></label>
-      <label className="block text-sm font-semibold">Tiêu đề<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" /></label>
-      <label className="block text-sm font-semibold">Loại tài liệu<select value={materialType} onChange={(event) => { setMaterialType(event.target.value as CourseMaterialType); setSupportingFiles([]); }} className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-normal"><option value="SLIDE_PDF">Slide PDF — nguồn chính của AI Tutor</option><option value="REFERENCE_PDF">Tài liệu tham khảo — chỉ tải xuống</option></select></label>
-      <FileDropzone label="Tài liệu chính — PDF hoặc PPTX" hint="Chọn 1 tệp PDF có lớp văn bản hoặc PPTX, tối đa 20 MB."
+      <label className="block text-sm font-semibold">Loại tài liệu<select value={materialType} onChange={(event) => setMaterialType(event.target.value as CourseMaterialType)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-normal"><option value="SLIDE_PDF">Slide PDF — nguồn chính của AI Tutor</option><option value="REFERENCE_PDF">Tài liệu tham khảo — chỉ tải xuống</option></select></label>
+      <FileDropzone label="Tài liệu — PDF hoặc PPTX" hint="Chọn 1 tệp PDF có lớp văn bản hoặc PPTX, tối đa 20 MB."
         accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx"
         extensions={[".pdf", ".pptx"]} files={file ? [file] : []} onChange={(items) => setFile(items[0] ?? null)} disabled={busy} />
-      {materialType === "SLIDE_PDF" && <FileDropzone label="Giáo trình/tài liệu hỗ trợ đính kèm (không bắt buộc)"
-        hint="Chọn tối đa 10 PDF có lớp văn bản. Tổng slide và giáo trình tối đa 20 MB. Khi công bố slide, giáo trình đi kèm được công bố vào cùng lớp để AI Tutor giải thích thêm."
-        accept="application/pdf,.pdf" extensions={[".pdf"]} files={supportingFiles} onChange={setSupportingFiles} maxFiles={10} disabled={busy} />}
+      {file && <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">Tên tài liệu sẽ dùng tên tệp PDF: <strong className="break-all text-slate-900">{fileTitle}</strong></p>}
       <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">Nếu chọn PPTX: tải lên → chuyển PDF tự động → kiểm tra lớp văn bản → lưu vào kho đã chọn. Hệ thống không giữ tệp PPTX gốc.</p>
       <div className="flex justify-end gap-2"><Link href="/teacher/documents" className="rounded-xl border border-slate-300 px-4 py-2 text-sm">Hủy</Link><button disabled={busy} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? "Đang tải và xử lý..." : "Tải lên và thêm vào kho"}</button></div>
     </form>

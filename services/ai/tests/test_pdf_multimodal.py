@@ -54,6 +54,33 @@ class RecordingVisionClient:
         return self.caption
 
 
+class ConcurrentVisionClient:
+    """Measure bounded provider overlap using only synthetic page context."""
+
+    def __init__(self) -> None:
+        """Args: none. Returns: empty counters. Raises: none."""
+        self.active = 0
+        self.peak = 0
+        self.calls = 0
+
+    async def describe_image(
+        self, *, image_bytes: bytes, mime_type: str = "image/png", context: str = ""
+    ) -> str:
+        """Args: rendered synthetic PNG, MIME and page context. Returns: page caption.
+
+        Raises: assertion failure for invalid synthetic input. Side effect: records overlap.
+        """
+        assert image_bytes.startswith(b"\x89PNG") and mime_type == "image/png"
+        self.active += 1
+        self.calls += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await asyncio.sleep(0.02 if context.endswith("1") else 0.005)
+            return f"Caption {context}"
+        finally:
+            self.active -= 1
+
+
 def _vector_pdf(*, pages: int = 1) -> bytes:
     """Build a text-layer PDF whose diagrams are vectors, not embedded images."""
 
@@ -113,6 +140,29 @@ async def test_vector_page_is_rendered_once_for_vision() -> None:
     assert context == "Trang vector 1"
     assert "Sơ đồ tổng hợp" in parsed.pages[0].text
     assert parsed.pages[0].vision_status == "CAPTIONED"
+
+
+@pytest.mark.anyio
+async def test_visual_pages_overlap_with_a_bound_and_keep_page_order() -> None:
+    """Multiple synthetic visual slides finish in source order with at most two calls in flight."""
+    client = ConcurrentVisionClient()
+    parsed = await parse_pdf_multimodal(
+        _vector_pdf(pages=4), vision_client=client, vision_concurrency=2
+    )
+
+    assert client.calls == 4
+    assert client.peak == 2
+    assert [page.page_number for page in parsed.pages] == [1, 2, 3, 4]
+    assert [page.vision_status for page in parsed.pages] == ["CAPTIONED"] * 4
+    for number, page in enumerate(parsed.pages, 1):
+        assert f"Caption Trang vector {number}" in page.text
+
+
+@pytest.mark.anyio
+async def test_rejects_unbounded_vision_concurrency() -> None:
+    """The provider concurrency limit is enforced before parsing any PDF pages."""
+    with pytest.raises(ValueError, match="vision_concurrency"):
+        await parse_pdf_multimodal(_vector_pdf(), vision_concurrency=9)
 
 
 @pytest.mark.anyio

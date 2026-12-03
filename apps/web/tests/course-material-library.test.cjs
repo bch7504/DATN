@@ -25,7 +25,7 @@ test("Course Material library uses persisted Java files without fixtures", async
     assert.doesNotMatch(client, /demoTeacherDocs|DEMO_MATERIAL_PAGES|demoPageNotes/);
   });
 
-  await t.test("Teacher libraries bulk-publish while support is attached only at upload", () => {
+  await t.test("Teacher libraries bulk-publish while upload accepts one file", () => {
     assert.match(teacherPage, /Kho chung của giảng viên/);
     assert.match(teacherPage, /Tài liệu tải lên/);
     assert.match(teacherPage, /teacher\/documents\/libraries\//);
@@ -39,8 +39,7 @@ test("Course Material library uses persisted Java files without fixtures", async
     assert.match(teacherPage, /teacherDocApi\.publishDocument\(document\.id, Array\.from\(publicationIds\)\)/);
     assert.doesNotMatch(teacherPage, /setTutorSources|getTutorSources|sourceEditor|<dialog/);
     assert.doesNotMatch(client, /setTutorSources/);
-    assert.match(teacherUpload, /supportingFiles/);
-    assert.match(teacherUpload, /accept="application\/pdf,\.pdf" extensions=\{\["\.pdf"\]\}/);
+    assert.doesNotMatch(teacherUpload, /supportingFiles/);
     assert.doesNotMatch(teacherUpload, /option value="SUPPORTING_PDF"/);
     assert.match(teacherPage, /Thêm vào lớp/);
     assert.match(teacherPage, /Mở kho giảng viên/);

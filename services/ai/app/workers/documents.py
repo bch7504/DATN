@@ -92,6 +92,7 @@ async def run_worker(*, once: bool, poll_seconds: float | None = None) -> None:
                                 embedding_model=settings.openrouter_embedding_model,
                                 embedding_dimensions=settings.embedding_dimensions,
                                 max_vision_pages=settings.ai_vision_max_pages_per_document,
+                                vision_concurrency=settings.ai_vision_concurrency,
                                 vision_timeout_seconds=settings.ai_vision_timeout_seconds,
                                 max_vision_context_characters=(
                                     settings.ai_vision_max_context_characters

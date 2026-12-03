@@ -85,6 +85,7 @@ Chỉ chạy `health` cần `INTERNAL_SERVICE_TOKEN`. Các luồng AI đầy đ�
 | `AI_VISION_MODEL` | Model OpenRouter nhận ảnh; mặc định `openai/gpt-5.6-luna` |
 | `AI_ENABLE_IMAGE_EXTRACTION` | Bật/tắt enrichment ảnh; mặc định `true` |
 | `AI_VISION_MAX_PAGES_PER_DOCUMENT` | Số trang Vision tối đa mỗi PDF; mặc định 100 |
+| `AI_VISION_CONCURRENCY` | Số trang gọi Vision đồng thời trong một PDF, 1–8; mặc định 3 để giảm thời gian chờ nhưng vẫn giới hạn tải |
 | `AI_VISION_TIMEOUT_SECONDS` | Timeout từng trang Vision; mặc định 20 giây |
 | `AI_VISION_MAX_CONTEXT_CHARACTERS` | Text context tối đa gửi kèm một trang; mặc định 400 ký tự |
 | `AI_VISION_MAX_CAPTION_CHARACTERS` | Caption tối đa được đưa vào index; mặc định 4.000 ký tự |
