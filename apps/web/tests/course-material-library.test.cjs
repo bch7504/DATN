@@ -21,7 +21,8 @@ test("Course Material library uses persisted Java files without fixtures", async
     assert.match(client, /publishDocument\([\s\S]*?await apiFetch<void>\(`\/teacher\/documents\/\$\{documentId\}\/publications`/);
     assert.match(client, /revokePublication\([\s\S]*?\/teacher\/documents\/\$\{documentId\}\/publications\?offeringId=/);
     assert.match(teacherUpload, /teacherDocApi\.uploadDocument/);
-    assert.match(teacherPublication, /teacherDocApi\.publishDocument/);
+    assert.match(teacherPublication, /redirect\(/);
+    assert.doesNotMatch(teacherPublication, /teacherDocApi\.publishDocument/);
     assert.match(teacherPage, /getDocumentDownloadUrl/);
     assert.doesNotMatch(client, /demoTeacherDocs|DEMO_MATERIAL_PAGES|demoPageNotes/);
   });
@@ -79,7 +80,7 @@ test("Course Material library uses persisted Java files without fixtures", async
 
   await t.test("Frontend delegates authorization and publication to Java without directly reading backend implementation", () => {
     assert.match(teacherUpload, /accept="application\/pdf,\.pdf,application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation,\.pptx"/);
-    assert.match(teacherPublication, /teacherApi\.getOfferings\(\)/);
+    assert.match(teacherPage, /teacherApi\.getOfferings\(\)/);
     assert.match(studentPage, /studentApi\.getOfferings\(\)/);
     assert.doesNotMatch(`${teacherUpload}\n${teacherPublication}\n${studentPage}`, /services\/backend|pgvector|postgresql:\/\//);
   });

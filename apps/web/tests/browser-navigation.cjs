@@ -24,6 +24,8 @@ const loadingPerformanceOnly = process.argv.includes("--loading-performance-only
 const slideTutorOnly = process.argv.includes("--slide-tutor-only");
 const slideAnnotationsOnly = process.argv.includes("--slide-annotations-only");
 const teacherUploadOnly = process.argv.includes("--teacher-upload-only");
+const classLibraryOnly = process.argv.includes("--class-library-only");
+const classLibraryWrites = [];
 const slideSelectionOnly = process.argv.includes("--slide-selection-only");
 let holdSelectionText = true;
 const heldSelectionText = [];
@@ -42,6 +44,7 @@ let holdTutorHistory=true;
 const heldTutorHistoryRequests=[];
 const heldTutorAnswerRequests=[];
 const tutorQuestionRequests=[];
+const pageNoteFixtures=new Map();
 let rejectTutorQuestion=false;
 const deMorganAnswer='Định lý De Morgan gồm hai quy tắc:\n\n1. Phủ định của một tích logic:\n$$\\overline{A\\cdot B}=\\overline{A}+\\overline{B}$$\n\n2. Phủ định của một tổng logic:\n$$\\overline{A+B}=\\overline{A}\\cdot\\overline{B}$$\n\nĐổi **AND thành OR** và **OR thành AND**. 【chunk:15】';
 const tutorReply={conversationId:'tutor-conversation',status:'ANSWERED',answer:deMorganAnswer,citations:[{documentId:'doc1',pageNumber:1,sourceRole:'SLIDE',excerpt:'Synthetic Boolean algebra evidence'}]};
@@ -122,7 +125,7 @@ function fixture(endpoint, method, body) {
   if (endpoint === "/student/daily-goal") return {date:"2030-01-07",targetPages:8,actualPages:0,pagesPercentage:0,targetQuizQuestions:10,actualQuizQuestions:0,quizPercentage:0,targetTasks:2,actualTasks:0,tasksPercentage:0,isCompleted:false};
   if (endpoint === "/student/streak") return {currentStreak:0,longestStreak:0,lastActiveDate:null,weeklyActivity:[]};
   if (endpoint.endsWith("/enrollments") || endpoint === "/student/course-enrollments") return page([{ id: "enr1", courseOfferingId: "off1", offeringId: "off1", studentId: "user1", studentName: "Fixture student", studentEmail: "student@example.test", status: "APPROVED", requestedAt: timestamp }]);
-  if (endpoint === "/teacher/resource-libraries") return [{ id: "library1", name: "Tài liệu tải lên", libraryType: "DEFAULT", subjectId: null, subjectCode: null, subjectName: null, items: [], createdAt: timestamp }];
+  if (endpoint === "/teacher/resource-libraries") return [{ id: "library1", name: "Tài liệu tải lên", libraryType: "DEFAULT", subjectId: null, subjectCode: null, subjectName: null, items: classLibraryOnly ? [{id:'library-item',itemId:document.id,itemType:'DOCUMENT',title:document.fileName,status:'READY',addedAt:timestamp}] : [], createdAt: timestamp }];
   if (endpoint === "/teacher/documents" && method === "POST") return document;
   if (endpoint === "/teacher/documents" || endpoint === "/student/materials" || endpoint.endsWith("/materials")) return page([document]);
   if (/^\/student\/materials\/doc1\/slides\/\d+\/text-layer$/.test(endpoint)) return {pageNumber:Number(endpoint.split('/')[5]),pageWidth:800,pageHeight:600,items:slideSelectionOnly?selectionTextLayer.items:[]};
@@ -132,7 +135,11 @@ function fixture(endpoint, method, body) {
     if(method==='PUT') { const next={...current,...body,revision:current.revision+1,updatedAt:timestamp}; savedAnnotations.set(pageNumber,next); return next; }
     return current;
   }
-  if (/^\/student\/materials\/doc1\/pages\/\d+\/note$/.test(endpoint)) return {documentId:'doc1',pageNumber:1,content:'',updatedAt:null};
+  if (/^\/student\/materials\/doc1\/pages\/\d+\/note$/.test(endpoint)) {
+    const pageNumber=Number(endpoint.split('/')[5]);
+    if(method==='PUT') pageNoteFixtures.set(pageNumber,{documentId:'doc1',pageNumber,content:body.content,updatedAt:timestamp});
+    return pageNoteFixtures.get(pageNumber) ?? {documentId:'doc1',pageNumber,content:'',updatedAt:null};
+  }
   if (endpoint === '/student/materials/doc1/tutor/history') return tutorHistoryFixture;
   if (endpoint === "/personal-documents") return page(personalAiOnly || quizGenerationOnly ? personalDocuments : [{ ...document, status: "READY" }]);
   if (endpoint === "/student/chat/conversations") {
@@ -141,7 +148,13 @@ function fixture(endpoint, method, body) {
   }
   if (endpoint === "/student/chat/conversations/conversation1") return personalConversation;
   if (endpoint === "/student/chat/conversations/conversation1/messages") return richAnswer;
-  if (endpoint.includes("/publications")) return null;
+  if (endpoint.includes("/publications")) {
+    if(classLibraryOnly && ['POST','DELETE'].includes(method)) {
+      classLibraryWrites.push({method,body});
+      document.publishedOfferings=method==='DELETE'?[]:body.courseOfferingIds.map(id=>({offeringId:id,offeringCode:offering.code,offeringName:offering.name,publishedAt:timestamp}));
+    }
+    return null;
+  }
   if (endpoint === "/teacher/course-offerings/off1/assignments") {
     if (method === "POST") { const record = { ...assignment, ...body, id: "a2" }; assignments.push(record); return record; }
     return assignments;
@@ -223,6 +236,17 @@ async function visit(pathname, actor = role) {
 }
 /** @param {string} selector CSS selector. @returns {Promise<void>} Clicks after render. @throws {Error} Missing element. */
 async function click(selector) { await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`); await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`); }
+
+/** Args: enabled fixture control selector. Input: rendered browser layout. Output: Promise<void>;
+ * scrolls into view and uses actual pointer dispatch, checking hit testing instead of bypassing overlays.
+ * Errors: disabled/covered controls and browser failures fail the synthetic test. */
+async function pointerClick(selector) {
+  await waitFor(`!!document.querySelector(${JSON.stringify(selector)}) && !document.querySelector(${JSON.stringify(selector)}).disabled`);
+  const point=await evaluate(`(() => { const node=document.querySelector(${JSON.stringify(selector)});node.scrollIntoView({block:'center'});const r=node.getBoundingClientRect();const x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,hit:node.contains(document.elementFromPoint(x,y))};})()`);
+  assert.ok(point.hit,`Control is covered: ${selector}`);
+  await command('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+  await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
+}
 /** @param {string} selector CSS selector. @param {string} value Controlled field value. @returns {Promise<void>} Dispatches a React-compatible input event. @throws {Error} Missing field. */
 async function fill(selector, value) {
   await waitFor(`!!document.querySelector(${JSON.stringify(selector)})`);
@@ -657,11 +681,18 @@ async function runSlideTutorFlow() {
   await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   await visit('/materials/doc1/viewer','STUDENT');
   await waitFor("!!document.querySelector('aside[aria-label=\"AI Tutor theo slide\"]')");
+  const noteSelector='section[aria-label="Ghi chú trang 1"]';
+  await waitFor(`!!document.querySelector('${noteSelector} textarea')`);
+  assert.equal(await evaluate(`document.querySelector('${noteSelector} button:last-child').disabled`),true,'Unchanged note must not be saved');
+  await fill(`${noteSelector} textarea`,'Synthetic saved note');
+  await pointerClick(`${noteSelector} div:last-child button`);
+  await waitFor(`document.querySelector('${noteSelector} textarea').value==='Synthetic saved note' && document.querySelector('${noteSelector} div:last-child button').disabled`);
+  assert.equal(pageNoteFixtures.get(1)?.content,'Synthetic saved note');
   await click('aside[aria-label="AI Tutor theo slide"] button[aria-expanded]');
   await waitFor("document.body.innerText.includes('Đang tải lịch sử AI Tutor')");
   const asked='Định lý De Morgan là gì?';
   await fill('#tutor-question',asked);
-  await evaluate("document.querySelector('#tutor-question').closest('form').requestSubmit()");
+  await pointerClick('aside[aria-label="AI Tutor theo slide"] button[type="submit"]');
   await waitFor("!!document.querySelector('[data-testid=\"tutor-question\"]') && document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('AI Tutor đang trả lời theo trang 1')");
   assert.equal(await evaluate("document.querySelector('#tutor-question').value"),'');
   assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Đặt câu hỏi về slide đang xem')"),false);
@@ -694,12 +725,13 @@ async function runSlideTutorFlow() {
   assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Đặt câu hỏi về slide đang xem')"),false);
   await command('Page.reload');
   await waitFor("!!document.querySelector('aside[aria-label=\"AI Tutor theo slide\"]')");
+  await waitFor("document.querySelector('section[aria-label=\"Ghi chú trang 1\"] textarea')?.value==='Synthetic saved note'");
   await click('aside[aria-label="AI Tutor theo slide"] button[aria-expanded]');
   await waitFor("document.querySelectorAll('[data-testid=\"tutor-answer\"] .katex-display').length===2");
   assert.equal(await evaluate("document.querySelectorAll('[data-testid=\"tutor-question\"]').length"),1);
   assert.equal(await evaluate("document.querySelector('[data-testid=\"tutor-scroll-region\"]').textContent.includes('Đặt câu hỏi về slide đang xem')"),false);
   assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
-  console.log('PASS Slide Tutor: immediate pending question, hidden intro, delayed history retained, captured page, De Morgan math, failure and reload');
+  console.log('PASS actual pointer Send/Save, persisted page note, Tutor pending/history, captured page, De Morgan math, failure and reload');
 }
 
 /** Args: none. Input: synthetic slide and versioned private annotation API.
@@ -830,6 +862,81 @@ async function runQuizGenerationFlow() {
   console.log('PASS Quiz pending/cancel/retry keys, error recovery, hidden sources, per-question answer/reason toggle and fixed desktop/mobile frames');
 }
 
+/** Args: none. Input: synthetic owned class/library and intercepted publication API.
+ * Returns: Promise<void>; verifies canonical/legacy routes, Back/reload, clean class cards, add/remove and labels for three roles.
+ * Errors: assertion or browser/API mismatch fails CLI; never changes actual class publications. */
+async function runClassLibraryFlow() {
+  document.title=document.fileName;
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await visit('/teacher/course-offerings/off1','TEACHER');
+  await waitFor("document.querySelector('nav[aria-label=\"Đường dẫn trang\"]')?.textContent.includes('Lớp FIX101')");
+  assert.equal(await evaluate("!!document.querySelector('main a[href=\"/teacher/course-offerings\"]')"),false,'Use only the top Back control in the class workspace');
+  await click('a[href="/teacher/course-offerings/off1/materials"]');
+  await waitFor("location.pathname==='/teacher/course-offerings/off1/materials' && document.querySelector('h1')?.textContent==='Kho tài liệu lớp' && document.body.innerText.includes('fixture.pdf')");
+  assert.equal(await evaluate("document.querySelector('h1').nextElementSibling.textContent.trim()"),'Lớp FIX101 · Fixture course','Class header must distinguish the specific class by code and name');
+  assert.equal(await evaluate("document.querySelector('a[href=\"/teacher/course-offerings\"]').getAttribute('aria-current')"),'page');
+  assert.equal(await evaluate("document.querySelector('a[href=\"/teacher/documents\"]').getAttribute('aria-current')"),null);
+  assert.equal(await evaluate("/Quản lý công bố|Đã công bố cho lớp|Khu vực giảng viên|tài liệu trong lớp/.test(document.body.innerText)"),false);
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Danh sách lớp')"),false);
+  assert.match(await evaluate("document.querySelector('nav[aria-label=\"Đường dẫn trang\"]').textContent"),/Lớp học phần.*Lớp FIX101.*Kho tài liệu lớp/);
+  assert.equal(classLibraryWrites.length,0);
+  await click('button[aria-label="Quay lại trang trước"]');
+  await waitFor("location.pathname==='/teacher/course-offerings/off1'");
+  await command('Page.navigate',{url:origin+'/teacher/documents/off1'});
+  await waitFor("location.pathname==='/teacher/course-offerings/off1/materials' && !!document.querySelector('h1')");
+  await command('Page.reload');
+  await waitFor("document.querySelector('h1')?.textContent==='Kho tài liệu lớp' && document.body.innerText.includes('fixture.pdf')");
+  for(const suffix of ['', '?offeringId=off1&offeringId=other']) {
+    await command('Page.navigate',{url:origin+'/teacher/documents/publications/doc1'+suffix});
+    await waitFor("location.pathname==='/teacher/documents' && document.querySelector('h1')?.textContent==='Kho tài liệu'");
+  }
+  await command('Page.navigate',{url:origin+'/teacher/documents/publications/doc1?offeringId=off1'});
+  await waitFor("location.pathname==='/teacher/course-offerings/off1/materials' && document.body.innerText.includes('fixture.pdf')");
+  assert.equal(classLibraryWrites.length,0,'Legacy publication routes must only navigate');
+  await evaluate("window.confirm=()=>true;[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Gỡ khỏi lớp')).click()");
+  await waitFor("!document.body.innerText.includes('fixture.pdf') && document.body.innerText.toLowerCase().includes('chưa có')");
+  assert.equal(classLibraryWrites.length,1);assert.equal(classLibraryWrites[0].method,'DELETE');
+  await click('a[href*="targetOfferingId=off1"]');
+  await waitFor("location.pathname==='/teacher/documents/libraries/library1' && !!document.querySelector('input[aria-label=\"Chọn fixture.pdf\"]')");
+  assert.equal(await evaluate("document.querySelector('h1').textContent"),'Tài liệu tải lên');
+  await click('input[aria-label="Chọn fixture.pdf"]');
+  await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Thêm vào lớp').click()");
+  await waitFor("document.body.innerText.includes('Đã thêm 1 tài liệu mới')");
+  assert.deepEqual(classLibraryWrites[1],{method:'POST',body:{courseOfferingIds:['off1']}});
+  await evaluate('history.back()');
+  await waitFor("location.pathname==='/teacher/course-offerings/off1/materials' && document.body.innerText.includes('fixture.pdf')");
+  for(const width of [1440,390]) {
+    await command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width===390});
+    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,'Class material page must fit');
+  }
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  const target=path.resolve(__dirname,'../../../tmp/class-materials-clean.png');fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,Buffer.from(shot.data,'base64'));
+  for(const [route,actor] of [['/course-offerings/off1','STUDENT'],['/admin/course-offerings/off1','ADMIN']]) {
+    await visit(route,actor);
+    await waitFor("document.querySelector('h1')?.textContent==='Lớp FIX101' && document.querySelector('nav[aria-label=\"Đường dẫn trang\"]')?.textContent.includes('Lớp FIX101')");
+    assert.equal(await evaluate("/Quay lại danh sách lớp|← Danh sách lớp học phần/.test(document.querySelector('main[data-app-content]').innerText)"),false);
+    await click('button[aria-label="Quay lại trang trước"]');
+    await waitFor(`location.pathname===${JSON.stringify(actor==='ADMIN'?'/admin/course-offerings':'/course-offerings')}`);
+    await waitFor("!document.querySelector('nav[aria-label=\"Đường dẫn trang\"]')?.textContent.includes('Lớp FIX101')");
+  }
+  for(const [route,actor,title] of [
+    ['/quiz/create','STUDENT','Sinh đề thi trắc nghiệm AI'],
+    ['/plan/plan1/edit','STUDENT','Sửa kế hoạch'],
+    ['/admin/users/new','ADMIN','Tạo tài khoản giảng viên'],
+    ['/admin/catalog/semesters/new','ADMIN','Thêm học kỳ'],
+    ['/admin/feedback/report1','ADMIN','Xem và xử lý phản hồi'],
+  ]) {
+    await visit(route,actor);
+    await waitFor(`document.querySelector('h1')?.textContent===${JSON.stringify(title)}`);
+    const breadcrumb=await evaluate("document.querySelector('nav[aria-label=\"Đường dẫn trang\"]').textContent");
+    assert.ok(breadcrumb.includes(title),`Correct page label for ${route}`);
+    assert.equal(await evaluate("/Khu vực (giảng viên|sinh viên|quản trị viên)/i.test(document.body.innerText)"),false);
+  }
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS class-owned materials route, legacy redirects, sidebar/Back/reload, clean class header/cards, add/remove and Vietnamese page labels across three roles');
+}
+
 /** Args: none. Input: authorized synthetic text layer/annotations and captured Tutor requests.
  * Returns: Promise<void>; verifies delayed extraction, region context, cancellation, native selection and scope.
  * Errors: assertion/browser/API mismatch fails CLI. No PDF/user prompt/model request is sent to real services. */
@@ -862,7 +969,8 @@ async function runSlideSelectionFlow() {
   await click('button[title="Vừa khung"]');
   await fill('[aria-label="Nội dung được chọn trên slide"]','x'.repeat(2001));
   await fill('#tutor-question','Giải thích');
-  await waitFor("document.querySelector('aside form button[type=submit]').disabled && document.body.innerText.includes('vượt 2.000 ký tự')");
+  await pointerClick('aside form button[type="submit"]');
+  await waitFor("!document.querySelector('aside form button[type=submit]').disabled && document.body.innerText.includes('vượt 2.000 ký tự')");
   assert.equal(tutorQuestionRequests.length,0);
   await fill('[aria-label="Nội dung được chọn trên slide"]',quote);
   await fill('#tutor-question','Giải thích công thức này');
@@ -1038,6 +1146,7 @@ async function run() {
 
     if (feedbackOnly) { await runFeedbackFlow(); return; }
     if (teacherUploadOnly) { await runTeacherUploadFlow(); return; }
+    if (classLibraryOnly) { await runClassLibraryFlow(); return; }
     if (slideSelectionOnly) { await runSlideSelectionFlow(); return; }
     if (adminUsersOnly) { await runAdminUsersFlow(); return; }
     if (adminLayoutOnly) { await runAdminLayoutFlow(); return; }
@@ -1063,7 +1172,7 @@ async function run() {
     await fill('main input:not([type])', "Fixture created assignment"); await fill('main input[type="datetime-local"]', "2030-01-08T17:00"); await fill("main textarea", "Fixture new instructions"); await click('main button:not([type="button"])');
     await waitFor("location.pathname === '/teacher/assignments/a2'");
     console.log("PASS assignment create/save opens detail route");
-    for (const route of ["/teacher/assignments/a1/edit", "/teacher/course-offerings/new", "/teacher/documents", "/teacher/documents/off1", "/teacher/documents/upload", "/teacher/documents/publications/doc1?offeringId=off1", "/teacher/quizzes/create", "/teacher/quizzes/q1"]) await visit(route);
+    for (const route of ["/teacher/assignments/a1/edit", "/teacher/course-offerings/new", "/teacher/documents", "/teacher/course-offerings/off1/materials", "/teacher/documents/upload", "/teacher/quizzes/create", "/teacher/quizzes/q1"]) await visit(route);
     await visit("/teacher/quizzes/create");
     await click('main input[type="checkbox"]');
     await click('main form button[type="submit"], form button[type="submit"]');

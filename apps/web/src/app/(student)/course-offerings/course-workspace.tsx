@@ -24,10 +24,10 @@ import {
   ClipboardList,
   Download,
   Sparkles,
-  ArrowLeft,
   Info,
 } from "lucide-react";
 import Link from "next/link";
+import { usePageBreadcrumbs } from "@/context/page-breadcrumb-context";
 
 /** Args: optional offeringId. Input: authenticated Student course data and legacy query links. Output: list or course detail view. Errors: rendered inline. */
 function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.JSX.Element {
@@ -255,12 +255,18 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
   const currentSelectedOffering = approvedOfferings.find(
     (o) => o.id === selectedOfferingId
   );
+  const currentClassCode = currentSelectedOffering?.code;
+  const breadcrumbs = useMemo(
+    () => currentClassCode ? ["Lớp học phần", `Lớp ${currentClassCode}`] : null,
+    [currentClassCode],
+  );
+  usePageBreadcrumbs(breadcrumbs);
   const selectedAssignments = assignments.filter(
     (assignment) => assignment.courseOfferingId === selectedOfferingId && assignment.status === "PUBLISHED"
   );
 
   if (!isLoading && selectedOfferingId && !currentSelectedOffering) {
-    return <main className="space-y-5"><Link href="/course-offerings" className="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Danh sách lớp học phần</Link><h1 className="text-2xl font-extrabold text-slate-900">Chi tiết lớp học phần</h1><ErrorAlert message="Không tìm thấy lớp học phần hoặc bạn chưa được duyệt vào lớp này." /></main>;
+    return <main className="space-y-5"><h1 className="text-2xl font-extrabold text-slate-900">Lớp học phần</h1><ErrorAlert message="Không tìm thấy lớp học phần hoặc bạn chưa được duyệt vào lớp này." /></main>;
   }
 
   return (
@@ -269,10 +275,10 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-display">
-            {selectedOfferingId ? "Chi tiết lớp học phần" : "Lớp học phần của bạn"}
+            {selectedOfferingId ? currentClassCode ? `Lớp ${currentClassCode}` : "Đang tải lớp học phần..." : "Lớp học phần của bạn"}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Quản lý các lớp học phần đã tham gia và theo dõi học liệu PDF trực tiếp trong từng lớp.
+            {selectedOfferingId ? currentSelectedOffering?.name : "Quản lý các lớp học phần đã tham gia và theo dõi học liệu PDF trực tiếp trong từng lớp."}
           </p>
         </div>
 
@@ -379,12 +385,6 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
                   {/* Top Bar for Selected Course */}
                   <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => navigateToOffering(null)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100  text-slate-700 rounded-xl text-xs font-semibold transition cursor-pointer"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" /> Quay lại danh sách lớp
-                      </button>
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded bg-red-100 text-ptit-red font-mono font-bold text-xs">

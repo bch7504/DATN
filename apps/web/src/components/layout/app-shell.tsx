@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
-import { parentRoute } from "@/lib/navigation";
+import { pageBreadcrumbs, parentRoute } from "@/lib/navigation";
+import { PageBreadcrumbContext, type PageBreadcrumbState } from "@/context/page-breadcrumb-context";
 import { PtitLogo } from "@/components/ui/ptit-logo";
 import { NotificationBell } from "@/components/layout/student-notification-bell";
 import { FeedbackButton } from "@/components/layout/feedback-button";
@@ -72,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
+  const [pageLabels, setPageLabels] = useState<PageBreadcrumbState | null>(null);
   const currentPath = useRef<string | null>(null);
   const previousPath = useRef<string | null>(null);
 
@@ -198,6 +200,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   title={desktopSidebarCollapsed ? item.label : undefined}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-colors ${
@@ -251,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
         <div className="flex-1 flex flex-col min-w-0 overflow-y-auto has-[[data-fixed-workspace]]:min-h-0 has-[[data-fixed-workspace]]:overflow-hidden">
           {/* Topbar */}
           <header className="sticky top-0 z-30 shrink-0 bg-white/90 backdrop-blur-md border-b border-[#e5e7eb] px-4 lg:px-8 py-3 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               {pathname !== "/dashboard" && pathname !== "/teacher/dashboard" && pathname !== "/admin/dashboard" && (
                 <button type="button" onClick={goBack} aria-label="Quay lại trang trước" title="Quay lại trang trước" className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50">
                   <ArrowLeft className="h-4 w-4" />
@@ -265,130 +268,21 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="flex items-center gap-2 text-xs sm:text-sm">
-                <span className="font-semibold text-slate-800">
+              <nav aria-label="Đường dẫn trang" className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+                <span className="hidden shrink-0 font-semibold text-slate-800 sm:inline">
                   {role ? roleNameMap[role] : "Sinh viên"}
                 </span>
-                <span className="text-slate-300">/</span>
+                <span className="hidden text-slate-300 sm:inline">/</span>
                 {(() => {
-                  const crumbs: string[] = [];
-                  if (pathname?.startsWith("/materials/") && pathname?.includes("/viewer")) {
-                    crumbs.push("Lớp học phần", "Xem học liệu PDF");
-                  } else if (pathname?.startsWith("/materials/class/")) {
-                    crumbs.push("Lớp học phần", "Học liệu của lớp");
-                  } else if (pathname?.startsWith("/materials")) {
-                    crumbs.push("Lớp học phần", "Học liệu");
-                  } else if (pathname === "/dashboard") {
-                    crumbs.push("Bảng điều khiển");
-                  } else if (pathname?.startsWith("/course-offerings/")) {
-                    crumbs.push("Lớp học phần", "Chi tiết lớp");
-                  } else if (pathname?.startsWith("/course-offerings")) {
-                    crumbs.push("Lớp học phần");
-                  } else if (pathname?.startsWith("/assignments/")) {
-                    crumbs.push("Bài tập về nhà", "Chi tiết bài tập");
-                  } else if (pathname?.startsWith("/assignments")) {
-                    crumbs.push("Lớp học phần", "Bài tập về nhà");
-                  } else if (pathname?.startsWith("/personal-documents")) {
-                    crumbs.push("Tài liệu cá nhân");
-                  } else if (pathname?.startsWith("/chat")) {
-                    crumbs.push("Tài liệu cá nhân");
-                  } else if (pathname?.match(/^\/quiz\/drafts\/[^/]+\/accept$/)) {
-                    crumbs.push("Ôn tập", "Chọn nơi lưu Quiz");
-                  } else if (pathname?.startsWith("/quiz/drafts/")) {
-                    crumbs.push("Ôn tập", "Duyệt bản nháp Quiz");
-                  } else if (pathname?.startsWith("/quiz/create")) {
-                    crumbs.push("Ôn tập", "Sinh đề thi trắc nghiệm AI");
-                  } else if (pathname?.match(/^\/review\/[^/]+\/attempts\/[^/]+\/result$/)) {
-                    crumbs.push("Ôn tập", "Kết quả Quiz");
-                  } else if (pathname?.match(/^\/review\/[^/]+\/attempts\/[^/]+$/)) {
-                    crumbs.push("Ôn tập", "Làm Quiz");
-                  } else if (pathname?.match(/^\/review\/[^/]+\/items$/)) {
-                    crumbs.push("Ôn tập", "Nội dung cần ôn lại");
-                  } else if (pathname?.startsWith("/review/")) {
-                    crumbs.push("Ôn tập", "Không gian môn học");
-                  } else if (pathname?.startsWith("/review")) {
-                    crumbs.push("Ôn tập");
-                  } else if (pathname === "/plan/new") {
-                    crumbs.push("Kế hoạch & Lịch", "Tạo kế hoạch");
-                  } else if (pathname?.match(/^\/plan\/[^/]+\/items\/new$/)) {
-                    crumbs.push("Kế hoạch & Lịch", "Thêm lịch / nhiệm vụ");
-                  } else if (pathname?.startsWith("/plan/")) {
-                    crumbs.push("Kế hoạch & Lịch", "Chỉnh sửa");
-                  } else if (pathname?.startsWith("/plan")) {
-                    crumbs.push("Kế hoạch & Lịch");
-                  } else if (pathname?.startsWith("/notifications")) {
-                    crumbs.push("Thông báo học tập");
-                  } else if (pathname === "/teacher/dashboard") {
-                    crumbs.push("Bảng điều khiển");
-                  } else if (pathname === "/teacher/course-offerings/new") {
-                    crumbs.push("Lớp học phần", "Yêu cầu mở lớp");
-                  } else if (pathname?.startsWith("/teacher/course-offerings")) {
-                    crumbs.push("Lớp học phần");
-                  } else if (pathname === "/teacher/assignments/new") {
-                    crumbs.push("Lớp học phần", "Bài tập", "Bài tập mới");
-                  } else if (pathname && /^\/teacher\/assignments\/[^/]+\/edit$/.test(pathname)) {
-                    crumbs.push("Lớp học phần", "Bài tập", "Sửa bản nháp");
-                  } else if (pathname && /^\/teacher\/assignments\/[^/]+$/.test(pathname)) {
-                    crumbs.push("Lớp học phần", "Bài tập", "Chi tiết bài tập");
-                  } else if (pathname?.startsWith("/teacher/assignments")) {
-                    crumbs.push("Lớp học phần", "Bài tập");
-                  } else if (pathname?.startsWith("/teacher/enrollments")) {
-                    crumbs.push("Lớp học phần", "Yêu cầu tham gia");
-                  } else if (pathname?.startsWith("/teacher/documents/publications/")) {
-                    crumbs.push("Kho tài liệu", "Quản lý công bố");
-                  } else if (pathname === "/teacher/documents/upload") {
-                    crumbs.push("Kho tài liệu", "Thêm tài liệu");
-                  } else if (pathname?.match(/^\/teacher\/documents\/libraries\/[^/]+$/)) {
-                    crumbs.push("Kho tài liệu", "Chi tiết kho");
-                  } else if (pathname?.match(/^\/teacher\/documents\/[^/]+\/upload$/)) {
-                    crumbs.push("Lớp học phần", "Kho tài liệu lớp", "Tải tài liệu");
-                  } else if (pathname?.match(/^\/teacher\/documents\/[^/]+$/)) {
-                    crumbs.push("Lớp học phần", "Kho tài liệu lớp");
-                  } else if (pathname?.startsWith("/teacher/documents")) {
-                    crumbs.push("Kho tài liệu");
-                  } else if (pathname?.match(/^\/teacher\/quizzes\/(?!create$)[^/]+$/)) {
-                    crumbs.push("AI Quiz Studio", "Duyệt và công bố Quiz");
-                  } else if (pathname?.startsWith("/teacher/quizzes")) {
-                    crumbs.push("AI Quiz Studio");
-                  } else if (pathname === "/admin/dashboard") {
-                    crumbs.push("Bảng điều khiển");
-                  } else if (pathname === "/admin/users/new") {
-                    crumbs.push("Quản lý người dùng", "Tạo tài khoản Giảng viên");
-                  } else if (pathname?.startsWith("/admin/users/")) {
-                    crumbs.push("Quản lý người dùng", "Chỉnh sửa tài khoản");
-                  } else if (pathname?.startsWith("/admin/users")) {
-                    crumbs.push("Quản lý người dùng");
-                  } else if (pathname?.startsWith("/admin/catalog")) {
-                    crumbs.push(pathname.includes("/semesters") ? "Học kỳ" : "Môn học");
-                    if (pathname.endsWith("/new")) crumbs.push("Thêm mới");
-                    else if (pathname.endsWith("/edit")) crumbs.push("Chỉnh sửa");
-                  } else if (pathname?.startsWith("/admin/course-offerings/")) {
-                    crumbs.push("Giám sát Lớp học phần", "Chi tiết lớp");
-                  } else if (pathname?.startsWith("/admin/course-offerings")) {
-                    crumbs.push("Giám sát Lớp học phần");
-                  } else if (pathname?.startsWith("/admin/feedback/")) {
-                    crumbs.push("Phản hồi", "Xem và xử lý");
-                  } else if (pathname?.startsWith("/admin/feedback")) {
-                    crumbs.push("Phản hồi");
-                  } else if (pathname?.startsWith("/admin/audit")) {
-                    crumbs.push("Nhật ký hệ thống");
-                  } else if (pathname?.startsWith("/admin/settings")) {
-                    crumbs.push("Cài đặt hệ thống");
-                  } else {
-                    crumbs.push(
-                      navItems.find((n) => pathname?.startsWith(n.href))?.label ||
-                        "Bảng điều khiển"
-                    );
-                  }
-
+                  const crumbs = pageLabels?.pathname === pathname ? pageLabels.labels : pageBreadcrumbs(pathname, role);
                   return crumbs.map((crumb, idx) => (
                     <React.Fragment key={idx}>
-                      {idx > 0 && <span className="text-slate-300">/</span>}
+                      {idx > 0 && <span className="hidden text-slate-300 xl:inline">/</span>}
                       <span
                         className={
                           idx === crumbs.length - 1
-                            ? "text-ptit-red font-bold"
-                            : "text-slate-600 font-medium"
+                            ? "min-w-0 truncate text-ptit-red font-bold"
+                            : "hidden shrink-0 text-slate-600 font-medium xl:inline"
                         }
                       >
                         {crumb}
@@ -396,7 +290,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
                     </React.Fragment>
                   ));
                 })()}
-              </div>
+              </nav>
             </div>
 
             <div className="flex items-center gap-3">
@@ -420,7 +314,7 @@ export function AppShell({ children }: { children: ReactNode }): React.JSX.Eleme
 
           {/* Page Body */}
           <main data-app-content className="flex-1 min-w-0 w-full max-w-none p-4 lg:p-5 [&_main]:mx-0 [&_main]:w-full [&_main]:max-w-none [&_main]:p-0 has-[[data-fixed-workspace]]:flex has-[[data-fixed-workspace]]:min-h-0 has-[[data-fixed-workspace]]:flex-col has-[[data-fixed-workspace]]:overflow-hidden">
-            {children}
+            <PageBreadcrumbContext.Provider value={setPageLabels}>{children}</PageBreadcrumbContext.Provider>
           </main>
         </div>
       </div>

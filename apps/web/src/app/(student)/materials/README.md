@@ -4,4 +4,6 @@ Course Material chỉ dùng PDF có text layer và được phân loại rõ. `S
 
 Khi gửi câu hỏi, Tutor thêm bong bóng câu hỏi vào hội thoại ngay lập tức, xóa ô nhập và hiển thị đang trả lời bên dưới. Khối hướng dẫn chỉ xuất hiện khi chưa có câu hỏi và đã tải xong lịch sử. Phản hồi cập nhật đúng bong bóng chờ, không thêm câu hỏi lần hai; lỗi giữ câu hỏi trong hội thoại và khôi phục ô nhập đang trống để Student có thể gửi lại. Bản nháp Student đang gõ không bị xóa khi phản hồi đến; phản hồi của tài liệu đã rời khỏi không được chèn vào tài liệu mới. Lịch sử trả về muộn không ghi đè câu hỏi vừa gửi.
 
+Nút **Gửi câu hỏi** chỉ khóa khi một yêu cầu thực sự đang chạy. Câu hỏi trống, vùng chọn chưa lấy được chữ/khác phiên bản hoặc nội dung quá dài vẫn có thể bấm để xem lý do; không gọi API cho input không hợp lệ. Có thể bỏ vùng chọn rồi hỏi thông thường, không tự bỏ qua ngữ cảnh Student đã chọn.
+
 Câu trả lời dùng chung trình hiển thị Markdown/KaTeX với Personal Assistant: đậm/nghiêng, danh sách và công thức `$...$`/`$$...$$`; giữ thứ tự đánh số khi có công thức xen giữa. Các mã chunk nội bộ được ẩn khỏi phần chữ; structured citations vẫn được hiển thị theo quyền Java. Tự cuộn chỉ áp dụng bên trong vùng tin nhắn Tutor. Không thay đổi API, nội dung model đã trả hoặc dữ liệu đã lưu.

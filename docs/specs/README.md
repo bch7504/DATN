@@ -49,6 +49,8 @@ Thư mục này mô tả chức năng, luồng sử dụng và các lần thay �
 
 32. [`41-restore-slide-supporting-upload.md`](41-restore-slide-supporting-upload.md) — khôi phục khung giáo trình đính kèm phục vụ hỏi đáp slide, giới hạn cả bộ và giữ tệp khi tải lỗi
 
+33. [`42-class-material-routing-and-page-labels.md`](42-class-material-routing-and-page-labels.md) — chuyển kho lớp về Lớp học phần, bỏ màn công bố/khung lặp và đồng bộ tên trang ba vai trò
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.

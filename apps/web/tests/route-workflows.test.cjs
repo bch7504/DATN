@@ -24,6 +24,7 @@ test("direct visits have a safe parent at each workflow step", () => {
     ["/teacher/documents/libraries/lib1", "/teacher/documents"],
     ["/teacher/documents/publications/doc1", "/teacher/documents"],
     ["/teacher/documents/off1", "/teacher/course-offerings/off1"],
+    ["/teacher/course-offerings/off1/materials", "/teacher/course-offerings/off1"],
     ["/teacher/documents/off1/upload", "/teacher/documents/off1"],
     ["/materials/class/off1", "/materials"],
     ["/assignments/a1", "/assignments"],
@@ -36,6 +37,25 @@ test("direct visits have a safe parent at each workflow step", () => {
   ];
   for (const [route, parent] of pairs) assert.equal(parentRoute(route), parent);
   assert.equal(parentRoute("/unknown", "TEACHER"), "/teacher/dashboard");
+});
+
+test("page labels use the correct workflow and distinct Vietnamese titles across roles", () => {
+  const { pageBreadcrumbs } = loadModule("navigation.ts");
+  const cases = [
+    ["/teacher/course-offerings/off1/materials", "TEACHER", "Lớp học phần|Kho tài liệu lớp"],
+    ["/teacher/documents/upload", "TEACHER", "Kho tài liệu|Tải tài liệu từ máy"],
+    ["/teacher/documents/libraries/lib1", "TEACHER", "Kho tài liệu|Chi tiết kho tài liệu"],
+    ["/teacher/quizzes/create", "TEACHER", "AI Quiz Studio|Tạo Quiz sau buổi học"],
+    ["/quiz/create", "STUDENT", "Ôn tập|Sinh đề thi trắc nghiệm AI"],
+    ["/plan/p1/items/i1/edit", "STUDENT", "Kế hoạch & Lịch học cá nhân|Sửa lịch / nhiệm vụ"],
+    ["/admin/catalog/semesters/new", "ADMIN", "Danh mục học kỳ|Thêm học kỳ"],
+    ["/admin/catalog/subjects/s1/edit", "ADMIN", "Danh mục môn học|Sửa môn học"],
+    ["/admin/feedback/f1", "ADMIN", "Phản hồi hệ thống|Xem và xử lý phản hồi"],
+  ];
+  for (const [route, role, expected] of cases) assert.equal(pageBreadcrumbs(route, role).join("|"), expected);
+  assert.equal(pageBreadcrumbs("/admin/settings/?x=1", "ADMIN").join("|"), "Cấu hình hệ thống");
+  assert.equal(pageBreadcrumbs("/unknown", "STUDENT").join("|"), "Tổng quan");
+  assert.equal(pageBreadcrumbs("/unknown", "ADMIN").join("|"), "Tổng quan hệ thống");
 });
 
 test("admin direct edit links find records beyond the preferred page and preserve API failures", async () => {

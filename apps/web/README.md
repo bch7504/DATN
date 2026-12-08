@@ -75,6 +75,7 @@ apps/web/
 - **Thông báo học tập:** Student và Teacher đều có chuông bên cạnh nút Đăng xuất; mỗi vai trò chỉ lấy thông báo của chính mình từ Java, hiện số chưa đọc, lọc và đánh dấu đã đọc trong cửa sổ bật ra. Java phát thông báo học liệu, bài tập, ghi danh và hạn; browser chỉ hiển thị và dẫn tới đúng khu vực, không tự tính deadline. Route `/notifications` của Student vẫn truy cập trực tiếp được để tương thích liên kết cũ, nhưng không còn trong menu.
 - **Phản hồi hệ thống:** Student/Teacher có biểu tượng hội thoại cạnh chuông ở topbar. Nhấn mở form loại phản hồi, tiêu đề và nội dung; chỉ gửi khi xác nhận, giữ bản nháp khi lỗi. Java lấy người gửi từ phiên đăng nhập. Admin mở **Phản hồi hệ thống** để lọc, làm mới, xem chi tiết và ghi cách xử lý; không có request bổ sung khi người dùng chưa gửi form.
 - **Điều hướng quay lại:** thanh trên có nút quay lại cho các trang con. Chi tiết lớp, học liệu và bài tập được phản ánh trong URL/lịch sử để nút Back của trình duyệt trở về danh sách vừa xem; URL mở trực tiếp vẫn có đường về danh sách hoặc Dashboard theo vai trò.
+  - Nhãn đường dẫn của ba vai trò tập trung ở `src/lib/navigation.ts`, phân biệt rõ tạo/sửa/chi tiết theo trang và dùng tiếng Việt. Trang chi tiết lớp bổ sung **Lớp {mã lớp}** bằng metadata đã được cấp quyền và tải sẵn, không gọi API lần nữa; chỉ dùng nút quay lại trên thanh trên. Không thêm dòng “Khu vực …” lặp dưới thanh điều hướng. Kho lớp dùng `/teacher/course-offerings/{offeringId}/materials`, hiện gọn mã và tên lớp dưới tiêu đề; bỏ màn/nút Quản lý công bố trong lớp. Thêm và gỡ học liệu vẫn qua Java API như trước.
 
 ## Boundary bắt buộc
 
@@ -98,7 +99,7 @@ Màn danh sách, tạo, sửa và chi tiết có route riêng. Route module ch�
 | Bài tập giảng viên | `/teacher/assignments`, `/new`, `/{assignmentId}`, `/{assignmentId}/edit` |
 | Bài tập sinh viên | `/assignments`, `/assignments/{assignmentId}` |
 | Mở lớp giảng viên | `/teacher/course-offerings/new` |
-| Kho và học liệu giảng viên | `/teacher/documents`, `/teacher/documents/upload`, `/teacher/documents/libraries/{libraryId}`, `/{offeringId}`, `/publications/{documentId}`. Kho lớp chỉ nhận tài liệu công bố từ kho giảng viên; không tải trực tiếp tại route lớp. |
+| Kho và học liệu giảng viên | `/teacher/documents`, `/teacher/documents/upload`, `/teacher/documents/libraries/{libraryId}`; kho lớp: `/teacher/course-offerings/{offeringId}/materials`. Các URL kho lớp/công bố cũ được redirect; không còn màn Quản lý công bố. Kho lớp nhận tài liệu từ kho giảng viên. |
 | Lớp và học liệu sinh viên | `/course-offerings/{offeringId}`, `/materials/class/{offeringId}`, `/materials/{documentId}/viewer` |
 | Quiz giảng viên | `/teacher/quizzes/create`, `/teacher/quizzes/{quizId}` |
 | Quiz sinh viên | `/quiz/create`, `/quiz/drafts/{draftId}`, `/quiz/drafts/{draftId}/accept` |

@@ -12,9 +12,9 @@ const publication = fs.readFileSync(path.join(root, "src/app/teacher/documents/p
 test("Teacher PDF library lists owned classes before class-specific materials", async (t) => {
   await t.test("Class selection is reflected in the URL and direct class links are supported", () => {
     assert.match(page, /new URLSearchParams\(window\.location\.search\)\.get\("offeringId"\)/);
-    assert.match(page, /router\.push\(offeringId \? `\/teacher\/documents\//);
+    assert.match(page, /router\.push\(offeringId \? `\/teacher\/course-offerings\//);
     assert.match(page, /selectedOfferingId = offeringId/);
-    assert.ok(fs.existsSync(path.join(root, "src/app/teacher/documents/[offeringId]/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "src/app/teacher/course-offerings/[offeringId]/materials/page.tsx")));
     assert.match(page, /offerings\.map\(\(offering\)/);
   });
 
@@ -32,7 +32,9 @@ test("Teacher PDF library lists owned classes before class-specific materials", 
     assert.match(upload, /PPTX:[\s\S]*?chuyển PDF tự động/);
     assert.match(upload, /items\.find\(\(item\) => item\.libraryType === "DEFAULT"\)/);
     assert.doesNotMatch(upload, /teacherLibraryApi\.addItem\(/);
-    assert.match(publication, /teacherDocApi\.publishDocument\(document\.id, selected\)/);
+    assert.match(publication, /redirect\(/);
+    assert.doesNotMatch(publication, /teacherDocApi|Lưu công bố|Quản lý công bố/);
+    assert.doesNotMatch(page, /Quản lý công bố|openPublication|Đã công bố cho lớp|Khu vực giảng viên/);
     assert.doesNotMatch(upload, /teacherDocApi\.publishDocument/);
     assert.doesNotMatch(page, /Thêm tài liệu vào kho lớp/);
     assert.doesNotMatch(page, /href=\{`\/teacher\/documents\/\$\{encodeURIComponent\(selectedOffering\.id\)\}\/upload`\}/);

@@ -10,8 +10,11 @@ import type { TeacherDocument } from "@/types/material";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { usePageBreadcrumbs } from "@/context/page-breadcrumb-context";
 
-/** Teacher workspace for one class: roster, pending requests, assignments/results and published resources. */
+/** Args: none. Input: authenticated Teacher and offeringId route; Java returns only owned classes.
+ * Output: class roster/assignments/materials workspace, with its actual code in the top breadcrumb.
+ * Errors: API/missing-class failures appear inline; no extra breadcrumb API call or duplicate Back link. */
 export default function TeacherCourseOfferingWorkspace(): React.JSX.Element {
   const { offeringId } = useParams<{ offeringId: string }>();
   const [offering, setOffering] = useState<CourseOffering | null>(null);
@@ -20,6 +23,9 @@ export default function TeacherCourseOfferingWorkspace(): React.JSX.Element {
   const [materials, setMaterials] = useState<TeacherDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const currentClassCode = offering?.id === offeringId ? offering.code : null;
+  const breadcrumbs = useMemo(() => currentClassCode ? ["Lớp học phần", `Lớp ${currentClassCode}`] : null, [currentClassCode]);
+  usePageBreadcrumbs(breadcrumbs);
 
   /** Args: none. Input: authenticated Teacher and route offeringId. Output: refreshed class workspace. Errors: shown inline. */
   const load = useCallback(async (): Promise<void> => {
@@ -55,8 +61,7 @@ export default function TeacherCourseOfferingWorkspace(): React.JSX.Element {
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <Link href="/teacher/course-offerings" className="text-xs font-bold text-red-700">← Danh sách lớp học phần</Link>
-        <div className="mt-3 flex flex-wrap items-center gap-2"><span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-extrabold text-red-700">{offering?.code}</span>{offering && <StatusBadge status={offering.status} size="sm" />}</div>
+        <div className="flex flex-wrap items-center gap-2"><span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-extrabold text-red-700">{offering?.code}</span>{offering && <StatusBadge status={offering.status} size="sm" />}</div>
         <h1 className="mt-2 text-2xl font-extrabold text-slate-900">{offering?.name ?? "Lớp học phần"}</h1>
         <p className="mt-1 text-sm text-slate-500">{offering?.subjectName} · {offering?.semesterName}</p>
       </div>
@@ -73,7 +78,7 @@ export default function TeacherCourseOfferingWorkspace(): React.JSX.Element {
         <FeatureLink icon={Clock} title="Yêu cầu chờ duyệt" description="Duyệt hoặc từ chối yêu cầu tham gia lớp." count={`${pending.length} yêu cầu`} href={`/teacher/enrollments?offeringId=${encodeURIComponent(offeringId)}&tab=PENDING`} />
         <FeatureLink icon={Users} title="Danh sách sinh viên" description="Xem các sinh viên đã được duyệt vào lớp." count={`${approved.length} sinh viên`} href={`/teacher/enrollments?offeringId=${encodeURIComponent(offeringId)}&tab=APPROVED`} />
         <FeatureLink icon={ClipboardList} title="Bài tập và kết quả" description="Tạo bài, công bố và xem thống kê bài nộp." count={`${assignments.length} bài tập`} href={`/teacher/assignments?offeringId=${encodeURIComponent(offeringId)}`} />
-        <FeatureLink icon={BookOpen} title="Kho tài liệu lớp" description="Quản lý học liệu được công bố cho lớp này." count={`${materials.length} tài liệu`} href={`/teacher/documents/${encodeURIComponent(offeringId)}`} />
+        <FeatureLink icon={BookOpen} title="Kho tài liệu lớp" description="Thêm và quản lý tài liệu sử dụng trong lớp." count={`${materials.length} tài liệu`} href={`/teacher/course-offerings/${encodeURIComponent(offeringId)}/materials`} />
       </div>
     </section>
   </div>;

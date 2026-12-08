@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,7 +12,6 @@ import {
   FileText,
   FolderPlus,
   PlusCircle,
-  Share2,
   Trash2,
   X,
 } from "lucide-react";
@@ -22,13 +21,16 @@ import { CourseOffering, Subject } from "@/types/course-offering";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { usePageBreadcrumbs } from "@/context/page-breadcrumb-context";
 
 interface TeacherDocumentLibraryProps {
   offeringId?: string;
   libraryId?: string;
 }
 
-/** Args: optional offeringId/libraryId route strings. Input: authenticated Teacher-owned resources from Java. Output: React.JSX.Element for library/class views. Errors: API failures appear inline. */
+/** Args: optional offeringId/libraryId route strings. Input: authenticated Teacher-owned resources from Java.
+ * Output: React.JSX.Element for library/class views; class header shows its code and display name to distinguish groups.
+ * Errors: API failures appear inline; unavailable class metadata never falls back to another class. */
 export default function TeacherDocumentLibrary({ offeringId, libraryId }: TeacherDocumentLibraryProps): React.JSX.Element {
   const router = useRouter();
   const [documents, setDocuments] = useState<TeacherDocument[]>([]);
@@ -51,6 +53,9 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const selectedOffering = offerings.find((offering) => offering.id === selectedOfferingId) ?? null;
+  const currentClassCode = selectedOffering?.code;
+  const breadcrumbs = useMemo(() => currentClassCode ? ["Lớp học phần", `Lớp ${currentClassCode}`, "Kho tài liệu lớp"] : null, [currentClassCode]);
+  usePageBreadcrumbs(breadcrumbs);
   const classDocuments = selectedOffering
     ? documents.filter((document) => document.publishedOfferings.some((publication) => publication.offeringId === selectedOffering.id))
     : [];
@@ -63,7 +68,7 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
   /** Args: none. Input: legacy offeringId query. Output: void; redirects to the class detail route. Errors: none. */
   useEffect(() => {
     const legacyId = new URLSearchParams(window.location.search).get("offeringId");
-    if (legacyId) router.replace(`/teacher/documents/${encodeURIComponent(legacyId)}`);
+    if (legacyId) router.replace(`/teacher/course-offerings/${encodeURIComponent(legacyId)}/materials`);
   }, [router]);
 
   /** Args: none. Input: authenticated Teacher context; output: void after loading owned documents/classes; errors: shown in the page alert. */
@@ -171,13 +176,7 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
   /** Args: offeringId, nullable string. Input: selected teacher-owned offering or null for the class list. Output: void; navigates to its dedicated route. Errors: none. */
   const navigateToOffering = (offeringId: string | null): void => {
     if (offeringId === selectedOfferingId) return;
-    router.push(offeringId ? `/teacher/documents/${encodeURIComponent(offeringId)}` : "/teacher/documents");
-  };
-
-  /** Args: required owned document and optional target class. Input: Teacher library selection. Output: void; opens dedicated publication route. Errors: Java authorizes loaded data on that route. */
-  const openPublication = (document: TeacherDocument, targetOfferingId?: string): void => {
-    const target = targetOfferingId ?? selectedOfferingId;
-    router.push(`/teacher/documents/publications/${encodeURIComponent(document.id)}${target ? `?offeringId=${encodeURIComponent(target)}` : ""}`);
+    router.push(offeringId ? `/teacher/course-offerings/${encodeURIComponent(offeringId)}/materials` : "/teacher/course-offerings");
   };
 
   /** Args: documentId/offeringId, string, required. Input: owned document and its current offering publication; output: Promise<void> after revocation and refresh; errors: API errors are shown on the page. */
@@ -305,11 +304,10 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">Khu vực giảng viên</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Kho tài liệu</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{selectedOfferingId ? "Kho tài liệu lớp" : selectedLibrary ? selectedLibrary.name : libraryId ? "Chi tiết kho tài liệu" : "Kho tài liệu"}</h1>
           <p className="mt-1 text-sm text-slate-600">
-            {selectedOffering
-              ? `Học liệu đã công bố cho lớp ${selectedOffering.code}.`
+            {selectedOfferingId
+              ? selectedOffering ? `Lớp ${selectedOffering.code} · ${selectedOffering.name}` : isLoading ? "Đang tải tên lớp..." : ""
               : selectedLibrary
                 ? `Các tài liệu, Quiz và bài tập trong ${selectedLibrary.name}.`
                 : "Lưu tài liệu vào kho, sau đó chọn lớp để công bố cho sinh viên."}
@@ -334,13 +332,11 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
         )}
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        {selectedOffering
-          ? `Lớp ${selectedOffering.code} chỉ hiển thị tài liệu đã công bố. Bạn có thể chọn tài liệu sẵn sàng từ kho giảng viên để thêm vào lớp.`
-          : selectedLibrary
+      {!selectedOfferingId && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        {selectedLibrary
             ? "Tài liệu trong kho chưa tự hiển thị cho sinh viên. Chọn tài liệu đã sẵn sàng và một lớp học phần, rồi nhấn “Thêm vào lớp”."
             : "Tải vào kho → Chờ xử lý xong → Chọn tài liệu và thêm vào lớp. Sinh viên chỉ thấy tài liệu đã được công bố."}
-      </div>
+      </div>}
 
       {errorMsg && <ErrorAlert message={errorMsg} onRetry={() => { titleSyncAttempted.current = false; void loadData(); }} />}
       {successMsg && (
@@ -354,24 +350,6 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
         <div className="flex justify-center py-16"><LoadingSpinner size="lg" text="Đang tải lớp và học liệu..." /></div>
       ) : selectedOffering ? (
         <section className="space-y-6">
-          <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <button type="button" onClick={() => navigateToOffering(null)} className="mb-3 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-red-700">
-                <ArrowLeft className="h-3.5 w-3.5" /> Danh sách lớp
-              </button>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-extrabold text-red-700">{selectedOffering.code}</span>
-                <StatusBadge status={selectedOffering.status} size="sm" />
-              </div>
-              <h2 className="mt-2 text-lg font-extrabold text-slate-900">{selectedOffering.name}</h2>
-              <p className="mt-1 text-xs text-slate-500">{selectedOffering.subjectName} · {selectedOffering.semesterName}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 px-4 py-3 text-center">
-              <div className="text-2xl font-extrabold text-slate-900">{classDocuments.length}</div>
-              <div className="text-xs text-slate-500">tài liệu trong lớp</div>
-            </div>
-          </div>
-
           {selectedOffering.status !== "ACTIVE" && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
               Lớp không còn hoạt động; bạn vẫn có thể xem hoặc gỡ học liệu đã công bố.
@@ -404,17 +382,11 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
                         <StatusBadge status={document.status} size="sm" />
                       </div>
                       <h3 className="mt-3 break-words text-base font-bold text-slate-900">{document.fileName}</h3>
-                      <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-                        Đã công bố cho lớp {selectedOffering.code}
-                      </div>
                     </div>
                     <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
                       <a href={teacherDocApi.getDocumentDownloadUrl(document.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">
                         <ExternalLink className="h-3.5 w-3.5" /> {document.materialType === "SLIDE_PDF" ? "Mở slide" : "Tải PDF"}
                       </a>
-                      <button type="button" onClick={() => openPublication(document)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700">
-                        <Share2 className="h-3.5 w-3.5" /> Quản lý công bố
-                      </button>
                       <button type="button" onClick={() => void handleRevoke(document.id, selectedOffering.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
                         <X className="h-3.5 w-3.5" /> Gỡ khỏi lớp
                       </button>

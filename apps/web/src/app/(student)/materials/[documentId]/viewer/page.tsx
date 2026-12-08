@@ -240,7 +240,8 @@ export default function CourseMaterialViewerPage(): JSX.Element {
 
   /**
    * @param event form submission from the Tutor panel
-   * @returns Promise<void>; shows the question immediately and updates that same entry with the Java response
+   * @returns Promise<void>; invalid input displays its reason without a request; valid input shows the question
+   * immediately and updates that same entry with the Java response. The send control stays clickable for validation.
    * Input: current authorized document/page/version and nonblank prompt with optional ready selection, total <=2,000 chars.
    * Selection is untrusted question context, not evidence. Failure retains manual prompt/context; success clears only sent context.
    * @throws no error to React; Java/Python failures are rendered as an alert
@@ -249,7 +250,6 @@ export default function CourseMaterialViewerPage(): JSX.Element {
     event.preventDefault();
     if (!document || pendingTutorRequest.current) return;
     const normalizedQuestion = question.trim();
-    if (!normalizedQuestion) return;
     const sentSelection = tutorSelection;
     const composed = composeTutorQuestion(normalizedQuestion, sentSelection, { documentId, documentVersion, pageNumber });
     if (!composed.valid) { setTutorError(composed.error); return; }
@@ -449,12 +449,13 @@ export default function CourseMaterialViewerPage(): JSX.Element {
             />
             <button
               type="submit"
-              disabled={isAsking || !composedQuestion.valid}
+              disabled={isAsking}
               className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isAsking ? <LoadingSpinner size="sm" text="Đang tìm trong slide..." /> : <><Send className="h-4 w-4" /> Gửi câu hỏi</>}
             </button>
             {question.trim() && !composedQuestion.valid && <p role="alert" className="mt-2 text-xs text-red-700">{composedQuestion.error}</p>}
+            {tutorError && !question.trim() && <p role="alert" className="mt-2 text-xs text-red-700">{tutorError}</p>}
           </form>
           </div>}
         </aside>

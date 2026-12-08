@@ -124,7 +124,7 @@ test("Teacher class area owns enrollment requests and assignments", () => {
   assert.match(workspace, /`\/teacher\/enrollments\?offeringId=\$\{encodeURIComponent\(offeringId\)\}&tab=APPROVED`/);
   assert.match(workspace, /`\/teacher\/assignments\?offeringId=\$\{encodeURIComponent\(offeringId\)\}`/);
   assert.match(workspace, /Kho tài liệu lớp/);
-  assert.match(workspace, /`\/teacher\/documents\/\$\{encodeURIComponent\(offeringId\)\}`/);
+  assert.match(workspace, /`\/teacher\/course-offerings\/\$\{encodeURIComponent\(offeringId\)\}\/materials`/);
   assert.doesNotMatch(workspace, /pending\.map\(/);
   assert.doesNotMatch(workspace, /approved\.map\(/);
   assert.match(dashboard, /`\/teacher\/assignments\?offeringId=\$\{encodeURIComponent\(offering\.id\)\}`/);

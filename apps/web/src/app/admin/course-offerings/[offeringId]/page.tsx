@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactElement } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { adminApi } from "@/lib/api-client";
 import type { AdminOffering } from "@/types/admin";
 import { AdminConfirmDialog, AdminHeader, AdminStatus, adminDate, adminErrorMessage, adminSecondaryButton } from "@/components/admin/admin-ui";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { usePageBreadcrumbs } from "@/context/page-breadcrumb-context";
 
 /** Args: none. Input: offeringId route segment and authorized Admin API. Output: standalone class detail and control screen. Errors: shown in-page. */
 export default function AdminCourseOfferingDetailPage(): ReactElement {
@@ -19,6 +19,12 @@ export default function AdminCourseOfferingDetailPage(): ReactElement {
   const [action, setAction] = useState<"lock" | "archive" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const currentClassCode = offering?.id === offeringId ? offering.code : null;
+  const breadcrumbs = useMemo(
+    () => currentClassCode ? ["Giám sát lớp học phần", `Lớp ${currentClassCode}`] : null,
+    [currentClassCode],
+  );
+  usePageBreadcrumbs(breadcrumbs);
 
   /** Args: none. Input: class ID and authorized Admin API. Output: Promise<void>; loads class metadata. Errors: displays API failure. */
   const load = useCallback(async (): Promise<void> => {
@@ -46,8 +52,7 @@ export default function AdminCourseOfferingDetailPage(): ReactElement {
   }
 
   return <main className="mx-auto max-w-3xl space-y-5">
-    <Link href="/admin/course-offerings" className={adminSecondaryButton}>← Danh sách lớp học phần</Link>
-    <AdminHeader title="Chi tiết lớp học phần" description="Thông tin lớp và trạng thái quản lý." />
+    <AdminHeader title={currentClassCode ? `Lớp ${currentClassCode}` : "Lớp học phần"} description="Thông tin lớp và trạng thái quản lý." />
     {error && <ErrorAlert message={error} onRetry={() => void load()} />}
     {loading && <LoadingSpinner size="lg" text="Đang tải lớp học phần..." />}
     {!loading && offering && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -7,3 +7,5 @@ trước DELETE; chỉ 204 mới đóng dialog và tải lại/trở về danh s
 Đây là xóa mềm: lớp biến mất khỏi các vai trò, mã tham gia tắt; bài nộp, điểm, Note
 và tài liệu gốc Teacher vẫn được giữ. Xem SPEC-36, không nhầm Xóa với Lưu trữ.
 
+Thanh điều hướng và tiêu đề chi tiết dùng **Lớp {mã lớp}** từ API đã tải; không có nút Danh sách lớp lặp trong nội dung. Metadata không được dùng lại cho lớp khác khi chuyển route.
+
