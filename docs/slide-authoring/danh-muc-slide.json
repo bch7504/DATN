@@ -1,0 +1,386 @@
+[
+  {
+    "subject": "Kỹ thuật số",
+    "chapter": "Chương 1. Hệ đếm",
+    "pages": 14,
+    "formulas": 21,
+    "sha256": "f21d1f2df9150e5dd5e308949bd9f8d00fb33e217424b03f8098ada42b2cf171",
+    "file": "Kỹ thuật số/Slide 01 - Hệ đếm.pdf"
+  },
+  {
+    "subject": "Kỹ thuật số",
+    "chapter": "Chương 2. Cổng logic",
+    "pages": 13,
+    "formulas": 15,
+    "sha256": "06fb3369b7bd81794803b73ae61aae6ade787bcca4f2d6efcc910b3848b2d5f0",
+    "file": "Kỹ thuật số/Slide 02 - Cổng logic.pdf"
+  },
+  {
+    "subject": "Kỹ thuật số",
+    "chapter": "Chương 3. Mạch logic tổ hợp",
+    "pages": 13,
+    "formulas": 10,
+    "sha256": "dd0b4ac181c6656318270c2058b5d6700a0c24726afeb9cb276a9b88820aeba6",
+    "file": "Kỹ thuật số/Slide 03 - Mạch logic tổ hợp.pdf"
+  },
+  {
+    "subject": "Kỹ thuật số",
+    "chapter": "Chương 4. Mạch logic tuần tự",
+    "pages": 15,
+    "formulas": 14,
+    "sha256": "2d55380147c228ec8603969aaf71ae698433c3ff84efa91507bd000914067254",
+    "file": "Kỹ thuật số/Slide 04 - Mạch logic tuần tự.pdf"
+  },
+  {
+    "subject": "Giải tích 2",
+    "chapter": "Chương 1. Vi phân trong hình học",
+    "pages": 5,
+    "formulas": 6,
+    "sha256": "353c36b9a8ff4c10fa7e99d2f0bf036d587adf11ee17cfa20f1b740842417563",
+    "file": "Giải tích 2/Slide 01 - Vi phân trong hình học.pdf"
+  },
+  {
+    "subject": "Giải tích 2",
+    "chapter": "Chương 2. Tích phân bội",
+    "pages": 5,
+    "formulas": 8,
+    "sha256": "fcdf014247f520e398dd8ab1a7c00028e591791e000d3833c624f68a88af3f70",
+    "file": "Giải tích 2/Slide 02 - Tích phân bội.pdf"
+  },
+  {
+    "subject": "Giải tích 2",
+    "chapter": "Chương 3. Tích phân phụ thuộc tham số",
+    "pages": 6,
+    "formulas": 6,
+    "sha256": "57509cff9fcf3f03dabb22c6e2f1738bc7746b7d8bb7287148ed9725076bb6dc",
+    "file": "Giải tích 2/Slide 03 - Tích phân phụ thuộc tham số.pdf"
+  },
+  {
+    "subject": "Giải tích 2",
+    "chapter": "Chương 4. Tích phân đường",
+    "pages": 5,
+    "formulas": 4,
+    "sha256": "67c24f9bac735917e8f7a9e658e3171a7b31930ab49be48c0d81007c1115e85b",
+    "file": "Giải tích 2/Slide 04 - Tích phân đường.pdf"
+  },
+  {
+    "subject": "Giải tích 2",
+    "chapter": "Chương 5. Tích phân mặt",
+    "pages": 5,
+    "formulas": 6,
+    "sha256": "fa5fcf8d69f18b791c907ba4f9fa726f145a2c3adda7a8d479f1b877a00f28ce",
+    "file": "Giải tích 2/Slide 05 - Tích phân mặt.pdf"
+  },
+  {
+    "subject": "Giải tích 2",
+    "chapter": "Chương 6. Lý thuyết trường",
+    "pages": 5,
+    "formulas": 6,
+    "sha256": "e9ab6377a529a89cccc0cf5dd33d56717b5db3b2249d56c8b8173f05cb7fd256",
+    "file": "Giải tích 2/Slide 06 - Lý thuyết trường.pdf"
+  },
+  {
+    "subject": "Xác suất thống kê",
+    "chapter": "Chương 1. Các khái niệm xác suất",
+    "pages": 6,
+    "formulas": 7,
+    "sha256": "b176d43c3240da66a97ef729bf9f4ad536e33007748de52b0e259bc9838ebe78",
+    "file": "Xác suất thống kê/Slide 01 - Các khái niệm xác suất.pdf"
+  },
+  {
+    "subject": "Xác suất thống kê",
+    "chapter": "Chương 2. Biến ngẫu nhiên",
+    "pages": 5,
+    "formulas": 7,
+    "sha256": "6de0bdddeb30e01597fc1cf38232ac3a51ef2f8a692b90719ab753cdc22c0a6e",
+    "file": "Xác suất thống kê/Slide 02 - Biến ngẫu nhiên.pdf"
+  },
+  {
+    "subject": "Xác suất thống kê",
+    "chapter": "Chương 3. Vectơ ngẫu nhiên",
+    "pages": 5,
+    "formulas": 8,
+    "sha256": "18796da36487cf8e3b87efa054a8540c244894811354447c2ca5ebbfd45ca0bd",
+    "file": "Xác suất thống kê/Slide 03 - Vectơ ngẫu nhiên.pdf"
+  },
+  {
+    "subject": "Xác suất thống kê",
+    "chapter": "Chương 4. Luật số lớn và giới hạn",
+    "pages": 5,
+    "formulas": 4,
+    "sha256": "97e174a59dd48d4c70e6ea64746e52667207283d6421fd83349f30e1b16db6e9",
+    "file": "Xác suất thống kê/Slide 04 - Luật số lớn và giới hạn.pdf"
+  },
+  {
+    "subject": "Xác suất thống kê",
+    "chapter": "Chương 5. Thống kê toán học",
+    "pages": 5,
+    "formulas": 4,
+    "sha256": "34417f865875d7179dc0132e4a8f0013f8ba3189c0dc6be4672f78ca6a4f7db6",
+    "file": "Xác suất thống kê/Slide 05 - Thống kê toán học.pdf"
+  },
+  {
+    "subject": "Xác suất thống kê",
+    "chapter": "Chương 6. Chuỗi Markov",
+    "pages": 5,
+    "formulas": 5,
+    "sha256": "d4d9f0192295db4b213ed3af9c2320ea265a734a7ee393e317e76b40298b0f89",
+    "file": "Xác suất thống kê/Slide 06 - Chuỗi Markov.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 1. Động lực học chất điểm",
+    "pages": 4,
+    "formulas": 4,
+    "sha256": "544e5f435cdbbafad8ab24b517f23ba0037f298367de28437db5b6d2922e4f7c",
+    "file": "Vật lí thí nghiệm 1/Slide 01 - Động lực học chất điểm.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 2. Hệ chất điểm và vật rắn",
+    "pages": 3,
+    "formulas": 4,
+    "sha256": "d8cb9bfb22cb7e3bf6b3092f8455f310e476803645fd52bc16bfff9a40066e79",
+    "file": "Vật lí thí nghiệm 1/Slide 02 - Hệ chất điểm và vật rắn.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 3. Năng lượng",
+    "pages": 3,
+    "formulas": 4,
+    "sha256": "59d973fb2c49d8a6791b74c2c20e4b30d0a317879f88b49f49ff4ba8bba0af8f",
+    "file": "Vật lí thí nghiệm 1/Slide 03 - Năng lượng.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 4. Trường hấp dẫn",
+    "pages": 3,
+    "formulas": 3,
+    "sha256": "94108383669b116d266a4f770f48418b72f02d7d2feb5dd4ba7134a41b9529f8",
+    "file": "Vật lí thí nghiệm 1/Slide 04 - Trường hấp dẫn.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 5. Nguyên lý I nhiệt động học",
+    "pages": 4,
+    "formulas": 4,
+    "sha256": "08020af2d0cb0c622c88d33bac77e3dfa3bfb01d079826dd5bd40dab87173326",
+    "file": "Vật lí thí nghiệm 1/Slide 05 - Nguyên lý I nhiệt động học.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 6. Nguyên lý II nhiệt động học",
+    "pages": 4,
+    "formulas": 3,
+    "sha256": "c039a9ab629b7a40802d0382e08ff37eb6e3760e4b50fb75f270280ba3b66ccb",
+    "file": "Vật lí thí nghiệm 1/Slide 06 - Nguyên lý II nhiệt động học.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 7. Trường tĩnh điện",
+    "pages": 4,
+    "formulas": 4,
+    "sha256": "293461c42d44590753d2b0c567d35744e7cde07a2fb5a548826505b27e0ca77c",
+    "file": "Vật lí thí nghiệm 1/Slide 07 - Trường tĩnh điện.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 8. Vật dẫn và tụ điện",
+    "pages": 3,
+    "formulas": 3,
+    "sha256": "5bfa5734baca06101f018e25d930d043f6f098fcdcb33d84283bebcaec4cbdfd",
+    "file": "Vật lí thí nghiệm 1/Slide 08 - Vật dẫn và tụ điện.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 9. Điện môi",
+    "pages": 3,
+    "formulas": 3,
+    "sha256": "59975347280377d67b739dd2cf0c1f9839ddb61081eb23070ba65c46a3549513",
+    "file": "Vật lí thí nghiệm 1/Slide 09 - Điện môi.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 10. Từ trường của dòng điện",
+    "pages": 3,
+    "formulas": 3,
+    "sha256": "3044a90f20f279c857b25a990b1dc4184809849533cf2e2f2e08af5cecacf6af",
+    "file": "Vật lí thí nghiệm 1/Slide 10 - Từ trường của dòng điện.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 11. Cảm ứng điện từ",
+    "pages": 3,
+    "formulas": 4,
+    "sha256": "a92e5a165a10e9cf7bc11a900e1e40001d8fba7829281629a5b181d0a4cf70ff",
+    "file": "Vật lí thí nghiệm 1/Slide 11 - Cảm ứng điện từ.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 12. Vật liệu từ",
+    "pages": 3,
+    "formulas": 2,
+    "sha256": "16599cddc1635bdb20453ac8a96aed60c730a96b499214d8cb1ddd45be3dbae4",
+    "file": "Vật lí thí nghiệm 1/Slide 12 - Vật liệu từ.pdf"
+  },
+  {
+    "subject": "Vật lí thí nghiệm 1",
+    "chapter": "Chương 13. Trường điện từ",
+    "pages": 3,
+    "formulas": 4,
+    "sha256": "36dead2f62460ba1b2725e0709f47536e12cc9ca9abeaf17419ebf131c95fa03",
+    "file": "Vật lí thí nghiệm 1/Slide 13 - Trường điện từ.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 1. Đối tượng và phương pháp nghiên cứu",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "e3ea1ad9201e6a6c0f66cfb9a2211872960308c496c505ffdf329283afe6a37b",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 01 - Đối tượng và phương pháp nghiên cứu.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 2. Tái sản xuất và tăng trưởng kinh tế",
+    "pages": 4,
+    "formulas": 1,
+    "sha256": "676ce434818e119eef6b707212481f2299d21e8e5bc4c78f8fa66870387ca237",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 02 - Tái sản xuất và tăng trưởng kinh tế.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 3. Hàng hóa và các quy luật kinh tế",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "1391dd4d8f888338053d7f04cb68af2afcd5c90360464d66917c7ecb25fab559",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 03 - Hàng hóa và các quy luật kinh tế.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 4. Sản xuất giá trị thặng dư",
+    "pages": 4,
+    "formulas": 3,
+    "sha256": "634d482c4569080a4bbfbafdac0993c6602b9de4772f7775f666e47d5a77827b",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 04 - Sản xuất giá trị thặng dư.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 5. Vận động của tư bản và tái sản xuất",
+    "pages": 4,
+    "formulas": 2,
+    "sha256": "01f0e1aacc24cf1db2f882443b86cd1623aaaad103ee9d07bbb177a5c99c7bd2",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 05 - Vận động của tư bản và tái sản xuất.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 6. Lợi nhuận và các hình thái thu nhập",
+    "pages": 4,
+    "formulas": 3,
+    "sha256": "a489f2a5f94480dd91d1d45aed95900d2723e69ffad5149f7efc7e81688e1131",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 06 - Lợi nhuận và các hình thái thu nhập.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 7. Độc quyền và độc quyền nhà nước",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "77c57b5199e1134d2e2f22bb452c672e26d8e3701aae6ac4d283d488c0de72e0",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 07 - Độc quyền và độc quyền nhà nước.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 8. Thời kỳ quá độ và cơ cấu kinh tế",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "ce38b6def1400c62b07c97cf3c566db639f7b69e95709e4328acd30c53d7f499",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 08 - Thời kỳ quá độ và cơ cấu kinh tế.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 9. Công nghiệp hóa và hiện đại hóa",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "c103e200c15baaef29fa656941598b3f416c93205706a69f967fb4ebc7d273de",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 09 - Công nghiệp hóa và hiện đại hóa.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 10. Kinh tế nông thôn",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "b299cc1ecffd2f09b5dc2c73f265977d6aa8eb350550d1ab6dd65e29b3c282a7",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 10 - Kinh tế nông thôn.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 11. Kinh tế thị trường định hướng XHCN",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "224631449531b181500d54f5a84bf7c79564128418037c9b1dace8d67babf96f",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 11 - Kinh tế thị trường định hướng XHCN.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 12. Lợi ích kinh tế và phân phối",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "90afa3c591d4f72ed839491e3be3fbce120a88f850b09bf7df85dd81a868d891",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 12 - Lợi ích kinh tế và phân phối.pdf"
+  },
+  {
+    "subject": "Kinh tế chính trị Mác-LêNin",
+    "chapter": "Chương 13. Kinh tế đối ngoại",
+    "pages": 4,
+    "formulas": 0,
+    "sha256": "a1d5b643e51b1e3ffb1ced901bad95fa7d7ff9a599ba31bc52d32f0a485146fb",
+    "file": "Kinh tế chính trị Mác-LêNin/Slide 13 - Kinh tế đối ngoại.pdf"
+  },
+  {
+    "subject": "Tin học cơ sở 2",
+    "chapter": "Chương 1. Ngôn ngữ lập trình và thuật toán",
+    "pages": 4,
+    "formulas": 1,
+    "sha256": "02750e705c5628549ef7e7a4f503b6f767abb66d3a9c3c29eabb83e98b0e7ec8",
+    "file": "Tin học cơ sở 2/Slide 01 - Ngôn ngữ lập trình và thuật toán.pdf"
+  },
+  {
+    "subject": "Tin học cơ sở 2",
+    "chapter": "Chương 2. Kiến thức cơ sở của C",
+    "pages": 5,
+    "formulas": 0,
+    "sha256": "e483cff155592ff18383155e8ec1b29641b86810d4f86993e35ff15003a581e7",
+    "file": "Tin học cơ sở 2/Slide 02 - Kiến thức cơ sở của C.pdf"
+  },
+  {
+    "subject": "Tin học cơ sở 2",
+    "chapter": "Chương 3. Cấu trúc lệnh điều khiển",
+    "pages": 5,
+    "formulas": 0,
+    "sha256": "f9822a9699857c1dfd6488b93b51bfa0a539e2a1d2c1087fe15da82850ba3020",
+    "file": "Tin học cơ sở 2/Slide 03 - Cấu trúc lệnh điều khiển.pdf"
+  },
+  {
+    "subject": "Tin học cơ sở 2",
+    "chapter": "Chương 4. Hàm và phạm vi của biến",
+    "pages": 5,
+    "formulas": 0,
+    "sha256": "1437e6ddde31c7b9d2041562e1527e0cd2d4d0a07048fce3a853f40ec5331829",
+    "file": "Tin học cơ sở 2/Slide 04 - Hàm và phạm vi của biến.pdf"
+  },
+  {
+    "subject": "Tin học cơ sở 2",
+    "chapter": "Chương 5. Mảng, xâu và con trỏ",
+    "pages": 5,
+    "formulas": 0,
+    "sha256": "aac0e5cb639173ef53722259893996c66839c79119b783cb91ead554cf94239f",
+    "file": "Tin học cơ sở 2/Slide 05 - Mảng, xâu và con trỏ.pdf"
+  },
+  {
+    "subject": "Tin học cơ sở 2",
+    "chapter": "Chương 6. Dữ liệu kiểu tệp",
+    "pages": 5,
+    "formulas": 0,
+    "sha256": "8e11c0caea1d71375c85062cd4706ce4523fad6886025f95c333db2e5e0b272c",
+    "file": "Tin học cơ sở 2/Slide 06 - Dữ liệu kiểu tệp.pdf"
+  }
+]
