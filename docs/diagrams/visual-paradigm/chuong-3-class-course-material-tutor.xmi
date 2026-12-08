@@ -85,26 +85,14 @@
           <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_StudentMaterialDAO_operation_0_return_upper" value="*"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_StudentMaterialDAO_operation_1" name="renderSlide" visibility="public">
+      <ownedOperation xmi:id="id_StudentMaterialDAO_operation_1" name="getPage" visibility="public">
         <ownedParameter xmi:id="id_StudentMaterialDAO_operation_1_parameter_0" name="documentId" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
         </ownedParameter>
         <ownedParameter xmi:id="id_StudentMaterialDAO_operation_1_parameter_1" name="pageNumber" direction="in">
           <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_StudentMaterialDAO_operation_1_return" name="return" direction="return">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#PageImage"/>
-        </ownedParameter>
-      </ownedOperation>
-      <ownedOperation xmi:id="id_StudentMaterialDAO_operation_2" name="getTextLayer" visibility="public">
-        <ownedParameter xmi:id="id_StudentMaterialDAO_operation_2_parameter_0" name="documentId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_StudentMaterialDAO_operation_2_parameter_1" name="pageNumber" direction="in">
-          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_StudentMaterialDAO_operation_2_return" name="return" direction="return">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#TextLayer"/>
+        <ownedParameter xmi:id="id_StudentMaterialDAO_operation_1_return" name="return" direction="return" type="id_DocumentPage">
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -177,33 +165,6 @@
         <ownedParameter xmi:id="id_MaterialAccessDAO_operation_1_return" name="return" direction="return" type="id_PageScope">
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_MaterialAccessDAO_operation_2" name="loadEnrollment" visibility="private">
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_2_parameter_0" name="studentId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_2_parameter_1" name="courseOfferingId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_2_return" name="return" direction="return" type="id_CourseEnrollment">
-        </ownedParameter>
-      </ownedOperation>
-      <ownedOperation xmi:id="id_MaterialAccessDAO_operation_3" name="loadPublication" visibility="private">
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_3_parameter_0" name="documentId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_3_parameter_1" name="courseOfferingId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_3_return" name="return" direction="return" type="id_DocumentPublication">
-        </ownedParameter>
-      </ownedOperation>
-      <ownedOperation xmi:id="id_MaterialAccessDAO_operation_4" name="loadMaterial" visibility="private">
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_4_parameter_0" name="documentId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_MaterialAccessDAO_operation_4_return" name="return" direction="return" type="id_CourseMaterial">
-        </ownedParameter>
-      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_TutorConversationDAO" name="TutorConversationDAO">
       <ownedComment xmi:id="id_TutorConversationDAO_stereotype" body="stereotype: DAO"/>
@@ -258,30 +219,6 @@
         </ownedParameter>
         <ownedParameter xmi:id="id_DocumentIndexDAO_operation_0_return" name="return" direction="return">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#EvidenceSet"/>
-        </ownedParameter>
-      </ownedOperation>
-      <ownedOperation xmi:id="id_DocumentIndexDAO_operation_1" name="loadIndex" visibility="private">
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_1_parameter_0" name="documentId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_1_parameter_1" name="documentVersion" direction="in">
-          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_1_return" name="return" direction="return" type="id_DocumentIndex">
-        </ownedParameter>
-      </ownedOperation>
-      <ownedOperation xmi:id="id_DocumentIndexDAO_operation_2" name="findChunks" visibility="private">
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_parameter_0" name="scope" direction="in" type="id_PageScope">
-        </ownedParameter>
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_parameter_1" name="query" direction="in">
-          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_parameter_2" name="queryVector" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#QueryVector"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_DocumentIndexDAO_operation_2_return" name="return" direction="return" type="id_DocumentChunk">
-          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_DocumentIndexDAO_operation_2_return_lower" value="0"/>
-          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_DocumentIndexDAO_operation_2_return_upper" value="*"/>
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -407,9 +344,15 @@
       <ownedAttribute xmi:id="id_DocumentPage_attribute_1" name="pageNumber" visibility="private">
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
       </ownedAttribute>
-      <ownedOperation xmi:id="id_DocumentPage_operation_2" name="DocumentPage" visibility="public">
-        <ownedComment xmi:id="id_DocumentPage_operation_2_constructor" body="constructor: packages typed DocumentPageData; no query, validation or persistence"/>
-        <ownedParameter xmi:id="id_DocumentPage_operation_2_parameter_0" name="data" direction="in">
+      <ownedAttribute xmi:id="id_DocumentPage_attribute_2" name="image" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#PageImage"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_DocumentPage_attribute_3" name="textLayer" visibility="private">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#TextLayer"/>
+      </ownedAttribute>
+      <ownedOperation xmi:id="id_DocumentPage_operation_4" name="DocumentPage" visibility="public">
+        <ownedComment xmi:id="id_DocumentPage_operation_4_constructor" body="constructor: packages typed DocumentPageData; no query, validation or persistence"/>
+        <ownedParameter xmi:id="id_DocumentPage_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentPageData"/>
         </ownedParameter>
       </ownedOperation>
@@ -568,6 +511,25 @@
         <ownedComment xmi:id="id_PageCitation_operation_3_constructor" body="constructor: packages typed PageCitationData; no query, validation or persistence"/>
         <ownedParameter xmi:id="id_PageCitation_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#PageCitationData"/>
+        </ownedParameter>
+      </ownedOperation>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="id_OpenRouterAPI" name="OpenRouterAPI">
+      <ownedComment xmi:id="id_OpenRouterAPI_stereotype" body="stereotype: external"/>
+      <ownedOperation xmi:id="id_OpenRouterAPI_operation_0" name="createEmbedding" visibility="public">
+        <ownedParameter xmi:id="id_OpenRouterAPI_operation_0_parameter_0" name="body" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#EmbeddingRequest"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_OpenRouterAPI_operation_0_return" name="return" direction="return">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#EmbeddingResponse"/>
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_OpenRouterAPI_operation_1" name="createChatCompletion" visibility="public">
+        <ownedParameter xmi:id="id_OpenRouterAPI_operation_1_parameter_0" name="body" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatCompletionRequest"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_OpenRouterAPI_operation_1_return" name="return" direction="return">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatCompletionResponse"/>
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -735,5 +697,11 @@
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_38_DocumentIndexDAO_DocumentIndex" name="" client="id_DocumentIndexDAO" supplier="id_DocumentIndex"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_39_DocumentIndexDAO_DocumentChunk" name="" client="id_DocumentIndexDAO" supplier="id_DocumentChunk"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_40_TutorConversationDAO_AnswerResponse" name="" client="id_TutorConversationDAO" supplier="id_AnswerResponse"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_41_MaterialAccessDAO_Student" name="" client="id_MaterialAccessDAO" supplier="id_Student"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_42_MaterialAccessDAO_CourseOffering" name="" client="id_MaterialAccessDAO" supplier="id_CourseOffering"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_43_CourseMaterialTutorDAO_PageQuestion" name="" client="id_CourseMaterialTutorDAO" supplier="id_PageQuestion"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_44_AnswerResponseDAO_PageCitation" name="" client="id_AnswerResponseDAO" supplier="id_PageCitation"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_45_DocumentIndexDAO_OpenRouterAPI" name="" client="id_DocumentIndexDAO" supplier="id_OpenRouterAPI"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_46_TutorPipelineDAO_OpenRouterAPI" name="" client="id_TutorPipelineDAO" supplier="id_OpenRouterAPI"/>
   </uml:Model>
 </xmi:XMI>

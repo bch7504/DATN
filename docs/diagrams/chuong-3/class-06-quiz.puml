@@ -52,14 +52,10 @@ class QuizDAO <<DAO>> {
 }
 class QuizLifecycleDAO <<DAO>> {
   +create(actorId: UUID, request: QuizRequest): QuizDraft
-  -validateQuizOutput(draft: QuizDraft, documents: Document[], scope: AuthorizedScope, expectedCount: Integer?): void
+  -saveDraft(actorId: UUID, scope: AuthorizedScope, draft: QuizDraft): Quiz
   +acceptStudent(studentId: UUID, id: UUID): QuizSummary
   +publishTeacher(teacherId: UUID, id: UUID): QuizSummary
   +reject(actorId: UUID, id: UUID): QuizSummary
-  -saveQuiz(data: QuizData): Quiz
-  -saveSource(data: QuizSourceData): QuizSource
-  -saveQuestion(data: QuizQuestionData): QuizQuestion
-  -saveQuestionSource(data: QuizQuestionSourceData): QuizQuestionSource
   -updateQuizStatus(quizId: UUID, status: QuizStatus): Quiz
 }
 class QuizAttemptDAO <<DAO>> {
@@ -72,7 +68,6 @@ class QuizScoringDAO <<DAO>> {
 class QuizAccessDAO <<DAO>> {
   +authorizeGeneration(actorId: UUID, request: QuizRequest): AuthorizedScope
   +authorizeAttempt(studentId: UUID, quizId: UUID): void
-  -loadDocument(documentId: UUID): Document
 }
 class AiGatewayDAO <<DAO>> {
   +generate(request: InternalQuizRequest): QuizDraft
@@ -277,4 +272,24 @@ note right of QuizScoringDAO
   Python/LLM chỉ tạo bản nháp Quiz.
 end note
 note "DAO methods own querying, validation and persistence.\nEntity constructors only package typed data into objects.\nEach XxxData record has exactly the fields of Xxx shown here.\nResponse DAO is a logical object assembler, not a new database table.\nThis is the report design; no runtime class or API is added." as ResponsibilityContract
+note as MainFlowContract
+Business operations stay grouped; participating entities remain visible.
+DAO constructor calls package typed records; entities never query or persist.
+Entities package typed data; no runtime API is changed.
+end note
+QuizDAO ..> QuizRequest
+QuizDraftDAO ..> McqSingleQuestion
+class OpenRouterAPI <<external>> {
+  +createEmbedding(body: EmbeddingRequest): EmbeddingResponse
+  +createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse
+}
+note right of OpenRouterAPI
+  External API contract used only by Python.
+  createEmbedding: model + input -> vectors.
+  createChatCompletion: model + messages + JSON Schema -> structured output.
+  Reranking uses chat completion, not a separate rerank endpoint.
+  Timeout, rate limit and provider failure propagate as errors.
+end note
+DocumentIndexDAO ..> OpenRouterAPI
+QuizGeneratorDAO ..> OpenRouterAPI
 @enduml

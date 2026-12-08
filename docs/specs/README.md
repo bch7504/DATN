@@ -43,6 +43,12 @@ Thư mục này mô tả chức năng, luồng sử dụng và các lần thay �
 
 29. [`38-personal-ai-tutor-and-quiz-interface.md`](38-personal-ai-tutor-and-quiz-interface.md) — tải nền lịch sử, trình bày câu trả lời/trích đoạn, câu hỏi Tutor hiện ngay, khung cuộn riêng và đáp án/giải thích Quiz mở-đóng
 
+30. [`39-slide-annotations-and-navigation-loading.md`](39-slide-annotations-and-navigation-loading.md) — thanh công cụ slide bật/tắt, lưu đánh dấu riêng bằng Java/V36 và loại request/tải mã thừa khi điều hướng
+
+31. [`40-slide-selection-to-tutor-plan.md`](40-slide-selection-to-tutor-plan.md) — kế hoạch và triển khai tô sáng nhạt, đưa chữ trong vùng khoanh/chọn vào thẻ ngữ cảnh AI Tutor; dùng API hiện có
+
+32. [`41-restore-slide-supporting-upload.md`](41-restore-slide-supporting-upload.md) — khôi phục khung giáo trình đính kèm phục vụ hỏi đáp slide, giới hạn cả bộ và giữ tệp khi tải lỗi
+
 ## Quy ước sử dụng
 
 - `specification.md` chốt product scope và quyết định xuyên module.

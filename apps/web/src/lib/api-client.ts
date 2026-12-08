@@ -642,6 +642,19 @@ export const studentApi = {
 };
 /** Student Course Material PDF library, accessed only through the Java API. */
 export const materialApi = {
+    /** Args: authorized document UUID, one-based page. Input: Student session.
+     * Output: current-version private marks/revision. Errors: Java Viewer/access or network errors. */
+    getPageAnnotations(documentId: string, pageNumber: number): Promise<import("@/types/material").PageAnnotations> {
+        return apiFetch(`/student/materials/${encodeURIComponent(documentId)}/pages/${pageNumber}/annotations`);
+    },
+    /** Args: document, page, normalized marks plus last server version/revision.
+     * Output: saved revision. Errors: 409 version/concurrency, 422 bounds, auth/network errors.
+     * Caller retains draft on failure; never auto-overwrite a conflict. */
+    savePageAnnotations(documentId: string, pageNumber: number, body: import("@/types/material").SavePageAnnotations): Promise<import("@/types/material").PageAnnotations> {
+        return apiFetch(`/student/materials/${encodeURIComponent(documentId)}/pages/${pageNumber}/annotations`, {
+            method: "PUT", body: JSON.stringify(body),
+        });
+    },
     async getMaterials(offeringId?: string): Promise<TeacherDocument[]> {
         const endpoint = offeringId
             ? `/student/course-offerings/${offeringId}/materials`

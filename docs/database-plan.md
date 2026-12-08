@@ -287,6 +287,10 @@ Audit tối thiểu: auth, tạo Teacher/phân công môn, trạng thái tài kh
 - Archive Course Offering giữ enrollment, publication, Note/progress theo retention; lock ưu tiên chặn access.
 - Backup PostgreSQL và Object Storage; restore drill trước demo.
 
+### Đánh dấu cá nhân trên slide (V36)
+
+`app.course_material_page_annotations` lưu dữ liệu hình học JSONB có schema, không lưu SVG/HTML thực thi. Khóa chính `(student_id,document_id,document_version,page_number)` tách dữ liệu theo owner và phiên bản; ID tham chiếu `app.users`/`app.documents` với ON DELETE CASCADE. `revision BIGINT > 0` dùng compare-and-swap để chặn ghi đè giữa các tab; bản chưa lưu được API biểu diễn bằng revision 0. Xóa hết nét vẫn giữ hàng có JSON `[]` và revision mới. `updated_at` lấy từ Java. Mỗi GET/PUT đều kiểm lại quyền Viewer. Không cập nhật progress, learning event, nội dung PDF hay schema `ai`.
+
 ## 11. Migration từ baseline cũ
 
 Không sửa migration đã chạy. Nếu schema cũ đã tồn tại, tạo forward migration:

@@ -22,6 +22,19 @@ const personalAiOnly = process.argv.includes("--personal-ai-only");
 const wideLayoutOnly = process.argv.includes("--wide-layout-only");
 const loadingPerformanceOnly = process.argv.includes("--loading-performance-only");
 const slideTutorOnly = process.argv.includes("--slide-tutor-only");
+const slideAnnotationsOnly = process.argv.includes("--slide-annotations-only");
+const teacherUploadOnly = process.argv.includes("--teacher-upload-only");
+const slideSelectionOnly = process.argv.includes("--slide-selection-only");
+let holdSelectionText = true;
+const heldSelectionText = [];
+const selectionTextLayer = {pageNumber:1,pageWidth:800,pageHeight:600,items:[
+  {text:'A + B = B + A',x:170,y:120,width:250,height:22},
+  {text:'Đại số Boole',x:170,y:170,width:250,height:22},
+  {text:'Ngoài vùng chọn',x:600,y:450,width:150,height:22},
+]};
+const heldTeacherUploads = [];
+const savedAnnotations = new Map();
+let rejectAnnotationOnce = false;
 const quizGenerationOnly = process.argv.includes("--quiz-generation-only");
 const heldQuizRequests = [];
 const quizGenerationRequests = [];
@@ -112,7 +125,13 @@ function fixture(endpoint, method, body) {
   if (endpoint === "/teacher/resource-libraries") return [{ id: "library1", name: "Tài liệu tải lên", libraryType: "DEFAULT", subjectId: null, subjectCode: null, subjectName: null, items: [], createdAt: timestamp }];
   if (endpoint === "/teacher/documents" && method === "POST") return document;
   if (endpoint === "/teacher/documents" || endpoint === "/student/materials" || endpoint.endsWith("/materials")) return page([document]);
-  if (/^\/student\/materials\/doc1\/slides\/\d+\/text-layer$/.test(endpoint)) return {pageNumber:Number(endpoint.split('/')[5]),pageWidth:800,pageHeight:600,items:[]};
+  if (/^\/student\/materials\/doc1\/slides\/\d+\/text-layer$/.test(endpoint)) return {pageNumber:Number(endpoint.split('/')[5]),pageWidth:800,pageHeight:600,items:slideSelectionOnly?selectionTextLayer.items:[]};
+  if (/^\/student\/materials\/doc1\/pages\/\d+\/annotations$/.test(endpoint)) {
+    const pageNumber=Number(endpoint.split('/')[5]);
+    const current=savedAnnotations.get(pageNumber) ?? {documentId:'doc1',documentVersion:1,pageNumber,revision:0,marks:[],updatedAt:null};
+    if(method==='PUT') { const next={...current,...body,revision:current.revision+1,updatedAt:timestamp}; savedAnnotations.set(pageNumber,next); return next; }
+    return current;
+  }
   if (/^\/student\/materials\/doc1\/pages\/\d+\/note$/.test(endpoint)) return {documentId:'doc1',pageNumber:1,content:'',updatedAt:null};
   if (endpoint === '/student/materials/doc1/tutor/history') return tutorHistoryFixture;
   if (endpoint === "/personal-documents") return page(personalAiOnly || quizGenerationOnly ? personalDocuments : [{ ...document, status: "READY" }]);
@@ -683,6 +702,74 @@ async function runSlideTutorFlow() {
   console.log('PASS Slide Tutor: immediate pending question, hidden intro, delayed history retained, captured page, De Morgan math, failure and reload');
 }
 
+/** Args: none. Input: synthetic slide and versioned private annotation API.
+ * Output: void; exercises real pointer gestures, toggle/hide, history, zoom/resize, page/reload and conflict.
+ * Errors: missing geometry, lost marks, incorrect persistence or unexpected HTTP fails CLI. */
+async function runSlideAnnotationsFlow() {
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+  await visit('/materials/doc1/viewer','STUDENT');
+  await waitFor("!!document.querySelector('[data-testid=\"slide-mark-overlay\"]') && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  assert.equal(await evaluate("document.querySelector('#slide-mark-toolbar')===null"),true);
+  await click('[aria-controls="slide-mark-toolbar"]');
+  /** @param {string} label Tool label. @returns {Promise<void>} Clicks that tool; errors propagate. */
+  const tool=async(label)=>{await evaluate(`Array.from(document.querySelectorAll('#slide-mark-toolbar button')).find(button=>button.textContent===${JSON.stringify(label)}).click()`);};
+  /** @param {number[]} from Normalized start. @param {number[]} to Normalized end.
+   * @returns {Promise<void>} Real captured mouse gesture on SVG. @throws Browser/protocol error. */
+  const draw=async(from,to)=>{
+    await evaluate("document.querySelector('[data-testid=\"slide-mark-overlay\"]').scrollIntoView({block:'center'})");
+    const rect=await evaluate("(() => {const rect=document.querySelector('[data-testid=\"slide-mark-overlay\"]').getBoundingClientRect();return {x:rect.x,y:rect.y,w:rect.width,h:rect.height};})()");
+    const x=rect.x+rect.w*from[0],y=rect.y+rect.h*from[1];
+    await command('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+    await command('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+    for(let i=1;i<=8;i++) await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:rect.x+rect.w*(from[0]+(to[0]-from[0])*i/8),y:rect.y+rect.h*(from[1]+(to[1]-from[1])*i/8),buttons:1});
+    await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:rect.x+rect.w*to[0],y:rect.y+rect.h*to[1],button:'left',buttons:0,clickCount:1});
+  };
+  await tool('Khoanh tròn'); await draw([.2,.2],[.6,.6]);
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===1 && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  assert.equal(savedAnnotations.get(1).marks[0].type,'ellipse');
+  const geometry=await evaluate("document.querySelector('[data-mark-id] ellipse').outerHTML");
+  await click('[aria-label="Phóng to slide"]');
+  assert.equal(await evaluate("document.querySelector('[data-mark-id] ellipse').outerHTML"),geometry);
+  await command('Emulation.setDeviceMetricsOverride',{width:1000,height:900,deviceScaleFactor:1,mobile:false});
+  assert.equal(await evaluate("document.querySelector('[data-mark-id] ellipse').outerHTML"),geometry);
+  await click('[aria-controls="slide-mark-toolbar"]');
+  assert.equal(await evaluate("document.querySelector('#slide-mark-toolbar')===null && document.querySelectorAll('[data-mark-id]').length===1 && document.querySelector('[data-testid=\"slide-mark-overlay\"]').style.pointerEvents==='none'"),true);
+  await evaluate("Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Ẩn đánh dấu').click()");
+  assert.equal(await evaluate("document.querySelectorAll('[data-mark-id]').length"),0);
+  await evaluate("Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Hiện đánh dấu').click()");
+  await click('[aria-controls="slide-mark-toolbar"]');
+  await click('[aria-label="Hoàn tác đánh dấu"]');
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===0");
+  await click('[aria-label="Làm lại đánh dấu"]');
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===1 && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  await click('[aria-label="Slide sau"]');
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===0 && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  await tool('Tô sáng'); await draw([.15,.25],[.5,.35]);
+  await tool('Bút vẽ'); await draw([.3,.5],[.7,.6]);
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===2 && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  assert.deepEqual(savedAnnotations.get(2).marks.map(mark=>mark.type),['highlight','pen']);
+  await tool('Tẩy'); await draw([.3,.3],[.35,.3]);
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===1 && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  await click('[aria-label="Slide trước"]');
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===1 && !!document.querySelector('[data-mark-id] ellipse')");
+  await command('Page.reload');
+  await waitFor("document.querySelectorAll('[data-mark-id]').length===1 && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  assert.equal(await evaluate("document.querySelector('#slide-mark-toolbar')===null"),true);
+  await click('[aria-controls="slide-mark-toolbar"]'); await tool('Bút vẽ');
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true,'Annotation toolbar must fit mobile');
+  const screenshot=await command('Page.captureScreenshot',{format:'png'});
+  const screenshotPath=path.join(__dirname,'../../../tmp/slide-annotation-mobile.png');
+  fs.mkdirSync(path.dirname(screenshotPath),{recursive:true});fs.writeFileSync(screenshotPath,Buffer.from(screenshot.data,'base64'));
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+  rejectAnnotationOnce=true; await draw([.3,.7],[.6,.8]);
+  await waitFor("document.body.innerText.includes('Synthetic concurrent annotation edit')");
+  assert.equal(await evaluate("document.querySelectorAll('[data-mark-id]').length"),2);
+  assert.equal(savedAnnotations.get(1).marks.length,1,'A conflict must retain the new local mark without overwriting the server');
+  assert.deepEqual(unexpected,[]); assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS annotation toggle, circle/highlight/pen/eraser, undo/redo, zoom/resize, page/reload persistence and conflict protection');
+}
+
 /** Args: none. Input: held synthetic Quiz requests. Output: Promise<void>; verifies cancellation/idempotency, answer disclosure and viewport scrolling. Errors: assertion/API mismatch fails run. */
 async function runQuizGenerationFlow() {
   await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
@@ -743,6 +830,143 @@ async function runQuizGenerationFlow() {
   console.log('PASS Quiz pending/cancel/retry keys, error recovery, hidden sources, per-question answer/reason toggle and fixed desktop/mobile frames');
 }
 
+/** Args: none. Input: authorized synthetic text layer/annotations and captured Tutor requests.
+ * Returns: Promise<void>; verifies delayed extraction, region context, cancellation, native selection and scope.
+ * Errors: assertion/browser/API mismatch fails CLI. No PDF/user prompt/model request is sent to real services. */
+async function runSlideSelectionFlow() {
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+  await visit('/materials/doc1/viewer','STUDENT');
+  await waitFor("!!document.querySelector('[data-testid=\"slide-mark-overlay\"]') && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  await click('[aria-controls="slide-mark-toolbar"]');
+  /** @param {string} label Required tool label. @returns {Promise<void>} Selects a tool; browser errors propagate. */
+  const tool=async(label)=>{await evaluate(`Array.from(document.querySelectorAll('#slide-mark-toolbar button')).find(b=>b.textContent===${JSON.stringify(label)}).click()`);};
+  /** @param {number[]} from Normalized start. @param {number[]} to Normalized finish.
+   * @returns {Promise<void>} Draws a real pointer gesture. @throws Browser/protocol error. */
+  const draw=async(from,to)=>{
+    await evaluate("document.querySelector('[data-testid=\"slide-mark-overlay\"]').scrollIntoView({block:'center'})");
+    const r=await evaluate("(() => {const r=document.querySelector('[data-testid=\"slide-mark-overlay\"]').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})()");
+    await command('Input.dispatchMouseEvent',{type:'mousePressed',x:r.x+r.w*from[0],y:r.y+r.h*from[1],button:'left',buttons:1,clickCount:1});
+    await command('Input.dispatchMouseEvent',{type:'mouseMoved',x:r.x+r.w*to[0],y:r.y+r.h*to[1],buttons:1});
+    await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:r.x+r.w*to[0],y:r.y+r.h*to[1],button:'left',buttons:0,clickCount:1});
+  };
+  await tool('Khoanh tròn');await draw([.15,.1],[.7,.4]);
+  await waitFor("document.body.innerText.includes('Đang lấy nội dung đã chọn…')");
+  assert.equal(tutorQuestionRequests.length,0,'Selecting a region must not call AI');
+  holdSelectionText=false;
+  for(const pending of heldSelectionText.splice(0))await releaseChatRequest(pending,200,selectionTextLayer);
+  await waitFor("document.querySelector('[aria-label=\"Nội dung được chọn trên slide\"]')?.value.includes('A + B = B + A')");
+  const quote=await evaluate("document.querySelector('[aria-label=\"Nội dung được chọn trên slide\"]').value");
+  assert.match(quote,/Đại số Boole/);assert.doesNotMatch(quote,/Ngoài vùng/);
+  await click('[aria-label="Phóng to slide"]');
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"Nội dung được chọn trên slide\"]').value"),quote);
+  await click('button[title="Vừa khung"]');
+  await fill('[aria-label="Nội dung được chọn trên slide"]','x'.repeat(2001));
+  await fill('#tutor-question','Giải thích');
+  await waitFor("document.querySelector('aside form button[type=submit]').disabled && document.body.innerText.includes('vượt 2.000 ký tự')");
+  assert.equal(tutorQuestionRequests.length,0);
+  await fill('[aria-label="Nội dung được chọn trên slide"]',quote);
+  await fill('#tutor-question','Giải thích công thức này');
+  const selectionPreview=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  const selectionPreviewPath=path.resolve(__dirname,'../../../tmp/slide-selection-tutor.png');
+  fs.mkdirSync(path.dirname(selectionPreviewPath),{recursive:true});fs.writeFileSync(selectionPreviewPath,Buffer.from(selectionPreview.data,'base64'));
+  await click('aside form button[type=submit]');
+  for(let i=0;i<40&&!heldTutorAnswerRequests.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  assert.match(tutorQuestionRequests[0].body.question,/Nội dung được chọn trên trang 1/);
+  assert.match(tutorQuestionRequests[0].body.question,/A \+ B = B \+ A/);
+  await releaseChatRequest(heldTutorAnswerRequests.shift(),503,{code:'AI_SERVICE_UNAVAILABLE',message:'Synthetic selected-region failure'});
+  await waitFor("document.querySelector('#tutor-question').value==='Giải thích công thức này' && !!document.querySelector('[aria-label=\"Nội dung được chọn trên slide\"]')");
+  await click('aside form button[type=submit]');
+  for(let i=0;i<40&&!heldTutorAnswerRequests.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  await releaseChatRequest(heldTutorAnswerRequests.shift(),200,tutorReply);
+  await waitFor("!document.querySelector('[aria-label=\"Nội dung đã chọn cho AI Tutor\"]')");
+  await tool('Tô sáng');await draw([.18,.18],[.65,.34]);
+  await waitFor("!!document.querySelector('[aria-label=\"Nội dung đã chọn cho AI Tutor\"]')");
+  assert.equal(await evaluate("Number(document.querySelector('[data-mark-id] rect').getAttribute('opacity'))<=.18"),true);
+  await click('[aria-label="Hoàn tác đánh dấu"]');
+  await waitFor("!document.querySelector('[aria-label=\"Nội dung đã chọn cho AI Tutor\"]')");
+  await tool('Bôi đen / chọn chữ');
+  await evaluate("(() => {const el=document.querySelector('[aria-label=\"Lớp chữ có thể bôi đen\"] text');const range=window.document.createRange();range.selectNodeContents(el);const selected=window.getSelection();selected.removeAllRanges();selected.addRange(range);})()");
+  await waitFor("document.querySelector('[aria-label=\"Nội dung được chọn trên slide\"]')?.value==='A + B = B + A'");
+  await fill('#tutor-question','Giữ câu hỏi đang nhập');
+  await click('[aria-label="Slide sau"]');
+  await waitFor("!document.querySelector('[aria-label=\"Nội dung đã chọn cho AI Tutor\"]') && document.querySelector('#tutor-question').value==='Giữ câu hỏi đang nhập'");
+  await waitFor("!!document.querySelector('img[alt^=\"Trang 2:\"]') && !!document.querySelector('[data-testid=\"slide-mark-overlay\"]') && document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  await tool('Khoanh tròn');await draw([.72,.4],[.94,.55]);
+  await waitFor("document.body.innerText.includes('Vùng này chưa có chữ')",10000);
+  await evaluate("Array.from(document.querySelectorAll('aside form button')).find(b=>b.textContent==='Bỏ chọn').click()");
+  await waitFor("document.body.innerText.includes('Đã đồng bộ đánh dấu')");
+  rejectAnnotationOnce=true;
+  await draw([.18,.18],[.65,.34]);
+  await waitFor("document.body.innerText.includes('Synthetic concurrent annotation edit') && !document.querySelector('[aria-label=\"Nội dung đã chọn cho AI Tutor\"]')");
+  assert.equal(tutorQuestionRequests.length,2,'Only explicit submits call AI');
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Slide selection: delayed text, automatic preview, no automatic AI, prompt payload/retry, pale highlight, undo, native text, page scope and empty region');
+}
+
+/** Args: none. Input: synthetic browser File objects and intercepted Java API only.
+ * Output: Promise<void>; verifies supporting-file picker, limits, type switch, actual multipart and failed-upload retry.
+ * Errors: assertion/API/browser mismatch fails the CLI; no uploads reach the real backend. */
+async function runTeacherUploadFlow() {
+  document.title=document.fileName;
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await visit('/teacher/documents/upload','TEACHER');
+  await waitFor("document.querySelector('main select').value==='library1' && document.querySelectorAll('main input[type=file]').length===2");
+  /** @param {number} index Required picker position. @param {{name:string,size?:number}[]} files Synthetic nonempty file definitions.
+   * @returns {Promise<void>} Dispatches one local file selection. @throws {Error} Missing picker/browser failure. */
+  async function pick(index,files) {
+    await evaluate(`(() => { const input=document.querySelectorAll('main input[type=file]')[${index}];const transfer=new DataTransfer();
+      for(const f of ${JSON.stringify(files)})transfer.items.add(new File([f.size ? new Uint8Array(f.size) : 'synthetic PDF text'],f.name,{type:'application/pdf'}));
+      input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  }
+  await pick(0,[{name:'slides.pdf'}]);
+  await pick(1,[{name:'book.pdf'},{name:'handout.pdf'}]);
+  await waitFor("document.body.innerText.includes('Đã chọn 2/10')");
+  await click('button[aria-label="Bỏ tệp handout.pdf"]');
+  await pick(1,[{name:'wrong.pptx'}]);
+  await waitFor("document.body.innerText.includes('Chỉ nhận tệp .PDF.')");
+  assert.equal(await evaluate("document.body.innerText.includes('Đã chọn 1/10')"),true);
+  await pick(1,Array.from({length:11},(_,i)=>({name:`extra-${i}.pdf`})));
+  await waitFor("document.body.innerText.includes('Chọn tối đa 10 tệp')");
+  await pick(1,[{name:'large.pdf',size:20*1024*1024}]);
+  await waitFor("document.querySelector('main button[type=submit]').disabled && document.body.innerText.includes('vượt giới hạn')");
+  assert.equal(heldTeacherUploads.length,0);
+  await click('button[aria-label="Bỏ tệp large.pdf"]');
+  await fill('main label:nth-child(2) select','REFERENCE_PDF');
+  await waitFor("document.querySelectorAll('main input[type=file]').length===1");
+  await fill('main label:nth-child(2) select','SLIDE_PDF');
+  await waitFor("document.querySelectorAll('main input[type=file]').length===2 && document.body.innerText.includes('Đã chọn 0/10')");
+  await pick(1,[{name:'book.pdf'}]);
+  await evaluate(`(() => {const originalFetch=window.fetch.bind(window);window.__teacherUploadBundles=[];
+    window.fetch=(url,options)=>{if(options?.body instanceof FormData)window.__teacherUploadBundles.push({file:options.body.get('file')?.name,
+      title:options.body.get('title'),materialType:options.body.get('materialType'),libraryId:options.body.get('libraryId'),
+      supportingFiles:options.body.getAll('supportingFiles').map(file=>file.name)});return originalFetch(url,options);};})()`);
+  await click('main button[type=submit]');
+  await waitFor("document.body.innerText.includes('Đang tải và xử lý...')");
+  for(let i=0;i<40&&!heldTeacherUploads.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(heldTeacherUploads.length,1);
+  assert.equal(await evaluate("[...document.querySelectorAll('main input[type=file],main select')].every(el=>el.disabled)"),true);
+  const expected={file:'slides.pdf',title:'slides.pdf',materialType:'SLIDE_PDF',libraryId:'library1',supportingFiles:['book.pdf']};
+  assert.deepEqual(await evaluate('window.__teacherUploadBundles[0]'),expected);
+  await releaseChatRequest(heldTeacherUploads[0],503,{code:'STORAGE_NOT_READY',message:'Synthetic upload failure'});
+  await waitFor("document.body.innerText.includes('Synthetic upload failure') && !document.querySelector('main button[type=submit]').disabled");
+  assert.equal(await evaluate("document.body.innerText.includes('book.pdf') && document.body.innerText.includes('Đã chọn 1/10')"),true);
+  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await evaluate("document.querySelector('button[aria-label=\"Đóng thanh điều hướng\"]')?.click()");
+  await waitFor("document.querySelector('button[aria-label=\"Đóng thanh điều hướng\"]').closest('aside').getBoundingClientRect().right<=1");
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);
+  const preview=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+  const previewPath=path.resolve(__dirname,'../../../tmp/teacher-upload-supporting-mobile.png');
+  fs.mkdirSync(path.dirname(previewPath),{recursive:true});fs.writeFileSync(previewPath,Buffer.from(preview.data,'base64'));
+  await click('main button[type=submit]');
+  for(let i=0;i<40&&heldTeacherUploads.length<2;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(heldTeacherUploads.length,2);
+  assert.deepEqual(await evaluate('window.__teacherUploadBundles[1]'),expected);
+  await releaseChatRequest(heldTeacherUploads[1],200,{...document,id:'new-slide',status:'PENDING_PROCESSING'});
+  await waitFor("location.pathname==='/teacher/documents/libraries/library1'");
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Teacher slide supporting PDFs, removal/type reset, 10-file/20-MB limits, multipart, busy lock, error retry and mobile layout');
+}
+
 /** Args: none. Input: synthetic role fixtures and running Next app. Output: Promise<void>; exercises route separation, browser history, reload and write payloads. Errors: assertion/protocol/API mismatch fails the CLI. */
 async function run() {
   assert.ok(fs.existsSync(chromePath), "Chrome is required");
@@ -764,15 +988,21 @@ async function run() {
         const { requestId, request } = message.params;
         const endpoint = new URL(request.url).pathname.replace(/^.*\/api\/v1/, "");
         let body = {}; try { body = JSON.parse(request.postData || "{}"); } catch { /* Multipart form contents are irrelevant to navigation fixtures. */ }
+        if(teacherUploadOnly && request.method==='POST' && endpoint==='/teacher/documents') {heldTeacherUploads.push(requestId);return;}
+        if(slideSelectionOnly && holdSelectionText && request.method==='GET' && endpoint.endsWith('/text-layer')) {heldSelectionText.push(requestId);return;}
         if(quizGenerationOnly && request.method==='POST' && endpoint==='/quizzes') {
           const key=Object.entries(request.headers).find(([name])=>name.toLowerCase()==='idempotency-key')?.[1];
           quizGenerationRequests.push({key,body});heldQuizRequests.push(requestId);return;
         }
-        if(slideTutorOnly && request.method==='GET' && /^\/student\/materials\/doc1\/slides\/\d+$/.test(endpoint)) {
+        if((slideTutorOnly || slideAnnotationsOnly || slideSelectionOnly) && request.method==='GET' && /^\/student\/materials\/doc1\/slides\/\d+$/.test(endpoint)) {
           await command('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'image/png'},{name:'Access-Control-Allow-Origin',value:origin},{name:'Access-Control-Allow-Credentials',value:'true'}],body:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZKkAAAAASUVORK5CYII='}).catch(error=>{if(!/Invalid InterceptionId/i.test(error.message)) throw error;});return;
         }
+        if((slideAnnotationsOnly || slideSelectionOnly) && rejectAnnotationOnce && request.method==='PUT' && endpoint.endsWith('/annotations')) {
+          rejectAnnotationOnce=false;
+          await releaseChatRequest(requestId,409,{code:'ANNOTATIONS_CHANGED',message:'Synthetic concurrent annotation edit'});return;
+        }
         if(slideTutorOnly && request.method==='GET' && endpoint==='/student/materials/doc1/tutor/history' && holdTutorHistory) {heldTutorHistoryRequests.push(requestId);return;}
-        if(slideTutorOnly && request.method==='POST' && /^\/student\/materials\/doc1\/pages\/\d+\/tutor$/.test(endpoint)) {
+        if((slideTutorOnly || slideSelectionOnly) && request.method==='POST' && /^\/student\/materials\/doc1\/pages\/\d+\/tutor$/.test(endpoint)) {
           tutorQuestionRequests.push({endpoint,body});
           if(rejectTutorQuestion) await releaseChatRequest(requestId,503,{code:'AI_SERVICE_UNAVAILABLE',message:'Synthetic Tutor failure'});
           else heldTutorAnswerRequests.push(requestId);
@@ -807,6 +1037,8 @@ async function run() {
     await command("Emulation.setTimezoneOverride", { timezoneId: "Asia/Ho_Chi_Minh" });
 
     if (feedbackOnly) { await runFeedbackFlow(); return; }
+    if (teacherUploadOnly) { await runTeacherUploadFlow(); return; }
+    if (slideSelectionOnly) { await runSlideSelectionFlow(); return; }
     if (adminUsersOnly) { await runAdminUsersFlow(); return; }
     if (adminLayoutOnly) { await runAdminLayoutFlow(); return; }
     if (studentDashboardOnly) { await runStudentDashboardFlow(); return; }
@@ -816,6 +1048,7 @@ async function run() {
     if (wideLayoutOnly) { await runWideLayoutFlow(); return; }
     if (loadingPerformanceOnly) { await runLoadingPerformanceFlow(); return; }
     if (slideTutorOnly) { await runSlideTutorFlow(); return; }
+    if (slideAnnotationsOnly) { await runSlideAnnotationsFlow(); return; }
     if (quizGenerationOnly) { await runQuizGenerationFlow(); return; }
 
     await visit("/teacher/assignments");

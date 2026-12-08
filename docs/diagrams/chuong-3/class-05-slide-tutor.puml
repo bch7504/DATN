@@ -46,8 +46,7 @@ class PageNoteView <<view>> {
 
 class StudentMaterialDAO <<DAO>> {
   +listMaterials(studentId: UUID): CourseMaterial[]
-  +renderSlide(documentId: UUID, pageNumber: Integer): PageImage
-  +getTextLayer(documentId: UUID, pageNumber: Integer): TextLayer
+  +getPage(documentId: UUID, pageNumber: Integer): DocumentPage
 }
 class CourseMaterialTutorDAO <<DAO>> {
   +ask(documentId: UUID, pageNumber: Integer, body: PageQuestion): AnswerResponse
@@ -59,9 +58,6 @@ class PageNoteDAO <<DAO>> {
 class MaterialAccessDAO <<DAO>> {
   +authorizeView(studentId: UUID, documentId: UUID, pageNumber: Integer): PageScope
   +authorizeTutor(studentId: UUID, documentId: UUID, pageNumber: Integer): PageScope
-  -loadEnrollment(studentId: UUID, courseOfferingId: UUID): CourseEnrollment
-  -loadPublication(documentId: UUID, courseOfferingId: UUID): DocumentPublication
-  -loadMaterial(documentId: UUID): CourseMaterial
 }
 class TutorConversationDAO <<DAO>> {
   +ask(studentId: UUID, documentId: UUID, pageNumber: Integer, question: String): AnswerResponse
@@ -74,8 +70,6 @@ class TutorPipelineDAO <<DAO>> {
 }
 class DocumentIndexDAO <<DAO>> {
   +search(scope: PageScope, query: String): EvidenceSet
-  -loadIndex(documentId: UUID, documentVersion: Integer): DocumentIndex
-  -findChunks(scope: PageScope, query: String, queryVector: QueryVector): DocumentChunk[]
 }
 class GroundingValidationDAO <<DAO>> {
   +validate(answer: GeneratedAnswer, evidence: EvidenceSet): ValidationResult
@@ -118,6 +112,8 @@ class DocumentPublication <<entity>> {
 class DocumentPage <<entity>> {
   -documentId: UUID
   -pageNumber: Integer
+  -image: PageImage
+  -textLayer: TextLayer
   +DocumentPage(data: DocumentPageData)
 }
 class PageNote <<entity>> {
@@ -248,4 +244,26 @@ note right of TutorPipelineDAO
   trích dẫn phải đúng trang PDF.
 end note
 note "DAO methods own querying, validation and persistence.\nEntity constructors only package typed data into objects.\nEach XxxData record has exactly the fields of Xxx shown here.\nResponse DAO is a logical object assembler, not a new database table.\nThis is the report design; no runtime class or API is added." as ResponsibilityContract
+note as MainFlowContract
+Business operations stay grouped; participating entities remain visible.
+DAO constructor calls package typed records; entities never query or persist.
+Entities package typed data; no runtime API is changed.
+end note
+MaterialAccessDAO ..> Student
+MaterialAccessDAO ..> CourseOffering
+CourseMaterialTutorDAO ..> PageQuestion
+AnswerResponseDAO ..> PageCitation
+class OpenRouterAPI <<external>> {
+  +createEmbedding(body: EmbeddingRequest): EmbeddingResponse
+  +createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse
+}
+note right of OpenRouterAPI
+  External API contract used only by Python.
+  createEmbedding: model + input -> vectors.
+  createChatCompletion: model + messages + JSON Schema -> structured output.
+  Reranking uses chat completion, not a separate rerank endpoint.
+  Timeout, rate limit and provider failure propagate as errors.
+end note
+DocumentIndexDAO ..> OpenRouterAPI
+TutorPipelineDAO ..> OpenRouterAPI
 @enduml

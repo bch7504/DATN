@@ -18,10 +18,13 @@ import {
   StickyNote,
 } from "lucide-react";
 import { materialApi } from "@/lib/api-client";
-import { CourseMaterialTutorHistory, CourseMaterialTutorResponse, SlideTextLayer, TeacherDocument } from "@/types/material";
+import { CourseMaterialTutorHistory, CourseMaterialTutorResponse, SlideTextLayer, TeacherDocument, TutorSelection } from "@/types/material";
+import { composeTutorQuestion } from "@/lib/slide-tutor-selection";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { AssistantMessageContent } from "@/components/personal-documents/assistant-message-content";
+import { SlideCanvas } from "@/components/materials/slide-canvas";
+import { useAuth } from "@/context/auth-context";
 
 type TutorTimelineEntry = {
   id: string;
@@ -69,6 +72,7 @@ function historyToTimeline(history: CourseMaterialTutorHistory): TutorTimelineEn
  */
 export default function CourseMaterialViewerPage(): JSX.Element {
   const params = useParams<{ documentId: string }>();
+  const { user } = useAuth();
   const documentId = params.documentId;
   const [document, setDocument] = useState<TeacherDocument | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -81,10 +85,16 @@ export default function CourseMaterialViewerPage(): JSX.Element {
   const [isTutorHistoryLoading, setIsTutorHistoryLoading] = useState(false);
   const [backHref, setBackHref] = useState("/materials");
   const [slideImageUrl, setSlideImageUrl] = useState<string | null>(null);
+  const [slideImagePage, setSlideImagePage] = useState(0);
   const [slideError, setSlideError] = useState<string | null>(null);
   const [isSlideLoading, setIsSlideLoading] = useState(false);
   const [slideReloadKey, setSlideReloadKey] = useState(0);
   const [textLayer, setTextLayer] = useState<SlideTextLayer | null>(null);
+  const [isTextLayerLoading, setIsTextLayerLoading] = useState(false);
+  const [textLayerError, setTextLayerError] = useState<string | null>(null);
+  const [documentVersion, setDocumentVersion] = useState(0);
+  const [tutorSelection, setTutorSelection] = useState<TutorSelection | null>(null);
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
   const [isTutorOpen, setIsTutorOpen] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(true);
   const [noteHeight, setNoteHeight] = useState(220);
@@ -98,6 +108,20 @@ export default function CourseMaterialViewerPage(): JSX.Element {
   const pendingTutorRequest = useRef<{ id: string } | null>(null);
   const latestTutorExchangeRef = useRef<HTMLDivElement>(null);
   const tutorScrollRef = useRef<HTMLDivElement>(null);
+  const composedQuestion = composeTutorQuestion(question, tutorSelection, { documentId, documentVersion, pageNumber });
+
+  /** Args: current canvas selection or null. Output: void; opens Tutor and replaces only unsent context.
+   * Input: current page/version from Java; delayed results from another scope are ignored. Does not send AI or edit prompt. */
+  const receiveTutorSelection = useCallback((next: TutorSelection | null): void => {
+    if (next && (next.documentId !== documentId || next.pageNumber !== pageNumber
+      || next.documentVersion < 1 || (documentVersion > 0 && next.documentVersion !== documentVersion))) return;
+    setTutorSelection(next);
+    setSelectionNotice(next ? "Đã cập nhật nội dung được chọn. Hãy nhập câu hỏi rồi gửi." : null);
+    if (next) setIsTutorOpen(true);
+  }, [documentId, documentVersion, pageNumber]);
+
+  /** Input: account/document scope. Output: clears unsent selection/version; never shares context across accounts. */
+  useEffect(() => { setTutorSelection(null); setDocumentVersion(0); setSelectionNotice(null); }, [documentId, user?.id]);
 
   /**
    * @param prefix required stable entry category used only by this Tutor timeline
@@ -176,19 +200,20 @@ export default function CourseMaterialViewerPage(): JSX.Element {
     setSlideError(null);
     setSlideImageUrl(null);
     setTextLayer(null);
+    setIsTextLayerLoading(true);
+    setTextLayerError(null);
     const imageRequest = materialApi.getSlideImage(document.id, pageNumber).then((blob) => {
       objectUrl = URL.createObjectURL(blob);
-      if (active) setSlideImageUrl(objectUrl);
+      if (active) { setSlideImageUrl(objectUrl); setSlideImagePage(pageNumber); }
       else URL.revokeObjectURL(objectUrl);
-    });
+    }).catch((loadError: unknown) => {
+      if (active) setSlideError(loadError instanceof Error ? loadError.message : "Không thể hiển thị slide.");
+    }).finally(() => { if (active) setIsSlideLoading(false); });
     const textRequest = materialApi.getSlideTextLayer(document.id, pageNumber)
       .then((layer) => { if (active) setTextLayer(layer); })
-      .catch(() => { if (active) setTextLayer(null); });
-    Promise.all([imageRequest, textRequest]).catch((loadError: unknown) => {
-      if (active) setSlideError(loadError instanceof Error ? loadError.message : "Không thể hiển thị slide.");
-    }).finally(() => {
-      if (active) setIsSlideLoading(false);
-    });
+      .catch(() => { if (active) { setTextLayer(null); setTextLayerError("Không thể lấy lớp chữ của trang này."); } })
+      .finally(() => { if (active) setIsTextLayerLoading(false); });
+    void imageRequest; void textRequest;
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -216,7 +241,8 @@ export default function CourseMaterialViewerPage(): JSX.Element {
   /**
    * @param event form submission from the Tutor panel
    * @returns Promise<void>; shows the question immediately and updates that same entry with the Java response
-   * Input: current authorized document/page and a nonblank question; no automatic replay.
+   * Input: current authorized document/page/version and nonblank prompt with optional ready selection, total <=2,000 chars.
+   * Selection is untrusted question context, not evidence. Failure retains manual prompt/context; success clears only sent context.
    * @throws no error to React; Java/Python failures are rendered as an alert
    */
   async function handleAskTutor(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -224,19 +250,24 @@ export default function CourseMaterialViewerPage(): JSX.Element {
     if (!document || pendingTutorRequest.current) return;
     const normalizedQuestion = question.trim();
     if (!normalizedQuestion) return;
+    const sentSelection = tutorSelection;
+    const composed = composeTutorQuestion(normalizedQuestion, sentSelection, { documentId, documentVersion, pageNumber });
+    if (!composed.valid) { setTutorError(composed.error); return; }
     const askedPage = pageNumber;
     const request = { id: nextTutorEntryId() };
     pendingTutorRequest.current = request;
     setTutorTimeline((current) => [...current, {
-      id: request.id, type: "exchange", pageNumber: askedPage, question: normalizedQuestion, response: null,
+      id: request.id, type: "exchange", pageNumber: askedPage, question: composed.question, response: null,
     }]);
     setQuestion("");
     setTutorError(null);
     setIsAsking(true);
     try {
-      const result = await materialApi.askTutor(document.id, askedPage, normalizedQuestion);
+      const result = await materialApi.askTutor(document.id, askedPage, composed.question);
       if (pendingTutorRequest.current !== request) return;
       setTutorTimeline((current) => current.map((entry) => entry.id === request.id ? { ...entry, response: result } : entry));
+      setTutorSelection((current) => current?.selectionId === sentSelection?.selectionId && current?.text === sentSelection?.text ? null : current);
+      setSelectionNotice(null);
     } catch (askError: unknown) {
       if (pendingTutorRequest.current !== request) return;
       const message = askError instanceof Error ? askError.message : "Không thể gửi câu hỏi đến AI Tutor.";
@@ -253,7 +284,12 @@ export default function CourseMaterialViewerPage(): JSX.Element {
    */
   function selectPage(nextPage: number): void {
     if (!document) return;
-    setPageNumber(Math.min(document.totalPages, Math.max(1, Math.trunc(nextPage) || 1)));
+    const next = Math.min(document.totalPages, Math.max(1, Math.trunc(nextPage) || 1));
+    if (next !== pageNumber) {
+      setTutorSelection(null); setDocumentVersion(0);
+      setSelectionNotice(tutorSelection ? "Đã bỏ vùng chọn của trang trước. Hãy chọn lại nếu cần." : null);
+    }
+    setPageNumber(next);
     setTutorError(null);
   }
 
@@ -383,6 +419,24 @@ export default function CourseMaterialViewerPage(): JSX.Element {
           </div>
 
           <form onSubmit={handleAskTutor} className="shrink-0 border-t border-slate-200 bg-white p-4">
+            {tutorSelection && <section aria-label="Nội dung đã chọn cho AI Tutor" className="mb-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <div className="flex items-start justify-between gap-2"><span className="text-xs font-bold text-slate-800">Nội dung đã chọn · Trang {tutorSelection.pageNumber}</span>
+                <button type="button" onClick={() => receiveTutorSelection(null)} className="shrink-0 text-xs font-bold text-red-700">Bỏ chọn</button></div>
+              {tutorSelection.state === "ready" ? <details open>
+                <summary className="cursor-pointer text-xs text-slate-600">Xem và chỉnh nội dung trước khi gửi</summary>
+                <textarea aria-label="Nội dung được chọn trên slide" value={tutorSelection.text} rows={3}
+                  onChange={(event) => setTutorSelection({ ...tutorSelection, text: event.target.value })}
+                  className="mt-2 max-h-40 w-full resize-y rounded-lg border border-amber-200 bg-white p-2 text-xs leading-5 text-slate-800" />
+              </details> : <p role="status" className="text-xs leading-5 text-slate-600">{tutorSelection.state === "loading" ? "Đang lấy nội dung đã chọn…"
+                : tutorSelection.state === "empty" ? "Vùng này chưa có chữ để trích xuất. Hãy bỏ chọn và nhập câu hỏi về hình trên trang này."
+                : "Chưa lấy được lớp chữ. Hãy thử lại hoặc bỏ chọn để hỏi thông thường."}</p>}
+              {tutorSelection.state === "error" && <button type="button" onClick={() => {
+                setTextLayer(null); setIsTextLayerLoading(true); setTextLayerError(null);
+                setTutorSelection({ ...tutorSelection, state: "loading", text: "" }); setSlideReloadKey((value) => value + 1);
+              }} className="text-xs font-bold text-red-700">Thử lấy lại nội dung</button>}
+              <button type="button" onClick={() => { receiveTutorSelection(null); window.document.querySelector<HTMLButtonElement>('[aria-controls="slide-mark-toolbar"]')?.focus({ preventScroll: true }); }} className="text-xs font-semibold text-slate-600 underline">Chọn lại trên slide</button>
+            </section>}
+            {selectionNotice && <p role="status" className="mb-2 text-xs text-slate-500">{selectionNotice}</p>}
             <label htmlFor="tutor-question" className="sr-only">Câu hỏi cho AI Tutor</label>
             <textarea
               id="tutor-question"
@@ -395,35 +449,22 @@ export default function CourseMaterialViewerPage(): JSX.Element {
             />
             <button
               type="submit"
-              disabled={isAsking || !question.trim()}
+              disabled={isAsking || !composedQuestion.valid}
               className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isAsking ? <LoadingSpinner size="sm" text="Đang tìm trong slide..." /> : <><Send className="h-4 w-4" /> Gửi câu hỏi</>}
             </button>
+            {question.trim() && !composedQuestion.valid && <p role="alert" className="mt-2 text-xs text-red-700">{composedQuestion.error}</p>}
           </form>
           </div>}
         </aside>
 
         <div className="order-1 min-w-0 space-y-3">
-        <section className="flex min-h-[560px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 p-4 shadow-sm" aria-label="Trình xem slide">
-          {isSlideLoading && <LoadingSpinner size="lg" text={`Đang hiển thị slide ${pageNumber}...`} />}
-          {!isSlideLoading && slideError && (
-            <div className="w-full max-w-lg space-y-3">
-              <ErrorAlert message={slideError} />
-              <button type="button" onClick={() => setSlideReloadKey((value) => value + 1)} className="w-full rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white">
-                Thử hiển thị lại
-              </button>
-            </div>
-          )}
-          {!isSlideLoading && !slideError && slideImageUrl && (
-            <div className="relative inline-block max-w-full cursor-text" tabIndex={0} aria-label={`Trang ${pageNumber}, có thể chọn và sao chép chữ`}>
-              <img src={slideImageUrl} alt={`Trang ${pageNumber}: ${document.title}`} draggable={false} className="block max-h-[72vh] max-w-full object-contain shadow-lg" />
-              {textLayer && <svg className="absolute inset-0 h-full w-full overflow-hidden" viewBox={`0 0 ${textLayer.pageWidth} ${textLayer.pageHeight}`} preserveAspectRatio="none" aria-label="Lớp chữ có thể bôi đen">
-                {textLayer.items.map((item, index) => <text key={`${index}-${item.x}-${item.y}`} x={item.x} y={item.y + item.height} fontSize={Math.max(1, item.height)} textLength={Math.max(1, item.width)} lengthAdjust="spacingAndGlyphs" fill="rgba(0,0,0,0.001)" style={{ userSelect: "text", cursor: "text" }}>{item.text}</text>)}
-              </svg>}
-            </div>
-          )}
-        </section>
+        <SlideCanvas key={`${user?.id ?? "student"}:${document.id}`} documentId={document.id} pageNumber={pageNumber}
+          title={document.title} imageUrl={slideImagePage === pageNumber ? slideImageUrl : null} textLayer={textLayer}
+          loading={isSlideLoading} error={slideError} onRetry={() => setSlideReloadKey((value) => value + 1)}
+          textLayerLoading={isTextLayerLoading} textLayerError={textLayerError} selection={tutorSelection}
+          onTutorSelectionChange={receiveTutorSelection} onDocumentVersionChange={setDocumentVersion} />
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={isNoteOpen ? { height: `${noteHeight}px` } : undefined} aria-label={`Ghi chú trang ${pageNumber}`}>
           <div role="separator" aria-orientation="horizontal" onPointerDown={startNoteResize} onPointerMove={resizeNote} onPointerUp={stopNoteResize} onPointerCancel={stopNoteResize} className="flex h-7 touch-none cursor-ns-resize items-center justify-center border-b border-slate-100 bg-slate-50 text-slate-400"><GripHorizontal className="h-5 w-5" /></div>

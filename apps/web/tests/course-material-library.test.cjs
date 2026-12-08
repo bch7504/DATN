@@ -8,6 +8,7 @@ const client = fs.readFileSync(path.join(root, "src/lib/api-client.ts"), "utf8")
 const teacherPage = fs.readFileSync(path.join(root, "src/app/teacher/documents/document-library.tsx"), "utf8");
 const studentPage = fs.readFileSync(path.join(root, "src/app/(student)/materials/material-library.tsx"), "utf8");
 const viewerPage = fs.readFileSync(path.join(root, "src/app/(student)/materials/[documentId]/viewer/page.tsx"), "utf8");
+const slideCanvas = fs.readFileSync(path.join(root, "src/components/materials/slide-canvas.tsx"), "utf8");
 const teacherUpload = fs.readFileSync(path.join(root, "src/app/teacher/documents/upload/page.tsx"), "utf8");
 const legacyClassUpload = fs.readFileSync(path.join(root, "src/app/teacher/documents/[offeringId]/upload/page.tsx"), "utf8");
 const teacherPublication = fs.readFileSync(path.join(root, "src/app/teacher/documents/publications/[documentId]/page.tsx"), "utf8");
@@ -25,7 +26,7 @@ test("Course Material library uses persisted Java files without fixtures", async
     assert.doesNotMatch(client, /demoTeacherDocs|DEMO_MATERIAL_PAGES|demoPageNotes/);
   });
 
-  await t.test("Teacher libraries bulk-publish while upload accepts one file", () => {
+  await t.test("Teacher libraries bulk-publish while slide upload accepts supporting PDFs", () => {
     assert.match(teacherPage, /Kho chung của giảng viên/);
     assert.match(teacherPage, /Tài liệu tải lên/);
     assert.match(teacherPage, /teacher\/documents\/libraries\//);
@@ -39,7 +40,8 @@ test("Course Material library uses persisted Java files without fixtures", async
     assert.match(teacherPage, /teacherDocApi\.publishDocument\(document\.id, Array\.from\(publicationIds\)\)/);
     assert.doesNotMatch(teacherPage, /setTutorSources|getTutorSources|sourceEditor|<dialog/);
     assert.doesNotMatch(client, /setTutorSources/);
-    assert.doesNotMatch(teacherUpload, /supportingFiles/);
+    assert.match(teacherUpload, /files=\{supportingFiles\} onChange=\{setSupportingFiles\}/);
+    assert.match(teacherUpload, /maxFiles=\{10\}/);
     assert.doesNotMatch(teacherUpload, /option value="SUPPORTING_PDF"/);
     assert.match(teacherPage, /Thêm vào lớp/);
     assert.match(teacherPage, /Mở kho giảng viên/);
@@ -65,10 +67,11 @@ test("Course Material library uses persisted Java files without fixtures", async
     assert.match(viewerPage, /materialApi\.askTutor/);
     assert.match(viewerPage, /AI Tutor/);
     assert.match(viewerPage, /citation\.sourceRole === "SUPPORTING"/);
-    assert.match(viewerPage, /<img/);
+    assert.match(viewerPage, /<SlideCanvas/);
+    assert.match(slideCanvas, /<img/);
     assert.match(viewerPage, /isTutorOpen/);
     assert.match(viewerPage, /setIsTutorOpen/);
-    assert.match(viewerPage, /textLayer\.items\.map/);
+    assert.match(slideCanvas, /textLayer\.items\.map/);
     assert.match(viewerPage, /startNoteResize/);
     assert.match(viewerPage, /materialApi\.savePageNote/);
     assert.doesNotMatch(viewerPage, /downloadUrl|Tải PDF|<iframe/);

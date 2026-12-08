@@ -6,7 +6,6 @@
 ' ActivationPolicy: full
 ' EntityPolicy: constructor-only
 ' DaoScope: quiz-generation
-' Split PNG height: 7622
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
 skinparam ActorBackgroundColor #FFFFFF
@@ -48,121 +47,135 @@ control "QuizGeneratorDAO" as Generator
 control "DocumentIndexDAO" as Retriever
 control "QuizValidationDAO" as Validator
 control "QuizDraftDAO" as DraftDAO
+entity ":Student" as StudentRecord
+entity ":Teacher" as TeacherRecord
+entity ":CourseOffering" as Offering
 entity ":Document" as Document
+entity ":QuizRequest" as Request
+entity ":McqSingleQuestion" as DraftQuestion
+entity ":QuizDraft" as Draft
 entity ":Quiz" as Quiz
 entity ":QuizSource" as Source
 entity ":QuizQuestion" as Question
 entity ":QuizQuestionSource" as QuestionSource
-entity ":QuizDraft" as Draft
-boundary "«external system»\nModel Provider" as Model
+
+boundary "«external»\n:OpenRouterAPI" as OpenRouter
 
 activate User
 activate CreateForm
 User ->> CreateForm : submit(QuizRequest)
-note over User, CreateForm
-Select documents and set count,
-difficulty and optional topic, then submit.
-end note
 CreateForm -> Controller ++ : generate(QuizRequest)
+Controller -> Request ++ : QuizRequest(requestData)
+Request --> Controller -- : request: QuizRequest
 Controller -> Service ++ : create(actorId, request)
 Service -> AccessPolicy ++ : authorizeGeneration(actorId, request)
+alt Personal Student generation
+AccessPolicy -> StudentRecord ++ : Student(studentData)
+StudentRecord --> AccessPolicy -- : studentRecord: Student
+else Teacher course generation
+AccessPolicy -> TeacherRecord ++ : Teacher(teacherData)
+TeacherRecord --> AccessPolicy -- : teacherRecord: Teacher
+AccessPolicy -> Offering ++ : CourseOffering(offeringData)
+Offering --> AccessPolicy -- : offering: CourseOffering
+end
 loop Each selected source document
-AccessPolicy -> AccessPolicy ++ : loadDocument(documentId)
 AccessPolicy -> Document ++ : Document(documentData)
 Document --> AccessPolicy -- : document: Document
-AccessPolicy --> AccessPolicy -- : document: Document
 end
 AccessPolicy --> Service -- : AuthorizedScope or access/validation error
-alt Invalid scope or constraints
-note right of Service
-Set an error; do not call AI or save a draft.
-end note
-else Authorized scope and valid constraints
+alt Authorized scope and valid constraints
 Service -> AiClient ++ : generate(InternalQuizRequest)
 AiClient -> Generator ++ : generate(scope, constraints)
 Generator -> Retriever ++ : search(scope, constraints)
-Retriever -> Model ++ : embedding(query)
-Model --> Retriever -- : QueryVector
+Retriever -> OpenRouter ++ : createEmbedding(embeddingRequest)
+OpenRouter --> Retriever -- : EmbeddingResponse
 note right of Retriever
-Hybrid keyword/vector search produces CandidateChunks
-within the authorized document/version/page scope.
+Hybrid search selects authorized candidate chunks for the Quiz.
 end note
-Retriever -> Model ++ : rerank(query, CandidateChunks)
-Model --> Retriever -- : RankedEvidence
-Retriever --> Generator -- : EvidenceSet by page
-alt Insufficient evidence
+opt Authorized candidate chunks available
+Retriever -> OpenRouter ++ : createChatCompletion(rerankRequest)
+OpenRouter --> Retriever -- : ChatCompletionResponse
+end
+Retriever --> Generator -- : EvidenceSet or no evidence
 note right of Generator
-Set NO_EVIDENCE; do not generate questions.
+Generate the requested number/difficulty of MCQ_SINGLE questions from evidence.
+Each has 4 options, one correct answer and an explanation.
+Without sufficient evidence, return NO_EVIDENCE; skip generation.
 end note
-else Evidence available
-Generator -> Model ++ : generate MCQ_SINGLE using JSON Schema and evidence
-Model --> Generator -- : generatedData: QuizDraftData
+opt Evidence available
+Generator -> OpenRouter ++ : createChatCompletion(quizRequest)
+OpenRouter --> Generator -- : ChatCompletionResponse
 Generator -> Validator ++ : validate(generatedData, evidence)
 Validator --> Generator -- : ValidationResult
-alt Structure and citations are valid
+alt Valid grounded generated data
 Generator -> DraftDAO ++ : createDraft(generatedData)
+loop Each validated generated question
+DraftDAO -> DraftQuestion ++ : McqSingleQuestion(questionData)
+DraftQuestion --> DraftDAO -- : draftQuestion: McqSingleQuestion
+end
 DraftDAO -> Draft ++ : QuizDraft(generatedData)
 Draft --> DraftDAO -- : draft: QuizDraft
 DraftDAO --> Generator -- : draft: QuizDraft
-else Invalid generated data
+else Invalid data or no evidence
 note right of Generator
-Set the generation error; do not create an accepted draft.
+Do not package an invalid draft; return the generation error.
 end note
 end
 end
 Generator --> AiClient -- : QuizDraft or NO_EVIDENCE/generation error
 AiClient --> Service -- : QuizDraft or generation error
-alt Generation failed or NO_EVIDENCE
+opt A generated draft is available
+Service -> Service ++ : saveDraft(actorId, scope, draft)
 note right of Service
-Set the contract error; do not save invalid questions.
+Recheck current scope and validate count, options, answers and citations.
+Save Quiz, questions and sources atomically with REVIEW_REQUIRED.
+On validation failure, save nothing and return a contract error.
 end note
-else Draft generated
-Service -> Service ++ : validateQuizOutput(draft, documents, scope, expectedCount)
-Service --> Service -- : void or output-validation error
-alt Invalid structure or citations
-note right of Service
-Set the validation error; do not save an invalid draft.
-end note
-else Validated draft
-Service -> Service ++ : saveQuiz(quizData)
+opt Java validation passed
 Service -> Quiz ++ : Quiz(quizData)
 Quiz --> Service -- : quiz: Quiz
-Service --> Service -- : quiz: Quiz
-Service -> Service ++ : saveSource(sourceData)
+loop Each authorized source snapshot
 Service -> Source ++ : QuizSource(sourceData)
 Source --> Service -- : source: QuizSource
-Service --> Service -- : source: QuizSource
-loop Each generated question
-Service -> Service ++ : saveQuestion(questionData)
+end
+loop Each question and its page citations
 Service -> Question ++ : QuizQuestion(questionData)
 Question --> Service -- : question: QuizQuestion
-Service --> Service -- : question: QuizQuestion
-Service -> Service ++ : saveQuestionSource(sourceData)
 Service -> QuestionSource ++ : QuizQuestionSource(sourceData)
 QuestionSource --> Service -- : questionSource: QuizQuestionSource
-Service --> Service -- : questionSource: QuizQuestionSource
 end
 end
+Service --> Service -- : savedQuiz: Quiz or validation error
 end
+else Invalid scope or constraints
+note right of Service
+Do not call AI or save a draft.
+end note
 end
 Service --> Controller -- : QuizDraft(REVIEW_REQUIRED) or contract error
 Controller --> CreateForm -- : HTTP 200 QuizDraft or contract error
 alt Generation failed
-CreateForm ->> User : displayError(errorCode)
+CreateForm ->> User : display generation error
 else REVIEW_REQUIRED draft available
 CreateForm ->> ReviewView ++ : showQuestions(quiz)
-ReviewView ->> User : displayDraft(quiz)
+ReviewView ->> User : display quiz questions
 deactivate ReviewView
 end
 deactivate CreateForm
-
-note right of Service
-Synchronous generation ends after Java validates and saves REVIEW_REQUIRED.
-The draft and citations are displayed to its owner.
-end note
 deactivate User
-note right of AccessPolicy
-DAO performs authorization, querying, validation and persistence.
-Entity constructor calls only package typed data and return objects.
+note right of Retriever
+OpenRouter embedding and LLM reranking are shown explicitly.
+Hybrid database search remains inside search().
+end note
+note right of Service
+This sequence ends at draft generation; review decisions and attempts are separate.
+No public or internal API is changed by this report-level grouping.
+end note
+note right of OpenRouter
+createEmbedding: POST /embeddings.
+createChatCompletion: POST /chat/completions.
+Intent, rerank, answer, summary and Quiz use structured chat requests.
+Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
+Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
 end note
 @enduml

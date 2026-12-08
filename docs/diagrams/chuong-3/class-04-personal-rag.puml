@@ -32,6 +32,7 @@ class PersonalAssistantView <<view>> {
   +submitPrompt(message: String): void
   +showAnswer(response: AssistantResponse): void
   +showNoEvidence(): void
+  +openCitation(citation: PageCitation): void
 }
 class CitationView <<view>> {
   +open(citation: PageCitation): void
@@ -47,21 +48,16 @@ class PersonalAssistantDAO <<DAO>> {
 }
 class ConversationDAO <<DAO>> {
   +run(studentId: UUID, conversationId: UUID, request: MessageRequest): AssistantResponse
-  -saveMessage(data: ChatMessageData): ChatMessage
 }
 class ConversationScopeDAO <<DAO>> {
   +loadAuthorizedSnapshot(studentId: UUID, conversationId: UUID): AuthorizedScope
   +validateResult(scope: AuthorizedScope, result: AssistantResponse): void
-  -loadConversation(studentId: UUID, conversationId: UUID): ChatConversation
-  -loadDocument(documentId: UUID): PersonalDocument
 }
 class AiGatewayDAO <<DAO>> {
   +runAssistant(request: InternalAssistantRequest): AssistantResponse
 }
 class OrchestratorDAO <<DAO>> {
   +run(request: InternalAssistantRequest): AssistantResponse
-  -selectTool(message: String): ToolName?
-  -saveRun(data: AgentRunData): AgentRun
 }
 class AskDocumentDAO <<DAO>> {
   +execute(args: AskArgs, scope: AuthorizedScope): AnswerResult
@@ -74,8 +70,6 @@ class GenerateQuizDAO <<DAO>> {
 }
 class DocumentIndexDAO <<DAO>> {
   +search(scope: AuthorizedScope, query: String): EvidenceSet
-  -loadIndex(documentId: UUID, documentVersion: Integer): DocumentIndex
-  -findChunks(scope: AuthorizedScope, query: String, queryVector: QueryVector): DocumentChunk[]
 }
 class GroundingValidationDAO <<DAO>> {
   +validate(result: GeneratedResult, evidence: EvidenceSet): ValidationResult
@@ -261,4 +255,28 @@ note right of DocumentIndexDAO
   Thiếu bằng chứng thì trả NO_EVIDENCE.
 end note
 note "DAO methods own querying, validation and persistence.\nEntity constructors only package typed data into objects.\nEach XxxData record has exactly the fields of Xxx shown here.\nResponse DAO is a logical object assembler, not a new database table.\nThis is the report design; no runtime class or API is added." as ResponsibilityContract
+note as MainFlowContract
+Business operations stay grouped; participating entities remain visible.
+DAO constructor calls package typed records; entities never query or persist.
+Entities package typed data; no runtime API is changed.
+end note
+PersonalAssistantDAO ..> MessageRequest
+ConversationScopeDAO ..> ConversationDocument
+AssistantResponseDAO ..> PageCitation
+class OpenRouterAPI <<external>> {
+  +createEmbedding(body: EmbeddingRequest): EmbeddingResponse
+  +createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse
+}
+note right of OpenRouterAPI
+  External API contract used only by Python.
+  createEmbedding: model + input -> vectors.
+  createChatCompletion: model + messages + JSON Schema -> structured output.
+  Reranking uses chat completion, not a separate rerank endpoint.
+  Timeout, rate limit and provider failure propagate as errors.
+end note
+OrchestratorDAO ..> OpenRouterAPI
+DocumentIndexDAO ..> OpenRouterAPI
+AskDocumentDAO ..> OpenRouterAPI
+SummarizeDocumentDAO ..> OpenRouterAPI
+GenerateQuizDAO ..> OpenRouterAPI
 @enduml

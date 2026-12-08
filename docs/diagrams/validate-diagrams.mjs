@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage } from "./sequence-contract.mjs";
+import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "./sequence-contract.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const chapters = ["chuong-1", "chuong-2", "chuong-3"];
@@ -122,14 +122,15 @@ for (const name of [
   }
 }
 
-for (const [name, minimumMessages] of [
-  ["chuong-3-sequence-personal-rag.xmi", 40],
-  ["chuong-3-sequence-course-material-tutor.xmi", 25],
-  ["chuong-3-sequence-quiz.xmi", 35],
+for (const name of [
+  "chuong-3-sequence-personal-rag.xmi",
+  "chuong-3-sequence-course-material-tutor.xmi",
+  "chuong-3-sequence-quiz.xmi",
 ]) {
   const content = xmiByName.get(name);
   assert(count(content, /<lifeline /g) > 10, `${name} is missing lifelines`);
-  assert(count(content, /<message /g) >= minimumMessages, `${name} is missing sequence messages`);
+  // Exact message labels/counts are checked against PUML below; a historical
+  // minimum would force low-level calls back into intentionally compact diagrams.
 }
 
 const report = (await fs.readFile(path.join(root, "../bao-cao/chuong-3-thiet-ke-chi-tiet-va-cai-dat.md"), "utf8")).replaceAll("\r\n", "\n");
@@ -155,6 +156,8 @@ for (const [stem, classStem, xmiName, figure] of [
   const classSource = await fs.readFile(path.join(root, "chuong-3", `${classStem}.puml`), "utf8");
   const responsibility = validateDaoEntityResponsibilities(source, classSource);
   const coverage = validateDaoSequenceCoverage(source, classSource);
+  const entityCoverage = validateSequenceEntityCoverage(source, classSource);
+  const provider = validateOpenRouterCalls(source, classSource);
   const classes = new Map([...classSource.matchAll(/^class (\w+)[^\n]*\{\r?\n([\s\S]*?)^}/gm)].map(match => [match[1], match[2]]));
   const participants = new Map([...source.matchAll(/^(boundary|control|entity)\s+"(.*?)"\s+as\s+(\w+)$/gm)].map(match => [match[3], match[2].replace(/^«.*?»\\n/, "").replace(/^:/, "")]));
   for (const [alias, name] of participants) {
@@ -174,7 +177,7 @@ for (const [stem, classStem, xmiName, figure] of [
   const reportLabels = [...narrative.matchAll(/^\d+\. `([^`]+)`(?: — .+)?$/gm)].map(match => match[1]);
   assert.deepEqual(reportLabels, labels, `${stem}: report labels or message order differ from the diagram`);
   const daoScope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim() ?? "full";
-  console.log(`PASS ${stem}: ${contract.calls} paired calls/returns, ${contract.events} events, ${responsibility.constructors} entity constructors; ${coverage.daos} DAOs/${coverage.methods} methods covered (${daoScope}); class/XMI/report aligned.`);
+  console.log(`PASS ${stem}: ${contract.calls} paired calls/returns, ${contract.events} events, ${entityCoverage.entities} entities/${responsibility.constructors} constructors; ${coverage.daos} DAOs/${coverage.methods} methods covered (${daoScope}); ${provider.calls} OpenRouter calls; class/XMI/report aligned.`);
 }
 
 console.log(`PASS: ${pairs} PUML/PNG pairs and ${xmiFiles.length} XMI exchange files; no SVG, MMD or PDF artifacts.`);

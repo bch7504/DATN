@@ -139,6 +139,15 @@ Archive access: Student từng `APPROVED` có thể xem lớp/học liệu cũ k
 
 ### 4.3 Page Note, view event và Course Material AI Tutor
 
+#### Đánh dấu cá nhân trên slide
+
+- `GET /api/v1/student/materials/{documentId}/pages/{pageNumber}/annotations` → `200 PageAnnotations`.
+- `PUT` cùng đường dẫn nhận `{documentVersion,revision,marks}` → `200 PageAnnotations` sau khi lưu nguyên bộ đánh dấu của trang.
+- `PageAnnotations` gồm `{documentId,documentVersion,pageNumber,revision,marks,updatedAt}`. Trang chưa lưu có `revision=0`, `marks=[]`, `updatedAt=null`. Sau mỗi lần ghi thành công revision tăng một; gửi mảng rỗng xóa hình nhưng vẫn giữ revision chống ghi đè từ tab cũ.
+- Mỗi mark gồm `{id,type,color,width,opacity,points}`: `id` UUID không trùng; `type=ellipse|highlight|pen`; `color=#RRGGBB`; `width` là tỷ lệ theo chiều rộng trang trong `[0.0005,0.02]`; `opacity` trong `[0.15,1]`. Điểm `{x,y}` hữu hạn trong `[0,1]`; ellipse/highlight có đúng hai góc, pen có 2–1.000 điểm. Tối đa 200 mark và 20.000 điểm/trang. Không nhận SVG/HTML hoặc chuỗi tự do.
+- Java lấy Student từ JWT và kiểm quyền `authorizePage` trước mỗi lần đọc/ghi. Dữ liệu riêng theo Student + document + version + page, không dùng làm bằng chứng AI và không phát learning event. Chỉ Frontend gọi Java; Python không tham gia.
+- Lỗi chuẩn: `401 INVALID_SESSION`, lỗi quyền/tài liệu/trang giống Viewer (`403/404/409/422`), `422 INVALID_ANNOTATIONS`, `409 DOCUMENT_VERSION_CHANGED`, `409 ANNOTATIONS_CHANGED` khi revision đã cũ. Không tự ghi đè khi xung đột; giao diện giữ bản đang sửa và cho phép tải lại bản đã lưu. Lỗi mạng giữ nét vẽ và cho phép thử lưu lại.
+
 - `GET/PUT /api/v1/student/materials/{documentId}/pages/{number}/note`
 - `POST /api/v1/student/materials/{documentId}/pages/{number}/view-events` với `Idempotency-Key`
 - `POST /api/v1/student/materials/{documentId}/pages/{number}/tutor`
@@ -154,7 +163,7 @@ Nguồn hỗ trợ được gắn cố định ngay trong lần tải slide:
 
 Khi công bố slide, Java kiểm toàn bộ giáo trình đính kèm đã READY và tự công bố bộ nguồn vào cùng Course Offering do Teacher sở hữu. Chưa đủ READY trả `409 SUPPORTING_DOCUMENT_NOT_READY`; dữ liệu đính kèm sai trả `422 INVALID_SUPPORTING_FILES` qua error envelope chuẩn. Thu hồi publication của nguồn hỗ trợ lập tức loại nó khỏi Tutor. Python thử retrieval/generation ở ba phạm vi: trang hiện tại, slide chính, slide + nguồn hỗ trợ; chỉ chuyển bước khi không có evidence hoặc LLM trả `answer=null`. Mọi bước giữ nguyên version/owner/page được Java cấp.
 
-Text-layer response dùng schema cố định `{pageNumber,pageWidth,pageHeight,items[]}`; mỗi item gồm `{text,x,y,width,height}` theo hệ tọa độ của trang. Frontend chỉ dùng dữ liệu này làm lớp chữ chọn/copy đặt trên ảnh trang PDF. Lỗi trích xuất trả `502 SLIDE_TEXT_EXTRACTION_FAILED`; Viewer vẫn có thể hiển thị ảnh trang nếu lớp chữ tạm thời lỗi.
+Text-layer response dùng schema cố định `{pageNumber,pageWidth,pageHeight,items[]}`; mỗi item gồm `{text,x,y,width,height}` theo hệ tọa độ của trang. Frontend dùng dữ liệu này làm lớp chữ chọn/copy đặt trên ảnh trang PDF và xem trước đoạn chữ giao vùng khoanh/tô. Khi Student chủ động gửi, đoạn chọn được gộp vào trường `question` hiện có (tổng tối đa 2.000 ký tự), là input không tin cậy chứ không phải evidence hoặc nguồn mới; không thêm trường payload hay gọi AI khi chỉ vẽ. Lỗi trích xuất trả `502 SLIDE_TEXT_EXTRACTION_FAILED`; Viewer vẫn có thể hiển thị ảnh trang nếu lớp chữ tạm thời lỗi.
 
 Page Note thuộc riêng Student và từng trang. `GET` trả `{documentId,pageNumber,content,updatedAt}`; khi chưa lưu, `content=""` và `updatedAt=null`. `PUT` nhận `{content}` tối đa 5.000 ký tự; nội dung trống xóa ghi chú đã lưu. Java kiểm tra lại quyền xem slide trước mỗi lần đọc/ghi; Student khác, Teacher và Admin không đọc được ghi chú này. `POST view-events` yêu cầu `Idempotency-Key` dài 1–100 ký tự, trả `204` và chỉ ghi một `VIEW_PAGE` cho mỗi Student/PDF/trang/ngày địa phương. Các route kiểm enrollment `APPROVED`, publication còn hiệu lực, PDF `READY`, page hợp lệ và lớp không `LOCKED`.
 

@@ -53,6 +53,41 @@ export interface SlideTextLayer {
   items: SlideTextItem[];
 }
 
+export interface SlideSelectionBounds { x: number; y: number; width: number; height: number }
+export interface TutorSelection {
+  selectionId: string;
+  markId?: string;
+  documentId: string;
+  documentVersion: number;
+  pageNumber: number;
+  kind: "ellipse" | "highlight" | "text";
+  bounds: SlideSelectionBounds;
+  rects?: SlideSelectionBounds[];
+  text: string;
+  state: "loading" | "ready" | "empty" | "error";
+}
+
+export type SlideMarkType = "ellipse" | "highlight" | "pen";
+export interface SlideMarkPoint { x: number; y: number }
+export interface SlideMark {
+  id: string;
+  type: SlideMarkType;
+  color: string;
+  /** Fraction of source page width, independent of screen zoom. */
+  width: number;
+  opacity: number;
+  points: SlideMarkPoint[];
+}
+export interface PageAnnotations {
+  documentId: string;
+  documentVersion: number;
+  pageNumber: number;
+  revision: number;
+  marks: SlideMark[];
+  updatedAt: string | null;
+}
+export type SavePageAnnotations = Pick<PageAnnotations, "documentVersion" | "revision" | "marks">;
+
 export interface PageCitation {
   documentId: string;
   documentName?: string;

@@ -8,6 +8,7 @@ import com.studyflow.auth.application.port.UserAccountStore;
 import com.studyflow.common.exception.ApiException;
 import com.studyflow.common.exception.ForbiddenException;
 import com.studyflow.courseoffering.application.CourseOfferingService;
+import com.studyflow.courseoffering.application.StudentCourseOfferingReadService;
 import com.studyflow.courseoffering.domain.CourseOffering;
 import com.studyflow.courseoffering.domain.CourseOfferingStatus;
 import com.studyflow.courseoffering.dto.StudentCourseOfferingResponse;
@@ -22,9 +23,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/student/course-offerings")
@@ -36,17 +35,22 @@ public class StudentCourseOfferingController {
     private final SubjectRepository subjectRepository;
     private final SemesterRepository semesterRepository;
     private final UserAccountStore userAccountStore;
+    private final StudentCourseOfferingReadService classReader;
 
+    /** Args: required enrollment/detail policies, display repositories and joined class reader.
+     * Input: Spring dependencies. Output: initialized controller; errors/side effects: none. */
     public StudentCourseOfferingController(CourseEnrollmentService enrollmentService,
                                            CourseOfferingService offeringService,
                                            SubjectRepository subjectRepository,
                                            SemesterRepository semesterRepository,
-                                           UserAccountStore userAccountStore) {
+                                           UserAccountStore userAccountStore,
+                                           StudentCourseOfferingReadService classReader) {
         this.enrollmentService = enrollmentService;
         this.offeringService = offeringService;
         this.subjectRepository = subjectRepository;
         this.semesterRepository = semesterRepository;
         this.userAccountStore = userAccountStore;
+        this.classReader = classReader;
     }
 
     private static UUID userId(Jwt jwt) {
@@ -66,53 +70,14 @@ public class StudentCourseOfferingController {
      * @param jwt verified Student JWT with UUID subject
      * @param status optional Course Offering lifecycle filter
      * @return HTTP 200 list whose enrollmentStatus is always APPROVED
+     * @throws ApiException when the JWT does not contain a valid Student UUID; persistence errors use the common handler
      */
     @GetMapping
     public ResponseEntity<List<StudentCourseOfferingResponse>> getApprovedOfferings(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(value = "status", required = false) CourseOfferingStatus status) {
         UUID studentId = userId(jwt);
-        List<CourseOffering> offerings = enrollmentService.getStudentApprovedOfferings(studentId);
-
-        if (status != null) {
-            offerings = offerings.stream().filter(o -> o.getStatus() == status).collect(Collectors.toList());
-        }
-
-        List<UUID> subjectIds = offerings.stream()
-                .map(CourseOffering::getSubjectId)
-                .distinct()
-                .collect(Collectors.toList());
-        List<UUID> semesterIds = offerings.stream()
-                .map(CourseOffering::getSemesterId)
-                .distinct()
-                .collect(Collectors.toList());
-        List<UUID> teacherIds = offerings.stream()
-                .map(CourseOffering::getTeacherId)
-                .distinct()
-                .collect(Collectors.toList());
-
-        Map<UUID, Subject> subjectMap = subjectRepository.findAllById(subjectIds).stream()
-                .collect(Collectors.toMap(Subject::getId, s -> s, (s1, s2) -> s1));
-        Map<UUID, Semester> semesterMap = semesterRepository.findAllById(semesterIds).stream()
-                .collect(Collectors.toMap(Semester::getId, s -> s, (s1, s2) -> s1));
-        Map<UUID, UserAccount> teacherMap = userAccountStore.findAllByIdIn(teacherIds).stream()
-                .collect(Collectors.toMap(UserAccount::id, u -> u, (u1, u2) -> u1));
-
-        List<StudentCourseOfferingResponse> responseList = offerings.stream()
-                .map(o -> {
-                    UserAccount teacher = teacherMap.get(o.getTeacherId());
-                    return StudentCourseOfferingResponse.from(
-                            o,
-                            subjectMap.get(o.getSubjectId()),
-                            semesterMap.get(o.getSemesterId()),
-                            teacher != null ? teacher.fullName() : null,
-                            teacher != null ? teacher.email() : null,
-                            EnrollmentStatus.APPROVED
-                    );
-                })
-                .collect(Collectors.toList());
-
-        return ResponseEntity.ok(responseList);
+        return ResponseEntity.ok(classReader.list(studentId, status));
     }
 
     /**

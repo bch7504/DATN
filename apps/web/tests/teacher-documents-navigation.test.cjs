@@ -25,8 +25,8 @@ test("Teacher PDF library lists owned classes before class-specific materials", 
   });
 
   await t.test("A private PDF/PPTX is uploaded into a Teacher library before class publication", () => {
-    assert.match(upload, /teacherDocApi\.uploadDocument\(file, fileTitle, materialType, libraryId \|\| undefined\)/);
-    assert.doesNotMatch(upload, /supportingFiles/);
+    assert.match(upload, /teacherDocApi\.uploadDocument\(file, fileTitle, materialType, libraryId \|\| undefined, supportingFiles\)/);
+    assert.match(upload, /materialType === "SLIDE_PDF"/);
     assert.match(upload, /value="REFERENCE_PDF"/);
     assert.match(upload, /application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation/);
     assert.match(upload, /PPTX:[\s\S]*?chuyển PDF tự động/);

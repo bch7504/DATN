@@ -161,6 +161,14 @@ export function validateDaoEntityResponsibilities(source, classSource) {
       }
       daoCalls++;
     }
+    if (receiver.kind === "boundary" && ["view", "external"].includes(definition.stereotype)) {
+      const role = definition.stereotype === "external" ? "External API" : "View";
+      const signatures = new Map([...definition.body.matchAll(/^\s*[+\-#~](\w+)\(([^)]*)\)/gm)]
+        .map(method => [method[1], method[2].trim() ? method[2].split(",").length : 0]));
+      if (!operation || !signatures.has(operation[1])) throw new Error(`${receiver.name}: called ${role} method is absent from the class`);
+      const actual = operation[2].trim() ? operation[2].split(",").length : 0;
+      if (actual !== signatures.get(operation[1])) throw new Error(`${role} argument count mismatch: ${receiver.name}.${operation[1]}`);
+    }
     if (sender && sender.name !== receiver.name && classes.has(sender.name)) {
       const dependency = new RegExp(`^${sender.name} (?:\\.\\.>|-->) ${receiver.name}(?:\\s|$)`, "m");
       if (!dependency.test(classSource)) {
@@ -173,8 +181,8 @@ export function validateDaoEntityResponsibilities(source, classSource) {
 
 /**
  * Require DAO coverage using the class as the reference. Default scope covers
- * every class DAO/method; `DaoScope: quiz-generation` covers the explicit Quiz
- * generation contract only, while preserving the broader class diagram.
+ * every class DAO/method. Explicit business profiles select high-level operations
+ * while preserving the broader class diagram and validating every shown call.
  * @param {string} source Local sequence PUML; notes are not method invocations.
  * @param {string} classSource Matching class PUML with typed DAO signatures.
  * @returns {{daos: number, methods: number}} DAO and distinct method counts.
@@ -187,23 +195,43 @@ export function validateDaoSequenceCoverage(source, classSource) {
     .map(match => [match[1], new Map([...match[2].matchAll(/^\s*[+\-#~](\w+)\(([^)]*)\):\s*([^\r\n]+)/gm)]
       .map(operation => [operation[1], operation[2].trim() ? operation[2].split(",").length : 0]))]));
   const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim() ?? "full";
-  if (scope === "quiz-generation") {
-    const required = new Map([
+  const profiles = {
+    "personal-main": [
+      ["PersonalAssistantDAO", ["postMessage"]], ["ConversationDAO", ["run"]],
+      ["ConversationScopeDAO", ["loadAuthorizedSnapshot", "validateResult"]],
+      ["AiGatewayDAO", ["runAssistant"]], ["OrchestratorDAO", ["run"]],
+      ["AskDocumentDAO", ["execute"]], ["SummarizeDocumentDAO", ["execute"]],
+      ["GenerateQuizDAO", ["execute"]], ["DocumentIndexDAO", ["search"]],
+      ["GroundingValidationDAO", ["validate"]], ["AssistantResponseDAO", ["createResponse"]],
+      ["QuizDraftDAO", ["createDraft"]],
+      ["QuizStorageDAO", ["saveDraft"]],
+    ],
+    "tutor-main": [
+      ["StudentMaterialDAO", ["listMaterials", "getPage"]], ["PageNoteDAO", ["get", "save"]],
+      ["MaterialAccessDAO", ["authorizeView", "authorizeTutor"]],
+      ["CourseMaterialTutorDAO", ["ask"]], ["TutorConversationDAO", ["ask"]],
+      ["AiGatewayDAO", ["askCourseMaterial"]], ["TutorPipelineDAO", ["run"]],
+      ["DocumentIndexDAO", ["search"]], ["GroundingValidationDAO", ["validate"]],
+      ["AnswerResponseDAO", ["createResponse"]],
+    ],
+    "quiz-generation": [
       ["QuizDAO", ["generate"]],
-      ["QuizLifecycleDAO", ["create", "validateQuizOutput", "saveQuiz", "saveSource", "saveQuestion", "saveQuestionSource"]],
-      ["QuizAccessDAO", ["authorizeGeneration", "loadDocument"]],
+      ["QuizLifecycleDAO", ["create", "saveDraft"]],
+      ["QuizAccessDAO", ["authorizeGeneration"]],
       ["AiGatewayDAO", ["generate"]],
       ["QuizGeneratorDAO", ["generate"]],
       ["DocumentIndexDAO", ["search"]],
       ["QuizValidationDAO", ["validate"]],
       ["QuizDraftDAO", ["createDraft"]],
-    ]);
+    ],
+  };
+  if (Object.hasOwn(profiles, scope)) {
     const scoped = new Map();
-    for (const [name, methods] of required) {
+    for (const [name, methods] of profiles[scope]) {
       const declared = classes.get(name);
-      if (!declared) throw new Error(`Generation DAO missing from class: ${name}`);
+      if (!declared) throw new Error(`Profile DAO missing from class: ${name}`);
       for (const method of methods) {
-        if (!declared.has(method)) throw new Error(`Generation method missing from class: ${name}.${method}`);
+        if (!declared.has(method)) throw new Error(`Profile method missing from class: ${name}.${method}`);
       }
       scoped.set(name, new Map(methods.map(method => [method, declared.get(method)])));
     }
@@ -242,4 +270,78 @@ export function validateDaoSequenceCoverage(source, classSource) {
     }
   }
   return { daos: classes.size, methods: called.size };
+}
+
+/**
+ * Require participating Entity lifelines and actual constructor interactions.
+ * Args: source and classSource are the matching local PUML texts.
+ * Personal/Tutor scopes include all class entities; Quiz generation excludes
+ * QuizSummary, QuizAttempt and QuizAnswer because decisions/attempts are separate.
+ * @param {string} source Sequence PUML with one supported DaoScope.
+ * @param {string} classSource Matching View/DAO/Entity class diagram.
+ * @returns {{entities: number}} Unique participating entities checked; no side effects.
+ * @throws {Error} Unsupported scope, missing/foreign entity or unused entity column.
+ */
+export function validateSequenceEntityCoverage(source, classSource) {
+  const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim();
+  if (!["personal-main", "tutor-main", "quiz-generation"].includes(scope)) throw new Error(`Unsupported entity scope: ${scope}`);
+  const declared = new Set([...classSource.matchAll(/^class (\w+) <<entity>>/gm)].map(match => match[1]));
+  const excluded = scope === "quiz-generation" ? new Set(["QuizSummary", "QuizAttempt", "QuizAnswer"]) : new Set();
+  const required = new Set([...declared].filter(name => !excluded.has(name)));
+  const entities = new Map([...source.matchAll(/^entity ":(\w+)" as (\w+)$/gm)].map(match => [match[2], match[1]]));
+  const constructed = new Set();
+  for (const match of source.matchAll(/^\w+ -> (\w+) \+\+ : (\w+)\([^\n]*\)$/gm)) {
+    if (entities.get(match[1]) === match[2]) constructed.add(match[2]);
+  }
+  for (const name of required) {
+    if (![...entities.values()].includes(name)) throw new Error(`Entity missing from sequence: ${name}`);
+    if (!constructed.has(name)) throw new Error(`Entity has no constructor interaction: ${name}`);
+  }
+  for (const name of entities.values()) {
+    if (!required.has(name)) throw new Error(`Entity outside the declared flow scope: ${name}`);
+  }
+  return { entities: required.size };
+}
+
+/**
+ * Check explicit provider calls without making any network requests.
+ * @param {string} source Local sequence with a supported DaoScope and OpenRouter lifeline.
+ * @param {string} classSource Matching class PUML declaring the external API interface.
+ * @returns {{calls: number, embeddingCalls: number, chatCalls: number}} Provider call counts; no side effects.
+ * @throws {Error} Missing provider/operation/purpose, wrong signature or a non-Python caller.
+ * Request variables represent typed model/input or model/messages/JSON-Schema bodies;
+ * provider errors propagate through existing Python/Java contracts.
+ */
+export function validateOpenRouterCalls(source, classSource) {
+  const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim();
+  const requiredPurposes = {
+    "personal-main": ["intentRequest", "embeddingRequest", "rerankRequest", "answerRequest", "summaryRequest", "quizRequest"],
+    "tutor-main": ["contextRequest", "embeddingRequest", "rerankRequest", "answerRequest"],
+    "quiz-generation": ["embeddingRequest", "rerankRequest", "quizRequest"],
+  };
+  if (!Object.hasOwn(requiredPurposes, scope)) throw new Error(`Unsupported provider scope: ${scope}`);
+  const provider = source.match(/^boundary "«external»\\n:OpenRouterAPI" as (\w+)$/m)?.[1];
+  if (!provider) throw new Error("OpenRouter API lifeline is missing");
+  const definition = classSource.match(/^class OpenRouterAPI <<external>> \{\r?\n([\s\S]*?)^}/m)?.[1];
+  if (!definition || !definition.includes("+createEmbedding(body: EmbeddingRequest): EmbeddingResponse")
+      || !definition.includes("+createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse")) {
+    throw new Error("OpenRouter API class contract is missing or invalid");
+  }
+  const pythonDaos = new Set(["DocumentIndexDAO", "OrchestratorDAO", "AskDocumentDAO", "SummarizeDocumentDAO", "GenerateQuizDAO", "TutorPipelineDAO", "QuizGeneratorDAO"]);
+  const names = new Map([...source.matchAll(/^control "([^"]+)" as (\w+)$/gm)].map(match => [match[2], match[1]]));
+  const purposes = new Set();
+  const counts = { calls: 0, embeddingCalls: 0, chatCalls: 0 };
+  for (const match of source.matchAll(/^(\w+) -> (\w+) \+\+ : (\w+)\((\w+)\)$/gm)) {
+    const [, caller, target, method, request] = match;
+    if (target !== provider) continue;
+    if (!pythonDaos.has(names.get(caller))) throw new Error(`OpenRouter must be called by Python: ${caller}`);
+    if (method !== "createEmbedding" && method !== "createChatCompletion") throw new Error(`Unsupported OpenRouter operation: ${method}`);
+    if ((method === "createEmbedding") !== (request === "embeddingRequest")) throw new Error("OpenRouter request uses the wrong operation");
+    purposes.add(request); counts.calls++;
+    if (method === "createEmbedding") counts.embeddingCalls++; else counts.chatCalls++;
+  }
+  for (const purpose of requiredPurposes[scope]) {
+    if (!purposes.has(purpose)) throw new Error(`OpenRouter purpose missing: ${purpose}`);
+  }
+  return counts;
 }

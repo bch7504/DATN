@@ -25,7 +25,7 @@ test("Course Material Tutor still asks Java with the page captured for each exch
   assert.match(viewerPage, /const askedPage = pageNumber/);
   assert.match(
     viewerPage,
-    /materialApi\.askTutor\(document\.id, askedPage, normalizedQuestion\)/,
+    /materialApi\.askTutor\(document\.id, askedPage, composed\.question\)/,
   );
   assert.match(viewerPage, /pageNumber: askedPage/);
   assert.match(viewerPage, /entry\.response\.citations\.map/);

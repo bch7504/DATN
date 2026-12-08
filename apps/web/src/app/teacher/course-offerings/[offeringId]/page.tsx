@@ -29,7 +29,7 @@ export default function TeacherCourseOfferingWorkspace(): React.JSX.Element {
       const selected = owned.find((item) => item.id === offeringId) ?? null;
       if (!selected) throw new Error("Không tìm thấy lớp học phần hoặc bạn không có quyền quản lý lớp này.");
       const [enrollmentItems, assignmentItems, materialItems] = await Promise.all([
-        teacherApi.getEnrollments(offeringId),
+        teacherApi.getEnrollments(offeringId, owned),
         assignmentApi.listForTeacher(offeringId),
         teacherDocApi.getDocuments().then((items) => items.filter((document) =>
           document.publishedOfferings.some((publication) => publication.offeringId === offeringId))),

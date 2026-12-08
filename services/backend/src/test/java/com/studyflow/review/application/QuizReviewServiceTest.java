@@ -39,6 +39,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class QuizReviewServiceTest {
@@ -181,16 +183,45 @@ class QuizReviewServiceTest {
     @Test
     @DisplayName("review summary omits approved offerings without the current Student's READY quiz")
     void reviewSummaryOmitsEmptyOfferings() {
-        CourseEnrollment enrollment = new CourseEnrollment(UUID.randomUUID(), OFFERING_ID, STUDENT_ID);
-        enrollment.approve(UUID.randomUUID());
-        when(enrollmentRepository.findByStudentIdAndStatus(STUDENT_ID, EnrollmentStatus.APPROVED))
-                .thenReturn(List.of(enrollment));
-        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(OFFERING_ID, STUDENT_ID))
-                .thenReturn(Optional.of(enrollment));
-        when(quizRepository.findByCourseOfferingIdAndCreatedByAndCreatorRoleAndStatusOrderByCreatedAtDesc(
-                OFFERING_ID, STUDENT_ID, QuizCreatorRole.STUDENT, QuizStatus.READY))
-                .thenReturn(List.of());
-
+        when(quizRepository.findEnrolledPracticeQuizzes(STUDENT_ID)).thenReturn(List.of());
         assertThat(service.getEnrolledCourseOfferingsReview(STUDENT_ID)).isEmpty();
+        verifyNoInteractions(quizAttemptRepository, enrollmentRepository);
+    }
+
+    /** No args; synthetic multi-class data proves score grouping and a fixed two-query read budget. */
+    @Test
+    void reviewSummaryBatchesClassesWithoutMixingScoresOrAttempts() {
+        UUID otherOffering = UUID.randomUUID(), secondQuiz = UUID.randomUUID(), thirdQuiz = UUID.randomUUID();
+        Instant now = Instant.now(fixedClock);
+        List<Quiz> quizzes = List.of(
+                new Quiz(QUIZ_ID, STUDENT_ID, QuizCreatorRole.STUDENT, OFFERING_ID, "First", null, null,
+                        QuizGenerationType.PERSONAL_STUDENT, QuizStatus.READY, 4, null, now, now),
+                new Quiz(secondQuiz, STUDENT_ID, QuizCreatorRole.STUDENT, otherOffering, "Second", null, null,
+                        QuizGenerationType.PERSONAL_STUDENT, QuizStatus.READY, 4, null, now, now),
+                new Quiz(thirdQuiz, STUDENT_ID, QuizCreatorRole.STUDENT, OFFERING_ID, "Third", null, null,
+                        QuizGenerationType.PERSONAL_STUDENT, QuizStatus.READY, 4, null, now, now));
+        var latest = QuizAttempt.start(UUID.randomUUID(), thirdQuiz, STUDENT_ID, 4, now.plusSeconds(3));
+        var scored = new QuizAttempt(UUID.randomUUID(), QUIZ_ID, STUDENT_ID, QuizAttemptStatus.SCORED,
+                new BigDecimal("50.00"), 2, 4, now, now, now, now);
+        var older = new QuizAttempt(UUID.randomUUID(), thirdQuiz, STUDENT_ID, QuizAttemptStatus.SCORED,
+                new BigDecimal("75.00"), 3, 4, now.minusSeconds(5), now, now.minusSeconds(5), now);
+        when(quizRepository.findEnrolledPracticeQuizzes(STUDENT_ID)).thenReturn(quizzes);
+        when(quizAttemptRepository.findByQuizIdInAndStudentIdOrderByCreatedAtDesc(
+                Set.of(QUIZ_ID, secondQuiz, thirdQuiz), STUDENT_ID)).thenReturn(List.of(latest, scored, older));
+
+        var summaries = service.getEnrolledCourseOfferingsReview(STUDENT_ID);
+        assertThat(summaries).hasSize(2);
+        assertThat(summaries.get(0).courseOfferingId()).isEqualTo(OFFERING_ID);
+        assertThat(summaries.get(0).quizCount()).isEqualTo(2);
+        assertThat(summaries.get(0).averageScore()).isEqualByComparingTo("62.50");
+        assertThat(summaries.get(0).latestAttemptAt()).isEqualTo(latest.getCreatedAt());
+        assertThat(summaries.get(1).quizCount()).isEqualTo(1);
+        assertThat(summaries.get(1).averageScore()).isNull();
+        assertThat(summaries.get(1).latestAttemptAt()).isNull();
+        verify(quizRepository).findEnrolledPracticeQuizzes(STUDENT_ID);
+        verify(quizAttemptRepository).findByQuizIdInAndStudentIdOrderByCreatedAtDesc(
+                Set.of(QUIZ_ID, secondQuiz, thirdQuiz), STUDENT_ID);
+        verifyNoMoreInteractions(quizRepository, quizAttemptRepository);
+        verifyNoInteractions(enrollmentRepository);
     }
 }

@@ -5,7 +5,7 @@
 ' InteractionFrame: none
 ' ActivationPolicy: full
 ' EntityPolicy: constructor-only
-' Split PNG height: 3932
+' DaoScope: tutor-main
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
 skinparam ActorBackgroundColor #FFFFFF
@@ -38,8 +38,8 @@ autonumber
 
 actor Student
 boundary "«view»\n:CourseMaterialLibraryView" as Library
-boundary "«view»\n:PageNoteView" as Notes
 boundary "«view»\n:SlideViewerView" as Viewer
+boundary "«view»\n:PageNoteView" as Notes
 boundary "«view»\n:AiTutorView" as TutorPanel
 control "StudentMaterialDAO" as MaterialsDAO
 control "PageNoteDAO" as NotesDAO
@@ -51,265 +51,176 @@ control "TutorPipelineDAO" as Pipeline
 control "DocumentIndexDAO" as Retriever
 control "GroundingValidationDAO" as Validator
 control "AnswerResponseDAO" as ResponseDAO
+entity ":Student" as StudentRecord
+entity ":CourseOffering" as Offering
 entity ":CourseEnrollment" as Enrollment
 entity ":DocumentPublication" as Publication
 entity ":CourseMaterial" as Material
-entity ":DocumentIndex" as Index
-entity ":DocumentChunk" as Chunk
-entity ":PageScope" as Scope
-entity ":AnswerResponse" as Response
 entity ":DocumentPage" as Page
 entity ":PageNote" as Note
-boundary "«external system»\nModel Provider" as Model
+entity ":LearningProgress" as Progress
+entity ":DocumentIndex" as Index
+entity ":DocumentChunk" as Chunk
+entity ":PageQuestion" as Question
+entity ":PageScope" as Scope
+entity ":AnswerResponse" as Response
+entity ":PageCitation" as Citation
+
+boundary "«external»\n:OpenRouterAPI" as OpenRouter
 
 activate Student
+activate Viewer
 activate Library
-Student ->> Library : loadMaterials()
+Student -> Library ++ : loadMaterials()
 Library -> MaterialsDAO ++ : listMaterials(studentId)
-note right of MaterialsDAO
-DAO lists only materials published to approved course enrollments.
-end note
-loop Each authorized course material
+loop Each authorized published material
 MaterialsDAO -> Material ++ : CourseMaterial(materialData)
 Material --> MaterialsDAO -- : material: CourseMaterial
 end
 MaterialsDAO --> Library -- : materials: CourseMaterial[]
-Library ->> Student : display material list
+Library --> Student -- : materials: CourseMaterial[]
 Student -> Library ++ : openSlide(documentId)
 Library -> Viewer ++ : showPage(pageNumber)
-Viewer -> MaterialsDAO ++ : renderSlide(documentId, pageNumber)
+Viewer -> MaterialsDAO ++ : getPage(documentId, pageNumber)
 MaterialsDAO -> AccessPolicy ++ : authorizeView(studentId, documentId, pageNumber)
-note right of AccessPolicy
-DAO checks current APPROVED enrollment, publication, type, version and page.
-end note
-alt Authorized published slide and valid page
+AccessPolicy -> StudentRecord ++ : Student(studentData)
+StudentRecord --> AccessPolicy -- : studentRecord: Student
+AccessPolicy -> Offering ++ : CourseOffering(offeringData)
+Offering --> AccessPolicy -- : offering: CourseOffering
+AccessPolicy -> Enrollment ++ : CourseEnrollment(enrollmentData)
+Enrollment --> AccessPolicy -- : enrollment: CourseEnrollment
+AccessPolicy -> Publication ++ : DocumentPublication(publicationData)
+Publication --> AccessPolicy -- : publication: DocumentPublication
+opt Current enrollment, publication and material allow access
 AccessPolicy -> Scope ++ : PageScope(scopeData)
 Scope --> AccessPolicy -- : scope: PageScope
-else Access denied
-note right of AccessPolicy
-Set the access error; do not construct a usable scope.
-end note
 end
 AccessPolicy --> MaterialsDAO -- : PageScope or access error
-alt Page rendering authorized
+note right of MaterialsDAO
+If authorized, load the normalized PDF page and text layer;
+package DocumentPage and an existing progress snapshot.
+On access failure return no protected content; AI never computes progress.
+end note
+opt Authorized page and metadata available
 MaterialsDAO -> Page ++ : DocumentPage(pageData)
 Page --> MaterialsDAO -- : page: DocumentPage
-note right of MaterialsDAO
-DAO reads the normalized PDF and renders the page; Entity only packages page metadata.
-end note
-else Page access denied
-note right of MaterialsDAO
-Do not render or return protected content.
-end note
+MaterialsDAO -> Progress ++ : LearningProgress(progressData)
+Progress --> MaterialsDAO -- : progress: LearningProgress
 end
-MaterialsDAO --> Viewer -- : PageImage or access error
-alt Page rendered successfully
-Viewer -> MaterialsDAO ++ : getTextLayer(documentId, pageNumber)
-MaterialsDAO -> AccessPolicy ++ : authorizeView(studentId, documentId, pageNumber)
-note right of AccessPolicy
-DAO checks current APPROVED enrollment, publication, type, version and page.
-end note
-alt Authorized published slide and valid page
-AccessPolicy -> Scope ++ : PageScope(scopeData)
-Scope --> AccessPolicy -- : scope: PageScope
-else Access denied
-note right of AccessPolicy
-Set the access error; do not construct a usable scope.
-end note
-end
-AccessPolicy --> MaterialsDAO -- : PageScope or access error
-note right of MaterialsDAO
-Return text only if the freshly checked scope remains valid.
-end note
-MaterialsDAO --> Viewer -- : TextLayer or access error
-alt Authorized text layer available
+MaterialsDAO --> Viewer -- : DocumentPage or access error
+opt Authorized slide opened
 Viewer -> TutorPanel ++ : open(documentId, pageNumber)
 TutorPanel --> Viewer -- : void
-else Text layer access failed
-note right of Viewer
-Set the viewer error and disable protected actions.
-end note
 end
-else Page could not be opened
-note right of Viewer
-Set the viewer error and disable protected actions.
-end note
-end
-Viewer --> Library -- : void or viewer error
+Viewer --> Library -- : void - slide displayed or access error
 Library --> Student -- : void - slide displayed or access error
 deactivate Library
-opt Slide opened successfully
-opt Student opens personal notes
-Student ->> Viewer ++ : toggleNotes()
-Viewer -> Notes ++ : loadNote(pageNumber)
+opt Authorized slide opened
+opt Student opens notes
+Student -> Notes ++ : loadNote(pageNumber)
 Notes -> NotesDAO ++ : get(documentId, pageNumber)
-NotesDAO -> AccessPolicy ++ : authorizeView(studentId, documentId, pageNumber)
-note right of AccessPolicy
-DAO checks current APPROVED enrollment, publication, type, version and page.
-end note
-alt Authorized published slide and valid page
-AccessPolicy -> Scope ++ : PageScope(scopeData)
-Scope --> AccessPolicy -- : scope: PageScope
-else Access denied
-note right of AccessPolicy
-Set the access error; do not construct a usable scope.
-end note
-end
-AccessPolicy --> NotesDAO -- : PageScope or access error
-alt Current Student can view this slide
+opt Authorized personal note data available
 NotesDAO -> Note ++ : PageNote(noteData)
 Note --> NotesDAO -- : note: PageNote
-else Access denied
-note right of NotesDAO
-Do not return another student's note or protected content.
-end note
 end
 NotesDAO --> Notes -- : PageNote or access error
-Notes --> Viewer -- : void - notes displayed or access error
-Viewer ->> Student : display personal notes or error
-opt Notes editor is available and Student saves a note
-Student ->> Notes ++ : saveNote(content)
+Notes --> Student -- : void - notes displayed or access error
+opt Student saves a note
+Student -> Notes ++ : saveNote(content)
 Notes -> NotesDAO ++ : save(documentId, pageNumber, SaveNoteRequest)
-NotesDAO -> AccessPolicy ++ : authorizeView(studentId, documentId, pageNumber)
-note right of AccessPolicy
-DAO checks current APPROVED enrollment, publication, type, version and page.
-end note
-alt Authorized published slide and valid page
-AccessPolicy -> Scope ++ : PageScope(scopeData)
-Scope --> AccessPolicy -- : scope: PageScope
-else Access denied
-note right of AccessPolicy
-Set the access error; do not construct a usable scope.
-end note
-end
-AccessPolicy --> NotesDAO -- : PageScope or access error
-alt Authorized owner and valid note content
+opt Authorized owner and valid note content
 NotesDAO -> Note ++ : PageNote(noteData)
 Note --> NotesDAO -- : note: PageNote
-note right of NotesDAO
-Java DAO persists the current student's note; Entity does not save data.
-end note
-else Invalid content or access denied
-note right of NotesDAO
-Keep stored notes unchanged; set the contract error.
-end note
 end
 NotesDAO --> Notes -- : PageNote or validation/access error
-Notes ->> Student : display note saved or error
-deactivate Notes
+Notes --> Student -- : void - note saved or error
 end
-deactivate Viewer
 end
 Student ->> TutorPanel ++ : ask(question)
 TutorPanel -> Controller ++ : ask(documentId, pageNumber, PageQuestion)
+Controller -> Question ++ : PageQuestion(questionData)
+Question --> Controller -- : question: PageQuestion
 Controller -> Service ++ : ask(studentId, documentId, pageNumber, question)
+note over Controller, Service
+CourseMaterialTutorDAO waits until ask() finishes.
+Nested calls return to TutorConversationDAO before it returns AnswerResponse.
+end note
 Service -> AccessPolicy ++ : authorizeTutor(studentId, documentId, pageNumber)
-AccessPolicy -> AccessPolicy ++ : loadEnrollment(studentId, courseOfferingId)
-AccessPolicy -> Enrollment ++ : CourseEnrollment(enrollmentData)
-Enrollment --> AccessPolicy -- : enrollment: CourseEnrollment
-AccessPolicy --> AccessPolicy -- : enrollment: CourseEnrollment
-AccessPolicy -> AccessPolicy ++ : loadPublication(documentId, courseOfferingId)
-AccessPolicy -> Publication ++ : DocumentPublication(publicationData)
-Publication --> AccessPolicy -- : publication: DocumentPublication
-AccessPolicy --> AccessPolicy -- : publication: DocumentPublication
-AccessPolicy -> AccessPolicy ++ : loadMaterial(documentId)
-AccessPolicy -> Material ++ : CourseMaterial(materialData)
-Material --> AccessPolicy -- : material: CourseMaterial
-AccessPolicy --> AccessPolicy -- : material: CourseMaterial
-alt Current enrollment, publication, type and version are valid
-AccessPolicy -> Scope ++ : PageScope(scopeData)
-Scope --> AccessPolicy -- : scope: PageScope
-else Access denied or material not tutorable
-note right of AccessPolicy
-Set an access error; do not construct a usable scope.
-end note
-end
-AccessPolicy --> Service -- : PageScope or access/material-type error
-alt Không có quyền hoặc tài liệu không hỗ trợ Tutor
-note right of Service
-Đặt kết quả ACCESS_DENIED hoặc
-MATERIAL_NOT_TUTORABLE; không gọi AI.
-end note
-else Phạm vi hợp lệ
+AccessPolicy --> Service -- : PageScope or access error
+alt Authorized Tutor scope
 Service -> AiClient ++ : askCourseMaterial(scope, question)
 AiClient -> Pipeline ++ : run(scope, question)
-Pipeline -> Retriever ++ : search(scope, question)
-Retriever -> Retriever ++ : loadIndex(documentId, documentVersion)
+opt Follow-up question with authorized conversation history
+Pipeline -> OpenRouter ++ : createChatCompletion(contextRequest)
+OpenRouter --> Pipeline -- : ChatCompletionResponse
+end
+loop Current page, same slide, then attached sources; stop when grounded
+Pipeline -> Retriever ++ : search(scope, resolvedQuestion)
 Retriever -> Index ++ : DocumentIndex(indexData)
 Index --> Retriever -- : index: DocumentIndex
-Retriever --> Retriever -- : index: DocumentIndex
-Retriever -> Model ++ : embedding(question)
-Model --> Retriever -- : QueryVector
-Retriever -> Retriever ++ : findChunks(scope, question, QueryVector)
-loop Each retrieved chunk row
+Retriever -> OpenRouter ++ : createEmbedding(embeddingRequest)
+OpenRouter --> Retriever -- : EmbeddingResponse
+note right of Retriever
+Use the vector for hybrid search inside the current source scope.
+end note
+loop Each retrieved evidence row
 Retriever -> Chunk ++ : DocumentChunk(chunkData)
 Chunk --> Retriever -- : chunk: DocumentChunk
 end
-Retriever --> Retriever -- : CandidateChunks: DocumentChunk[]
-Retriever -> Model ++ : rerank(question, CandidateChunks)
-Model --> Retriever -- : RankedEvidence
-Retriever --> Pipeline -- : EvidenceSet by page
-alt Không đủ bằng chứng
+opt Authorized candidate chunks available
+Retriever -> OpenRouter ++ : createChatCompletion(rerankRequest)
+OpenRouter --> Retriever -- : ChatCompletionResponse
+end
+Retriever --> Pipeline -- : EvidenceSet or no evidence
 note right of Pipeline
-Đặt kết quả NO_EVIDENCE; không sinh câu trả lời.
+Use the original question if no contextualization is needed.
+Advance source scope only when the current stage cannot answer.
+Generate an answer only from evidence; otherwise return NO_EVIDENCE.
 end note
-else Có bằng chứng
-Pipeline -> Model ++ : generate answer from evidence
-Model --> Pipeline -- : GeneratedAnswer + citations
+opt Evidence available
+Pipeline -> OpenRouter ++ : createChatCompletion(answerRequest)
+OpenRouter --> Pipeline -- : ChatCompletionResponse
 Pipeline -> Validator ++ : validate(answer, evidence)
 Validator --> Pipeline -- : ValidationResult
-note right of Pipeline
-Hợp lệ: ANSWERED.
-Không hợp lệ: NO_EVIDENCE.
-end note
+end
 end
 Pipeline -> ResponseDAO ++ : createResponse(responseData)
+loop Each validated page citation
+ResponseDAO -> Citation ++ : PageCitation(citationData)
+Citation --> ResponseDAO -- : citation: PageCitation
+end
 ResponseDAO -> Response ++ : AnswerResponse(responseData)
 Response --> ResponseDAO -- : response: AnswerResponse
 ResponseDAO --> Pipeline -- : response: AnswerResponse
 Pipeline --> AiClient -- : AnswerResponse
 AiClient --> Service -- : AnswerResponse
 Service -> AccessPolicy ++ : authorizeTutor(studentId, documentId, pageNumber)
-AccessPolicy -> AccessPolicy ++ : loadEnrollment(studentId, courseOfferingId)
-AccessPolicy -> Enrollment ++ : CourseEnrollment(enrollmentData)
-Enrollment --> AccessPolicy -- : enrollment: CourseEnrollment
-AccessPolicy --> AccessPolicy -- : enrollment: CourseEnrollment
-AccessPolicy -> AccessPolicy ++ : loadPublication(documentId, courseOfferingId)
-AccessPolicy -> Publication ++ : DocumentPublication(publicationData)
-Publication --> AccessPolicy -- : publication: DocumentPublication
-AccessPolicy --> AccessPolicy -- : publication: DocumentPublication
-AccessPolicy -> AccessPolicy ++ : loadMaterial(documentId)
-AccessPolicy -> Material ++ : CourseMaterial(materialData)
-Material --> AccessPolicy -- : material: CourseMaterial
-AccessPolicy --> AccessPolicy -- : material: CourseMaterial
-alt Current enrollment, publication, type and version are valid
-AccessPolicy -> Scope ++ : PageScope(scopeData)
-Scope --> AccessPolicy -- : scope: PageScope
-else Access denied or material not tutorable
-note right of AccessPolicy
-Set an access error; do not construct a usable scope.
-end note
-end
 AccessPolicy --> Service -- : current PageScope or access error
 note right of Service
-Chỉ trả nội dung khi quyền vẫn hợp lệ.
-Quyền đã thu hồi: trả lỗi, không lộ câu trả lời.
+Reject changed authorization/version; save only a valid conversation result.
+end note
+else Access denied
+note right of Service
+Do not call AI or return protected content.
 end note
 end
 Service --> Controller -- : AnswerResponse or contract error
 Controller --> TutorPanel -- : AnswerResponse or contract error
-TutorPanel ->> Student : display result
-note right of Service
-ASK_AI không cập nhật tiến độ hoặc Study Streak.
-Teacher không có Course Material Tutor.
-end note
+TutorPanel ->> Student : display answer or error
 deactivate TutorPanel
 end
+deactivate Viewer
 deactivate Student
 note right of AccessPolicy
-DAO loads typed data before calling an entity constructor.
-DAO performs validation and persistence; entities do not query or save.
-Entity constructor calls package data and return objects only.
-Existing headers represent class roles, not database services.
+Check APPROVED enrollment, publication, SLIDE_PDF, READY and version.
+Scope includes only attached supporting PDFs published in the same class.
+NotesDAO performs the same access/owner checks internally for get/save.
+end note
+note right of OpenRouter
+createEmbedding: POST /embeddings.
+createChatCompletion: POST /chat/completions.
+Intent, rerank, answer, summary and Quiz use structured chat requests.
+Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
+Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
 end note
 @enduml

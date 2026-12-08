@@ -4,6 +4,7 @@
 
 - `/teacher/documents/libraries/{libraryId}` mở nội dung và thao tác của đúng một kho; trang tổng quan không hiển thị nội dung kho ở bên ngoài.
 - `/teacher/documents/upload` tải PDF/PPTX vào kho đang chọn hoặc kho **Tài liệu tải lên**; Java chuẩn hóa PPTX thành PDF.
+  Với `SLIDE_PDF`, form có khung kéo thả 0–10 giáo trình PDF đính kèm, danh sách tệp có thể bỏ và tổng dung lượng tối đa 20 MiB cho cả bộ. Đổi sang `REFERENCE_PDF` bỏ lựa chọn đính kèm; lỗi tải giữ các tệp để thử lại. Dùng multipart `supportingFiles` của API hiện có; không thêm bước chọn giáo trình sau upload.
 - `/{offeringId}` là kho của đúng một lớp: quản lý tài liệu đã công bố và thêm tài liệu có sẵn từ kho Teacher.
 - `/{offeringId}/upload` tải tài liệu rồi mở bước xác nhận công bố cho lớp.
 - `/publications/{documentId}` chọn hoặc thu hồi phạm vi công bố.

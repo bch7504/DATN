@@ -1,7 +1,6 @@
 package com.studyflow.review.application;
 
 import com.studyflow.common.exception.ApiException;
-import com.studyflow.enrollment.domain.CourseEnrollment;
 import com.studyflow.enrollment.domain.CourseEnrollmentRepository;
 import com.studyflow.enrollment.domain.EnrollmentStatus;
 import com.studyflow.review.domain.Quiz;
@@ -243,27 +242,32 @@ public class QuizReviewService {
         }).toList();
     }
 
-    /**
-     * Lists enrolled Course Offerings review summary.
-     */
+    /** Args: required authenticated studentId. Input: current approved enrollment and own READY quizzes.
+     * Output: quiz count, mean non-null attempt score (2 decimals) and latest attempt per offering;
+     * empty offerings omitted. Reads quizzes and attempts in two batches; no state changes.
+     * Errors: persistence failures propagate to the existing API error handler. */
     @Transactional(readOnly = true)
     public List<CourseOfferingReviewSummaryDTO> getEnrolledCourseOfferingsReview(UUID studentId) {
-        List<CourseEnrollment> enrollments = enrollmentRepository.findByStudentIdAndStatus(studentId, EnrollmentStatus.APPROVED);
-        if (enrollments.isEmpty()) {
+        List<Quiz> quizzes = quizRepository.findEnrolledPracticeQuizzes(studentId);
+        if (quizzes.isEmpty()) {
             return List.of();
         }
-
+        Map<UUID, UUID> offeringByQuiz = quizzes.stream()
+                .collect(Collectors.toMap(Quiz::getId, Quiz::getCourseOfferingId));
+        Map<UUID, List<Quiz>> quizzesByOffering = quizzes.stream()
+                .collect(Collectors.groupingBy(Quiz::getCourseOfferingId, java.util.LinkedHashMap::new, Collectors.toList()));
+        Map<UUID, List<QuizAttempt>> attemptsByOffering = quizAttemptRepository
+                .findByQuizIdInAndStudentIdOrderByCreatedAtDesc(offeringByQuiz.keySet(), studentId).stream()
+                .collect(Collectors.groupingBy(attempt -> offeringByQuiz.get(attempt.getQuizId())));
         List<CourseOfferingReviewSummaryDTO> result = new ArrayList<>();
-        for (CourseEnrollment e : enrollments) {
-            UUID offeringId = e.getCourseOfferingId();
-            List<Quiz> quizzes = ownPracticeQuizzes(offeringId, studentId);
-            int quizCount = quizzes.size();
+        for (Map.Entry<UUID, List<Quiz>> entry : quizzesByOffering.entrySet()) {
+            UUID offeringId = entry.getKey();
+            int quizCount = entry.getValue().size();
             BigDecimal avgScore = null;
             Instant latestAttemptAt = null;
 
-            if (quizCount > 0) {
-                List<UUID> quizIds = quizzes.stream().map(Quiz::getId).toList();
-                List<QuizAttempt> attempts = quizAttemptRepository.findByQuizIdInAndStudentIdOrderByCreatedAtDesc(quizIds, studentId);
+            List<QuizAttempt> attempts = attemptsByOffering.getOrDefault(offeringId, List.of());
+            if (!attempts.isEmpty()) {
                 List<BigDecimal> scores = attempts.stream()
                         .map(QuizAttempt::getScore)
                         .filter(Objects::nonNull)
@@ -274,14 +278,10 @@ public class QuizReviewService {
                     avgScore = sum.divide(BigDecimal.valueOf(scores.size()), 2, java.math.RoundingMode.HALF_UP);
                 }
 
-                if (!attempts.isEmpty()) {
-                    latestAttemptAt = attempts.get(0).getCreatedAt();
-                }
+                latestAttemptAt = attempts.get(0).getCreatedAt();
             }
 
-            if (quizCount > 0) {
-                result.add(new CourseOfferingReviewSummaryDTO(offeringId, quizCount, avgScore, latestAttemptAt));
-            }
+            result.add(new CourseOfferingReviewSummaryDTO(offeringId, quizCount, avgScore, latestAttemptAt));
         }
 
         return result;

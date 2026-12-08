@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { personalDocApi } from "@/lib/api-client";
 import { PersonalDocument } from "@/types/material";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PersonalDocumentAssistant } from "@/components/personal-documents/personal-document-assistant";
 import {
   FileText,
   Upload,
@@ -17,6 +17,12 @@ import {
   CheckCircle2,
   MessageSquare,
 } from "lucide-react";
+
+// Load the conversation renderer and math library only when the AI panel opens.
+const PersonalDocumentAssistant = dynamic(
+  () => import("@/components/personal-documents/personal-document-assistant").then((module) => module.PersonalDocumentAssistant),
+  { loading: () => <LoadingSpinner size="md" text="Đang mở hỏi đáp tài liệu..." /> },
+);
 
 /** No args. Owner-scoped library; hash opens the nested assistant. API errors stay in UI. */
 export default function StudentPersonalDocumentsPage(): React.JSX.Element {

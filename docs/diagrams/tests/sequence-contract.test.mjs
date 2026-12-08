@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
-import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage } from "../sequence-contract.mjs";
+import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "../sequence-contract.mjs";
 
 const header = "@startuml\nactor User\nboundary View\ncontrol Service\ncontrol Worker\nentity Data\n";
 
@@ -94,7 +94,7 @@ test("Quiz generation returns to its form and ends with a displayed draft", () =
   assert.match(source, /Service -> AiClient \+\+ : generate\(InternalQuizRequest\)/);
   const response = source.indexOf("Controller --> CreateForm -- : HTTP 200 QuizDraft");
   const open = source.indexOf("CreateForm ->> ReviewView ++ : showQuestions(quiz)");
-  const display = source.indexOf("ReviewView ->> User : displayDraft(quiz)");
+  const display = source.indexOf("ReviewView ->> User : display quiz questions");
   assert(response >= 0 && response < open && open < display,
     "the completed generation response must lead to the displayed draft");
 });
@@ -189,11 +189,67 @@ test("sequence covers the class DAO set and every DAO method in both directions"
 test("generation-only scope requires all generation methods and rejects out-of-scope DAOs", () => {
   const source = fs.readFileSync(new URL("../chuong-3/sequence-12-quiz.puml", import.meta.url), "utf8");
   const classes = fs.readFileSync(new URL("../chuong-3/class-06-quiz.puml", import.meta.url), "utf8");
-  assert.deepEqual(validateDaoSequenceCoverage(source, classes), { daos: 8, methods: 14 });
+  assert.deepEqual(validateDaoSequenceCoverage(source, classes), { daos: 8, methods: 9 });
   assert.throws(() => validateDaoSequenceCoverage(source.replace('actor "Student / Teacher" as User',
     'control "QuizScoringDAO" as Scoring\nactor "Student / Teacher" as User'), classes), /outside the declared class scope/);
-  assert.throws(() => validateDaoSequenceCoverage(source, classes.replace('-saveQuestion(data:', '-removedSaveQuestion(data:')),
-    /Generation method missing from class/);
+  assert.throws(() => validateDaoSequenceCoverage(source, classes.replace('-saveDraft(actorId:', '-removedSaveDraft(actorId:')),
+    /Profile method missing from class/);
   assert.throws(() => validateDaoSequenceCoverage(source.replace('DaoScope: quiz-generation', 'DaoScope: anything'), classes),
     /Unsupported DAO scope/);
+});
+
+test("business sequences retain their contracts with fewer calls and no internal CRUD expansion", () => {
+  for (const [stem, classStem, maxCalls, expected] of [
+    ["sequence-10-personal-rag", "class-04-personal-rag", 43, {daos:13,methods:14}],
+    ["sequence-11-slide-tutor", "class-05-slide-tutor", 39, {daos:10,methods:13}],
+    ["sequence-12-quiz", "class-06-quiz", 23, {daos:8,methods:9}],
+  ]) {
+    const source=fs.readFileSync(new URL(`../chuong-3/${stem}.puml`,import.meta.url),'utf8');
+    const classes=fs.readFileSync(new URL(`../chuong-3/${classStem}.puml`,import.meta.url),'utf8');
+    assert.ok(validateSequenceContract(source).calls<=maxCalls);
+    validateDaoEntityResponsibilities(source,classes);
+    assert.deepEqual(validateDaoSequenceCoverage(source,classes),expected);
+    assert.doesNotMatch(source,/^\w+ -> \w+ \+\+ : (?:loadDocument|loadIndex|loadEnrollment|loadPublication|findChunks|saveSource|saveQuestion|saveQuestionSource)\(/m);
+    assert.throws(()=>validateDaoEntityResponsibilities(source,classes.replace(/\+search\(/,'+missingSearch(')),/DAO method is absent/);
+  }
+});
+
+test("sequences preserve participating Entity columns and pair each entity with construction", () => {
+  for(const [stem,classStem,expected] of [
+    ["sequence-10-personal-rag","class-04-personal-rag",13],
+    ["sequence-11-slide-tutor","class-05-slide-tutor",14],
+    ["sequence-12-quiz","class-06-quiz",11],
+  ]) {
+    const source=fs.readFileSync(new URL(`../chuong-3/${stem}.puml`,import.meta.url),'utf8');
+    const classes=fs.readFileSync(new URL(`../chuong-3/${classStem}.puml`,import.meta.url),'utf8');
+    assert.deepEqual(validateSequenceEntityCoverage(source,classes),{entities:expected});
+    assert.throws(()=>validateSequenceEntityCoverage(source.replace(/^entity ":Student" as StudentRecord\r?\n/m,''),classes),/Entity missing from sequence: Student/);
+    assert.throws(()=>validateSequenceEntityCoverage(source.replace(/^\w+ -> StudentRecord \+\+ : Student\(studentData\)\r?\n/m,''),classes),/Entity has no constructor interaction: Student/);
+  }
+});
+
+test("View calls also require a declared class method with matching arity", () => {
+  const source='boundary "View" as Panel\nactor User\nUser -> Panel : load()';
+  validateDaoEntityResponsibilities(source,responsibilityClasses);
+  assert.throws(()=>validateDaoEntityResponsibilities(source.replace('load()','load(unexpected)'),responsibilityClasses),/View argument count mismatch/);
+  assert.throws(()=>validateDaoEntityResponsibilities(source.replace('load()','invented()'),responsibilityClasses),/View method is absent/);
+});
+
+test("OpenRouter calls are explicit, typed, paired and originate only in Python", () => {
+  for(const [stem,classStem,expected] of [
+    ["sequence-10-personal-rag","class-04-personal-rag",{calls:8,embeddingCalls:2,chatCalls:6}],
+    ["sequence-11-slide-tutor","class-05-slide-tutor",{calls:4,embeddingCalls:1,chatCalls:3}],
+    ["sequence-12-quiz","class-06-quiz",{calls:3,embeddingCalls:1,chatCalls:2}],
+  ]) {
+    const source=fs.readFileSync(new URL(`../chuong-3/${stem}.puml`,import.meta.url),'utf8');
+    const classes=fs.readFileSync(new URL(`../chuong-3/${classStem}.puml`,import.meta.url),'utf8');
+    validateSequenceContract(source);
+    validateDaoEntityResponsibilities(source,classes);
+    assert.deepEqual(validateOpenRouterCalls(source,classes),expected);
+    assert.throws(()=>validateOpenRouterCalls(source.replace('as OpenRouter','as RemovedProvider'),classes),/purpose missing/);
+    assert.throws(()=>validateOpenRouterCalls(source.replace('Retriever -> OpenRouter ++ : createEmbedding','AiClient -> OpenRouter ++ : createEmbedding'),classes),/must be called by Python/);
+    assert.throws(()=>validateOpenRouterCalls(source,classes.replace('+createEmbedding(','+missingEmbedding(')),/class contract is missing/);
+    assert.throws(()=>validateDaoEntityResponsibilities(source.replace('createEmbedding(embeddingRequest)','createEmbedding(embeddingRequest, extra)'),classes),/External API argument count mismatch/);
+    assert.throws(()=>validateDaoEntityResponsibilities(source,classes.replace('+createChatCompletion(','+missingCompletion(')),/External API method is absent/);
+  }
 });

@@ -15,7 +15,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage } from "./sequence-contract.mjs";
+import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "./sequence-contract.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const outputDirectory = path.join(root, "visual-paradigm");
@@ -646,6 +646,8 @@ for (const [kind, sourceRelative, outputName, modelName] of specifications) {
     const classSource = await fs.readFile(path.join(root, classSpec[1]), "utf8");
     validateDaoEntityResponsibilities(source, classSource);
     validateDaoSequenceCoverage(source, classSource);
+    validateSequenceEntityCoverage(source, classSource);
+    validateOpenRouterCalls(source, classSource);
   }
   const result = kind === "usecase" ? useCaseXmi(source, modelName)
     : kind === "class" ? classXmi(source, modelName)

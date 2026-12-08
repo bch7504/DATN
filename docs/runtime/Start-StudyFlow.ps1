@@ -2,7 +2,7 @@
 # Args: -StatusOnly (optional, default false) inspects runtime without starting it;
 #       -Dev (optional, default false) keeps Next.js hot reload instead of the faster
 #       production build. Source changes in production require another Start run.
-# Input: this checkout, env.supabase, installed Node/Java/Python/Docker, and an already
+# Input: this checkout, .env.supabase, installed Node/Java/Python/Docker, and an already
 #        provisioned Supabase project. Never reads or prints the private config here;
 #        the existing per-service launcher consumes it when a service needs starting.
 # Output: exit 0 when all services respond, exit 2 when login works but AI is
@@ -21,7 +21,7 @@ $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $webDirectory = Join-Path $repoRoot 'apps\web'
 $runtimeDirectory = Join-Path $env:LOCALAPPDATA 'StudyFlow'
 $statePath = Join-Path $runtimeDirectory 'desktop-runtime.json'
-$configPath = Join-Path $repoRoot 'env.supabase'
+$configPath = Join-Path $repoRoot '.env.supabase'
 $pythonPath = Join-Path $repoRoot 'services\ai\.venv\Scripts\python.exe'
 $launcherPath = Join-Path $repoRoot 'scripts\supabase_run.py'
 $composePath = Join-Path $repoRoot 'infrastructure\docker\compose.database.yml'
@@ -375,7 +375,7 @@ try {
     } elseif ($stage -eq 'kiem tra Java backend') {
         Write-Host 'Java da mo cong nhung health check chua tra HTTP 200. Kiem tra ket noi Supabase.'
     } else {
-        Write-Host 'Kiem tra Docker Desktop, ket noi Supabase va ten file env.supabase.'
+        Write-Host 'Kiem tra Docker Desktop, ket noi Supabase va ten file .env.supabase.'
     }
     try { [void](Read-Host 'Nhan Enter de dong cua so') } catch { }
     exit 1

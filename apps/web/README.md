@@ -14,7 +14,7 @@ npm.cmd run dev
 
 Lối tắt `docs/runtime/Start-StudyFlow.ps1` mặc định chạy Next.js bản production đã build. Lần chạy đầu hoặc sau khi sửa mã Web, Start sẽ build lại trước khi mở `/login`. Dùng `-Dev` khi đang sửa giao diện để có hot reload; lần đầu mở mỗi route ở chế độ này có thể chậm hơn. Cả hai chế độ đều gọi cùng Java API và dùng Supabase làm cơ sở dữ liệu.
 
-Lệnh `dev` được cố định dùng Webpack. Không bỏ cờ này để quay lại Turbopack khi chưa
+Lệnh `dev` và `build` được cố định dùng Webpack. Không bỏ cờ này để quay lại Turbopack khi chưa
 kiểm chứng, vì Turbopack của Next.js 16.3.6 từng dừng khi xử lý `globals.css` và làm
 route `/login` trả HTTP 500 trên môi trường Windows local. Giao diện mặc định mở tại
 `http://localhost:3000`.
@@ -57,6 +57,10 @@ apps/web/
   - **In-Chat Citation Drawer:** Click vào chip trích dẫn trong tin nhắn để mở Drawer kiểm chứng trích đoạn (excerpt), số trang, file gốc và mã đối chiếu SHA-256 ngay trong khung chatbot.
 - **Course Material PDF/PPTX:** Khi tải PDF hoặc PPTX, Teacher chọn `SLIDE_PDF` hoặc `REFERENCE_PDF` và có thể đính kèm tối đa 10 giáo trình PDF ngay lúc tải slide. `SLIDE_PDF` có Viewer/Note/Tutor; `SUPPORTING_PDF` được tạo từ tệp đính kèm; chỉ hỗ trợ Tutor khi còn READY và công bố cùng lớp với slide; `REFERENCE_PDF` chỉ tải xuống.
   - Viewer tải lại hội thoại AI Tutor đã được Java lưu, giữ ô nhập cố định và chỉ cuộn vùng tin nhắn. Chuyển trang không xóa hội thoại trước đó và không chèn thông báo chuyển trang vào khung chat.
+  - **Công cụ đánh dấu** bật/tắt thanh khoanh tròn/elip, chọn chữ/copy, tô sáng, bút vẽ và tẩy. Tắt thanh trở về chọn chữ và vẫn giữ nét; nút **Ẩn/hiện đánh dấu** hoạt động riêng. Có màu, độ dày, hoàn tác/làm lại và xóa có xác nhận trên trang hiện tại.
+  - SVG dùng tọa độ chuẩn hóa theo trang, bám đúng ảnh khi zoom/resize. Thanh công cụ giữ trên cùng, vùng slide cuộn riêng. Java lưu riêng theo Student + document version + page, tự lưu sau 700ms hoặc bấm Lưu. Xung đột giữ bản đang sửa và yêu cầu tải lại; cần migration V36 trước khi dùng API.
+  - Khoanh/tô hoặc chọn chữ tự mở thẻ **Nội dung đã chọn · Trang N** trên ô hỏi AI Tutor; có thể xem/chỉnh/bỏ trước khi gửi. Tô sáng nhạt 15–18%; không gọi AI chỉ vì vẽ. Câu hỏi gộp với đoạn chọn tối đa 2.000 ký tự, dùng API Tutor hiện có; nguồn trả lời vẫn do Java/Python kiểm chứng. Vùng không chữ không tự OCR. Chuyển trang, version hoặc xóa/undo nét sẽ bỏ ngữ cảnh chưa gửi; lỗi AI giữ prompt và vùng chọn để thử lại.
+  - Chi tiết lớp Teacher tái sử dụng metadata lớp đã lấy khi tải enrollment, tránh lấy danh sách lớp lần thứ hai. Kho PDF cá nhân chỉ nạp phần chat/toán khi mở hỏi đáp.
 - **Teacher AI Quiz Studio:** Teacher chọn lớp và từ 1 đến 10 `SLIDE_PDF` `READY` đã công bố trong lớp, sau đó cấu hình số câu, độ khó, chủ đề và khoảng trang dùng chung; hệ thống không tự chọn sẵn tài liệu. `REFERENCE_PDF` không xuất hiện trong nguồn Quiz. Frontend không tự sinh câu hỏi hoặc tự đổi trạng thái Quiz.
 - **Kho tài liệu Teacher và kho lớp:** Chi tiết kho hiển thị bảng STT, loại tài liệu, trạng thái và checkbox. Teacher chọn nhiều tài liệu, chọn lớp rồi thêm hàng loạt; công bố slide tự công bố các giáo trình đã đính kèm từ lúc tải lên. Không sao chép tệp gốc.
   - Không có cửa sổ chọn nguồn trong kho lớp; giáo trình chỉ được đính kèm trong form tải slide lên. Khi còn job, kho tự cập nhật trạng thái mỗi 10 giây; tệp lỗi tải có nút **Thử xử lý lại** gọi Java.
