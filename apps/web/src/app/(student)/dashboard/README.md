@@ -13,5 +13,12 @@ Danh sách lớp được hiển thị ngay khi API lớp trả về, không ch�
 hoặc chuỗi ngày học. Các thống kê phụ có trạng thái đang tải riêng và tự cập nhật;
 lỗi/thời gian chờ của chúng không khóa Dashboard.
 
+Số học liệu ở thẻ tổng và từng lớp lấy từ danh sách publication hiện hành của
+`GET /student/materials`, cùng nguồn với trang lớp. Dùng `countMaterialsByOffering`
+để đếm mỗi PDF một lần trong từng lớp, gồm slide, giáo trình đính kèm và PDF tham
+khảo. Tổng chỉ cộng các lớp ACTIVE đang tham gia. Không dùng `materialsCount` tùy
+chọn của DTO lớp làm nguồn đếm. Trong khi tải hiện đang tải, khi API lỗi hiện
+chưa tải được. Tải học liệu riêng sau danh sách lớp nên không chặn mở lớp.
+
 Kiểm tra: `node tests/browser-navigation.cjs http://127.0.0.1:3000 --student-dashboard-only`
 dùng fixtures mới/chung môn/lưu trữ/lỗi; không đọc hoặc ghi dữ liệu thật.

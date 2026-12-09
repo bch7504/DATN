@@ -24,6 +24,9 @@ const loadingPerformanceOnly = process.argv.includes("--loading-performance-only
 const slideTutorOnly = process.argv.includes("--slide-tutor-only");
 const slideAnnotationsOnly = process.argv.includes("--slide-annotations-only");
 const teacherUploadOnly = process.argv.includes("--teacher-upload-only");
+const teacherQuizSourcesOnly = process.argv.includes("--teacher-quiz-sources-only");
+const teacherQuizRequests=[];
+const heldTeacherQuizRequests=[];
 const classLibraryOnly = process.argv.includes("--class-library-only");
 const classLibraryWrites = [];
 const slideSelectionOnly = process.argv.includes("--slide-selection-only");
@@ -76,12 +79,22 @@ const runtimeErrors = [];
 const offering = { id: "off1", code: "FIX101", name: "Fixture course", subjectId: "sub1", subjectCode: "FIX101", subjectName: "Fixture subject", semesterId: "sem1", semesterName: "Fixture semester", teacherId: "fixture-actor", teacherName: "Fixture teacher", status: "ACTIVE", joinCodeEnabled: true, joinCodeHint: "TEST", createdAt: timestamp };
 let studentOfferingFixtures=[offering];
 let failStudentOfferingLoad=false;
+let dashboardMaterialFixtures=[];
+let holdDashboardMaterials=false;
+let failDashboardMaterials=false;
+const heldDashboardMaterials=[];
 const deletedOfferings=new Set();
 let rejectClassDeleteOnce=false;
 let classDeleteCalls=0;
 const subject = { id: "sub1", code: "FIX101", name: "Fixture subject", credits: 3, description: "Synthetic catalog", status: "ACTIVE" };
 const semester = { id: "sem1", code: "SEM1", name: "Fixture semester", academicYear: "2030-2031", startDate: "2030-01-01", endDate: "2030-06-30", status: "ACTIVE", offeringCreationEnabled: true };
 const document = { id: "doc1", title: "Fixture PDF", fileName: "fixture.pdf", fileType: "PDF", materialType: "SLIDE_PDF", fileSize: 100, status: "READY", totalPages: 2, publishedOfferings: [{ offeringId: "off1", offeringCode: "FIX101", offeringName: "Fixture course", publishedAt: timestamp }], createdAt: timestamp };
+const teacherQuizDocuments=[
+  document,
+  ...Array.from({length:11},(_,index)=>({...document,id:`private-${index}`,title:`Library slide ${index}`,totalPages:8,publishedOfferings:[]})),
+  {...document,id:'reference-source',title:'Reference source',materialType:'REFERENCE_PDF',publishedOfferings:[]},
+  {...document,id:'processing-source',title:'Processing source',status:'PROCESSING',publishedOfferings:[]},
+];
 const personalDocuments = Array.from({length:4},(_,index)=>({...document,id:`doc${index+1}`,title:`Personal PDF ${index+1}`,fileName:`personal-${index+1}.pdf`,pageCount:10,uploadedAt:timestamp}));
 let personalConversation = {id:"conversation1",title:"Synthetic conversation",selectedDocumentIds:["doc1"],messages:[],createdAt:timestamp,updatedAt:timestamp};
 const richAnswer = {id:"answer1",role:"assistant",content:"## Hệ nhị phân\n\nDùng **0 và 1**, gọi là *bit*: $2^0$. [chunk:15][chunk:16] \uE200cite\uE202chunk:13\uE201 \uE200cite\uE202chunk:15\uE202chunk:16\uE201\n\n$$N=\\sum_{i=0}^{n-1} a_i2^i$$\n\n- 4 bit\n- 8 bit\n\n<img src=x onerror=alert(1)>",citations:[{documentId:"doc1",documentName:"Personal PDF 1",pageNumber:1,excerpt:"Synthetic evidence"}],createdAt:timestamp};
@@ -119,7 +132,7 @@ function fixture(endpoint, method, body) {
     feedbackReports.push(report);
     return report;
   }
-  if (endpoint === "/teacher/course-offerings") return page([offering]);
+  if (endpoint === "/teacher/course-offerings") return page(teacherQuizSourcesOnly ? [offering,{...offering,id:'off2',code:'FIX102'}] : [offering]);
   if (endpoint === "/teacher/course-opening-requests") return page([]);
   if (endpoint === "/student/course-offerings") return page(studentOfferingFixtures);
   if (endpoint === "/student/daily-goal") return {date:"2030-01-07",targetPages:8,actualPages:0,pagesPercentage:0,targetQuizQuestions:10,actualQuizQuestions:0,quizPercentage:0,targetTasks:2,actualTasks:0,tasksPercentage:0,isCompleted:false};
@@ -127,6 +140,12 @@ function fixture(endpoint, method, body) {
   if (endpoint.endsWith("/enrollments") || endpoint === "/student/course-enrollments") return page([{ id: "enr1", courseOfferingId: "off1", offeringId: "off1", studentId: "user1", studentName: "Fixture student", studentEmail: "student@example.test", status: "APPROVED", requestedAt: timestamp }]);
   if (endpoint === "/teacher/resource-libraries") return [{ id: "library1", name: "Tài liệu tải lên", libraryType: "DEFAULT", subjectId: null, subjectCode: null, subjectName: null, items: classLibraryOnly ? [{id:'library-item',itemId:document.id,itemType:'DOCUMENT',title:document.fileName,status:'READY',addedAt:timestamp}] : [], createdAt: timestamp }];
   if (endpoint === "/teacher/documents" && method === "POST") return document;
+  if (teacherQuizSourcesOnly && endpoint === '/teacher/documents') return page(teacherQuizDocuments);
+  if (studentDashboardOnly && endpoint === '/student/materials') return page(dashboardMaterialFixtures);
+  if (studentDashboardOnly && /^\/student\/course-offerings\/[^/]+\/materials$/.test(endpoint)) {
+    const offeringId=endpoint.split('/')[3];
+    return page(dashboardMaterialFixtures.filter(item=>item.publishedOfferings.some(publication=>publication.offeringId===offeringId)));
+  }
   if (endpoint === "/teacher/documents" || endpoint === "/student/materials" || endpoint.endsWith("/materials")) return page([document]);
   if (/^\/student\/materials\/doc1\/slides\/\d+\/text-layer$/.test(endpoint)) return {pageNumber:Number(endpoint.split('/')[5]),pageWidth:800,pageHeight:600,items:slideSelectionOnly?selectionTextLayer.items:[]};
   if (/^\/student\/materials\/doc1\/pages\/\d+\/annotations$/.test(endpoint)) {
@@ -420,12 +439,40 @@ async function runStudentDashboardFlow() {
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')).map(node=>node.textContent)"),["0 môn","0 lớp","0 PDF","0 ngày"]);
   assert.equal(await evaluate("document.body.innerText.includes('Chưa tham gia lớp học phần')"),true);
   assert.deepEqual(catalogReads,[],"Fresh Student must not fetch the global subject/semester catalog");
-  studentOfferingFixtures=[{...offering,materialsCount:2},{...offering,id:"off2",code:"FIX102",name:"Second class of same subject",materialsCount:3},
+  studentOfferingFixtures=[{...offering},{...offering,id:"off2",code:"FIX102",name:"Second class of same subject",materialsCount:99},
     {...offering,id:"archived",name:"Archived class",subjectId:"archived-subject",status:"ARCHIVED",materialsCount:20}];
+  const publication={...document.publishedOfferings[0],offeringId:'off2'};
+  dashboardMaterialFixtures=[
+    {...document,publishedOfferings:[...document.publishedOfferings,...document.publishedOfferings,publication]},
+    {...document,id:'supporting',materialType:'SUPPORTING_PDF'},
+    {...document,id:'reference',materialType:'REFERENCE_PDF',publishedOfferings:[publication]},
+    {...document,id:'second-slide',publishedOfferings:[publication]},
+    {...document,id:'archived-document',publishedOfferings:[{...publication,offeringId:'archived'}]},
+  ];
+  holdDashboardMaterials=true;
   await command("Page.reload");
   await waitFor("document.body.innerText.includes('Bạn đang học 1 môn trong 2 lớp')");
+  await waitFor("document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')[2]?.textContent==='Đang tải…'");
+  assert.equal(await evaluate("document.body.innerText.includes('0 tài liệu PDF')"),false);
+  for(let attempt=0;attempt<40 && heldDashboardMaterials.length===0;attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.ok(heldDashboardMaterials.length>0,'Material metadata must load independently of class cards');
+  holdDashboardMaterials=false;
+  for(const requestId of heldDashboardMaterials.splice(0)) await releaseChatRequest(requestId,200,page(dashboardMaterialFixtures));
+  await waitFor("document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')[2]?.textContent==='5 PDF'");
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')).map(node=>node.textContent)"),["1 môn","2 lớp","5 PDF","0 ngày"]);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('article')].map(node=>node.innerText.match(/\\d+ tài liệu PDF/)[0])"),['2 tài liệu PDF','3 tài liệu PDF']);
   assert.equal(await evaluate("document.body.innerText.includes('Archived class')"),false);
+  await click('article a[href="/course-offerings/off1"]');
+  await waitFor("document.body.innerText.includes('Học liệu (2)')");
+  failDashboardMaterials=true;
+  await visit('/dashboard','STUDENT');
+  await waitFor("document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')[2]?.textContent==='Chưa tải được'");
+  assert.equal(await evaluate("document.querySelectorAll('article').length"),2);
+  assert.equal(await evaluate("document.body.innerText.includes('0 tài liệu PDF')"),false);
+  failDashboardMaterials=false;
+  dashboardMaterialFixtures=dashboardMaterialFixtures.filter(item=>item.id!=='supporting');
+  await command('Page.reload');
+  await waitFor("document.querySelectorAll('section[aria-label=\"Số liệu học tập\"] strong')[2]?.textContent==='4 PDF'");
   failStudentOfferingLoad=true;
   await command("Page.reload");
   await waitFor("document.body.innerText.includes('Synthetic class load failure')");
@@ -436,7 +483,51 @@ async function runStudentDashboardFlow() {
   await waitFor("document.body.innerText.includes('Fixture assignment')");
   assert.deepEqual(catalogReads,[],"Student/Teacher topbars must not fetch semester/subject catalog");
   assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
-  console.log("PASS fresh Student 0/0, distinct enrolled subjects, archived exclusion, honest API error and no Student/Teacher semester strip");
+  console.log("PASS Dashboard matches class materials despite missing/stale counts; async loading, failure, republishing, archived exclusion and fresh Student 0/0");
+}
+
+/** Args: none. Input: synthetic owned published/unpublished READY slides and an owned destination class.
+ * Output: Promise<void>; checks source switching, exclusions, 10-source limit, range and generation payload.
+ * Errors: hidden selections, invalid sources, lost limits or browser/API mismatch fail the CLI. */
+async function runTeacherQuizSourcesFlow() {
+  await visit('/teacher/quizzes/create?offeringId=off2','TEACHER');
+  await waitFor("document.body.innerText.includes('Lớp chưa có slide PDF sẵn sàng')");
+  assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]').length"),0);
+  await click('input[name=sourceLocation][value=LIBRARY]');
+  await waitFor("document.querySelectorAll('input[type=checkbox]').length===12");
+  assert.equal(await evaluate("[...document.querySelectorAll('input[type=checkbox]')].some(node=>/Reference|Processing/.test(node.getAttribute('aria-label')))"),false);
+  assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]:checked').length"),0);
+  for(let index=0;index<11;index++) await click(`input[aria-label="Library slide ${index}"]`);
+  await waitFor("document.body.innerText.includes('Chỉ được chọn tối đa 10 tài liệu')");
+  assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]:checked').length"),10);
+  await click('input[name=sourceLocation][value=CLASS]');
+  await click('input[name=sourceLocation][value=LIBRARY]');
+  assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]:checked').length"),0);
+  await click('input[aria-label="Library slide 0"]');
+  await click('input[aria-label="Fixture PDF"]');
+  assert.equal(await evaluate("[...document.querySelectorAll('input[type=number]')].at(-1).value"),'2','Common page range must fit every selected slide');
+  assert.equal(await evaluate("document.querySelector('form:has(input[name=sourceLocation]) select').value"),'off2');
+  await fill('form:has(input[name=sourceLocation]) select','off1');
+  assert.equal(await evaluate("document.querySelector('form:has(input[name=sourceLocation]) select').value"),'off1');
+  await waitFor("document.querySelectorAll('input[type=checkbox]:checked').length===0");
+  await click('input[name=sourceLocation][value=CLASS]');
+  await waitFor("document.querySelectorAll('input[type=checkbox]').length===1");
+  await click('input[name=sourceLocation][value=LIBRARY]');
+  await click('input[aria-label="Library slide 0"]');
+  await pointerClick('form:has(input[name=sourceLocation]) button[type=submit]');
+  await waitFor("document.querySelector('form:has(input[name=sourceLocation]) button[type=submit]').disabled");
+  for(let attempt=0;attempt<40 && heldTeacherQuizRequests.length===0;attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(teacherQuizRequests.length,1);
+  assert.deepEqual(teacherQuizRequests[0].documentIds,['private-0']);
+  assert.equal(teacherQuizRequests[0].courseOfferingId,'off1');
+  assert.equal(teacherQuizRequests[0].pageTo,8);
+  assert.equal(await evaluate("document.querySelector('input[value=CLASS]').disabled || document.querySelector('input[value=CLASS]').closest('fieldset').disabled"),true);
+  await releaseChatRequest(heldTeacherQuizRequests.shift(),200,{...draft,sourceDocumentIds:['private-0'],questions:[{...question,citation:{...question.citation,documentId:'private-0'}}]});
+  await waitFor("location.pathname==='/teacher/quizzes/q1'");
+  await visit('/teacher/quizzes/create?documentId=private-0&offeringId=off1','TEACHER');
+  await waitFor("document.querySelector('input[value=LIBRARY]')?.checked && document.querySelector('input[aria-label=\"Library slide 0\"]')?.checked");
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Teacher Quiz class/library sources, unpublished owned slides, exclusions, max 10, shared page range, reset and generation payload');
 }
 
 /** Args: none. Input: synthetic archived class and rejecting/accepting Java responses.
@@ -1095,7 +1186,14 @@ async function run() {
       if (message.method === "Fetch.requestPaused") {
         const { requestId, request } = message.params;
         const endpoint = new URL(request.url).pathname.replace(/^.*\/api\/v1/, "");
+        if(studentDashboardOnly && request.method==='GET' && endpoint==='/student/materials') {
+          if(holdDashboardMaterials) {heldDashboardMaterials.push(requestId);return;}
+          if(failDashboardMaterials) {await releaseChatRequest(requestId,503,{code:'SERVICE_UNAVAILABLE',message:'Synthetic materials unavailable'});return;}
+        }
         let body = {}; try { body = JSON.parse(request.postData || "{}"); } catch { /* Multipart form contents are irrelevant to navigation fixtures. */ }
+        if(teacherQuizSourcesOnly && request.method==='POST' && endpoint==='/teacher/quizzes/generations') {
+          teacherQuizRequests.push(body);heldTeacherQuizRequests.push(requestId);return;
+        }
         if(teacherUploadOnly && request.method==='POST' && endpoint==='/teacher/documents') {heldTeacherUploads.push(requestId);return;}
         if(slideSelectionOnly && holdSelectionText && request.method==='GET' && endpoint.endsWith('/text-layer')) {heldSelectionText.push(requestId);return;}
         if(quizGenerationOnly && request.method==='POST' && endpoint==='/quizzes') {
@@ -1146,6 +1244,7 @@ async function run() {
 
     if (feedbackOnly) { await runFeedbackFlow(); return; }
     if (teacherUploadOnly) { await runTeacherUploadFlow(); return; }
+    if (teacherQuizSourcesOnly) { await runTeacherQuizSourcesFlow(); return; }
     if (classLibraryOnly) { await runClassLibraryFlow(); return; }
     if (slideSelectionOnly) { await runSlideSelectionFlow(); return; }
     if (adminUsersOnly) { await runAdminUsersFlow(); return; }

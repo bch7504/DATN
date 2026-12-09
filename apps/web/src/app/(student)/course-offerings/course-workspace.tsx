@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePageBreadcrumbs } from "@/context/page-breadcrumb-context";
+import { countMaterialsByOffering } from "@/lib/course-material-counts";
 
 /** Args: optional offeringId. Input: authenticated Student course data and legacy query links. Output: list or course detail view. Errors: rendered inline. */
 function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.JSX.Element {
@@ -134,19 +135,8 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
     const loadMaterialCounts = async (): Promise<void> => {
       try {
         const documents = await materialApi.getMaterials();
-        const counts: Record<string, number> = {};
-
-        for (const document of documents) {
-          const offeringIds = new Set(
-            document.publishedOfferings.map((publication) => publication.offeringId)
-          );
-          for (const offeringId of offeringIds) {
-            counts[offeringId] = (counts[offeringId] ?? 0) + 1;
-          }
-        }
-
         if (mounted) {
-          setMaterialCounts(counts);
+          setMaterialCounts(countMaterialsByOffering(documents));
           setMaterialCountsStatus("ready");
         }
       } catch (err: unknown) {

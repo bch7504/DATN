@@ -13,7 +13,8 @@ import {
   Target,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { reviewApi, studentApi } from "@/lib/api-client";
+import { materialApi, reviewApi, studentApi } from "@/lib/api-client";
+import { countMaterialsByOffering } from "@/lib/course-material-counts";
 import type { CourseOffering } from "@/types/course-offering";
 import type { DailyGoalProgress, StudyStreak } from "@/types/review";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,11 +24,14 @@ import { StatusBadge } from "@/components/ui/status-badge";
 
 /** Args: none. Input: authenticated Student's APPROVED classes from Java, goals and streak.
  * Output: own active classes and distinct enrolled-subject totals; no shared catalog counts.
- * Errors: failed class loading stays unavailable, optional aggregates fail independently. */
+ * Material totals use the same authorized publication list as class cards.
+ * Errors: failed class/material loading stays unavailable, optional aggregates fail independently. */
 export default function StudentDashboardPage(): React.JSX.Element {
   const { user } = useAuth();
   const [offerings, setOfferings] = useState<CourseOffering[]>([]);
   const [offeringsAvailable, setOfferingsAvailable] = useState(false);
+  const [materialCounts, setMaterialCounts] = useState<Record<string, number> | null>(null);
+  const [materialsUnavailable, setMaterialsUnavailable] = useState(false);
   const [dailyGoal, setDailyGoal] = useState<DailyGoalProgress | null>(null);
   const [streak, setStreak] = useState<StudyStreak | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,9 +83,30 @@ export default function StudentDashboardPage(): React.JSX.Element {
     };
   }, []);
 
+  /** Args: active approved classes already loaded from Java.
+   * Input: current Student's authorized published-material metadata, fetched once for all classes.
+   * Output: void; updates material counts independently, so classes remain usable while materials load.
+   * Errors: unavailable counts show an error state, never a fabricated zero. Late unmounted results are ignored. */
+  useEffect(() => {
+    if (!offeringsAvailable) return;
+    let active = true;
+    setMaterialCounts(null);
+    setMaterialsUnavailable(false);
+    if (offerings.length === 0) {
+      setMaterialCounts({});
+      return;
+    }
+    materialApi.getMaterials().then((documents) => {
+      if (active) setMaterialCounts(countMaterialsByOffering(documents));
+    }).catch(() => {
+      if (active) setMaterialsUnavailable(true);
+    });
+    return () => { active = false; };
+  }, [offerings, offeringsAvailable]);
+
   const materialCount = useMemo(
-    () => offerings.reduce((total, offering) => total + (offering.materialsCount ?? 0), 0),
-    [offerings],
+    () => materialCounts ? offerings.reduce((total, offering) => total + (materialCounts[offering.id] ?? 0), 0) : null,
+    [offerings, materialCounts],
   );
   const subjectCount = useMemo(() => new Set(offerings.map(offering => offering.subjectId)).size, [offerings]);
 
@@ -143,7 +168,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Số liệu học tập">
         <MetricCard icon={BookOpen} label="Môn đang học" value={offeringsAvailable ? `${subjectCount} môn` : "Chưa tải được"} detail="Theo các lớp đã được duyệt tham gia" />
         <MetricCard icon={GraduationCap} label="Đã tham gia" value={offeringsAvailable ? `${offerings.length} lớp` : "Chưa tải được"} detail="Lớp học phần đã được duyệt" />
-        <MetricCard icon={CalendarDays} label="Học liệu đã công bố" value={offeringsAvailable ? `${materialCount} PDF` : "Chưa tải được"} detail="Trong các lớp đang tham gia" />
+        <MetricCard icon={CalendarDays} label="Học liệu đã công bố" value={!offeringsAvailable || materialsUnavailable ? "Chưa tải được" : materialCount === null ? "Đang tải…" : `${materialCount} PDF`} detail="Trong các lớp đang tham gia" />
         <MetricCard icon={Flame} label="Chuỗi ngày học" value={streakLoading ? "Đang tải…" : streak ? `${streak.currentStreak} ngày` : "Chưa tải được"} detail={streak ? `Kỷ lục ${streak.longestStreak} ngày` : "Theo dữ liệu hoạt động học tập"} />
       </section>
 
@@ -170,7 +195,7 @@ export default function StudentDashboardPage(): React.JSX.Element {
                   <h3 className="mt-3 text-sm font-extrabold text-slate-900">{offering.name}</h3>
                   <p className="mt-1 text-xs text-slate-500">Giảng viên: {offering.teacherName || "Chưa cập nhật"}</p>
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-                    <span className="text-slate-500">{offering.materialsCount ?? 0} tài liệu PDF</span>
+                    <span className="text-slate-500">{materialsUnavailable ? "Chưa tải được học liệu" : materialCounts ? `${materialCounts[offering.id] ?? 0} tài liệu PDF` : "Đang tải học liệu…"}</span>
                     <Link href={`/course-offerings/${encodeURIComponent(offering.id)}`} className="inline-flex items-center gap-1 font-bold text-red-600">Mở lớp học phần <ArrowRight className="h-3.5 w-3.5" /></Link>
                   </div>
                 </article>

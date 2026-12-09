@@ -11,6 +11,7 @@ import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 
 type Difficulty = "EASY" | "MEDIUM" | "HARD";
+type SourceLocation = "CLASS" | "LIBRARY";
 
 interface TeacherQuizForm {
   documentIds: string[];
@@ -23,13 +24,16 @@ interface TeacherQuizForm {
   instructions: string;
 }
 
-/** Teacher UI for requesting a grounded MCQ_SINGLE draft from an owned Course Material PDF. */
+/** Args: none. Input: authenticated Teacher's owned READY slides, active classes and optional source link.
+ * Output: Quiz form with class/library source selection, then navigation to Java's review draft.
+ * Errors: loading/generation/selection failures appear inline. Only valid owned slides are submitted. */
 export default function TeacherQuizStudioPage(): React.JSX.Element {
   const router = useRouter();
   const [documents, setDocuments] = useState<TeacherDocument[]>([]);
   const [offerings, setOfferings] = useState<CourseOffering[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [sourceLocation, setSourceLocation] = useState<SourceLocation>("CLASS");
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<TeacherQuizForm>({
     documentIds: [],
@@ -58,8 +62,10 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
         const selectedOfferingId = activeOfferings.some((item) => item.id === requestedOfferingId)
           ? requestedOfferingId ?? ""
           : activeOfferings[0]?.id ?? "";
-        const selected = ready.find((document) => document.id === requestedId
-          && document.publishedOfferings.some((publication) => publication.offeringId === selectedOfferingId));
+        const selected = ready.find((document) => document.id === requestedId);
+        if (selected && !selected.publishedOfferings.some((publication) => publication.offeringId === selectedOfferingId)) {
+          setSourceLocation("LIBRARY");
+        }
         setDocuments(ready);
         setOfferings(activeOfferings);
         setForm((current) => ({
@@ -80,9 +86,9 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
   }, []);
 
   const availableDocuments = useMemo(
-    () => documents.filter((document) => document.publishedOfferings
+    () => sourceLocation === "LIBRARY" ? documents : documents.filter((document) => document.publishedOfferings
       .some((publication) => publication.offeringId === form.courseOfferingId)),
-    [documents, form.courseOfferingId],
+    [documents, form.courseOfferingId, sourceLocation],
   );
 
   const selectedDocuments = useMemo(
@@ -98,7 +104,16 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
     setForm((current) => ({ ...current, courseOfferingId, documentIds: [], pageFrom: 1, pageTo: 1 }));
   }
 
-  /** Args: READY published SLIDE_PDF ID. Input: checkbox selection, maximum 10. Output: toggled source list and common valid page range. Errors: inline selection message. */
+  /** Args: class/library source mode. Input: explicit Teacher choice.
+   * Output: void; clears selections and page range so hidden sources cannot be submitted. Errors: none. */
+  function handleSourceChange(location: SourceLocation): void {
+    setSourceLocation(location);
+    setError(null);
+    setForm((current) => ({ ...current, documentIds: [], pageFrom: 1, pageTo: 1 }));
+  }
+
+  /** Args: owned READY SLIDE_PDF ID. Input: checkbox selection in the current source mode, maximum 10.
+   * Output: void; toggled source list and common valid page range. Errors: inline selection message. */
   function toggleDocument(documentId: string): void {
     setError(null);
     setForm((current) => {
@@ -116,11 +131,14 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
     });
   }
 
-  /** Required form event; validates controls and calls only the Java public API. */
+  /** Args: form submit event. Input: 1–10 owned READY slides in the selected class/library mode,
+   * active destination class, 1–30 questions and a common page range.
+   * Output: Promise<void>; submits to Java and opens its saved review draft.
+   * Errors: invalid input or Java errors show inline and preserve the form. */
   async function handleGenerate(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (selectedDocuments.length < 1 || selectedDocuments.length > 10) {
-      setError("Hãy chọn từ 1 đến 10 Slide PDF đã công bố trong lớp.");
+      setError("Hãy chọn từ 1 đến 10 slide PDF sẵn sàng trong lớp hoặc kho giảng viên.");
       return;
     }
     if (!form.courseOfferingId) {
@@ -166,9 +184,8 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
       <div className="flex items-start gap-3">
         <Link href="/teacher/documents" aria-label="Quay lại kho học liệu" className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-slate-600"><ArrowLeft className="h-4 w-4" /></Link>
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">Teacher · AI Quiz Generator</p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Tạo Quiz sau buổi học</h1>
-          <p className="mt-1 text-sm text-slate-500">Chọn lớp, một hoặc nhiều Slide PDF và phạm vi trang. Không có tài liệu nào được chọn mặc định.</p>
+          <p className="mt-1 text-sm text-slate-500">Chọn lớp sử dụng Quiz và slide PDF từ lớp hoặc kho giảng viên.</p>
         </div>
       </div>
 
@@ -179,16 +196,30 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
           <section>
             <div className="mb-4 flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">1</span><h2 className="font-bold text-slate-900">Chọn lớp và nguồn PDF</h2></div>
             <label className="block text-xs font-bold text-slate-700">Lớp học phần
-              <select value={form.courseOfferingId} onChange={(event) => handleOfferingChange(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-normal outline-none focus:border-red-400">
+              <select disabled={isGenerating} value={form.courseOfferingId} onChange={(event) => handleOfferingChange(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-normal outline-none focus:border-red-400">
                 {offerings.length === 0 && <option value="">Không có lớp ACTIVE</option>}
                 {offerings.map((offering) => <option key={offering.id} value={offering.id}>{offering.code} · {offering.name}</option>)}
               </select>
             </label>
+            <fieldset className="mt-4" disabled={isGenerating}>
+              <legend className="text-xs font-bold text-slate-700">Nguồn tài liệu</legend>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {([
+                  ["CLASS", "Tài liệu trong lớp"],
+                  ["LIBRARY", "Kho giảng viên"],
+                ] as const).map(([location, label]) => (
+                  <label key={location} className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">
+                    <input type="radio" name="sourceLocation" value={location} checked={sourceLocation === location} onChange={() => handleSourceChange(location)} className="accent-red-600" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <fieldset className="mt-4">
-              <legend className="text-xs font-bold text-slate-700">Slide PDF đã công bố · chọn 1–10 tài liệu</legend>
-              {availableDocuments.length === 0 ? <p className="mt-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Lớp chưa có Slide PDF READY đã công bố.</p> : <div className="mt-2 grid gap-2 sm:grid-cols-2">{availableDocuments.map((document) => {
+              <legend className="text-xs font-bold text-slate-700">{sourceLocation === "LIBRARY" ? "Slide PDF trong kho giảng viên" : "Slide PDF đã công bố trong lớp"} · chọn 1–10 tài liệu</legend>
+              {availableDocuments.length === 0 ? <p className="mt-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{sourceLocation === "LIBRARY" ? "Kho giảng viên chưa có slide PDF sẵn sàng." : "Lớp chưa có slide PDF sẵn sàng. Bạn có thể chọn nguồn từ Kho giảng viên."}</p> : <div className="mt-2 grid gap-2 sm:grid-cols-2">{availableDocuments.map((document) => {
                 const checked = form.documentIds.includes(document.id);
-                return <label key={document.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${checked ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}><input type="checkbox" checked={checked} onChange={() => toggleDocument(document.id)} className="mt-1 h-4 w-4 accent-red-600" /><span><span className="block text-sm font-semibold text-slate-800">{document.title}</span><span className="text-xs text-slate-500">{document.totalPages} trang</span></span></label>;
+                return <label key={document.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${checked ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}><input type="checkbox" disabled={isGenerating} aria-label={document.title} checked={checked} onChange={() => toggleDocument(document.id)} className="mt-1 h-4 w-4 accent-red-600" /><span><span className="block text-sm font-semibold text-slate-800">{document.title}</span><span className="text-xs text-slate-500">{document.totalPages} trang</span></span></label>;
               })}</div>}
               <p className="mt-2 text-xs font-semibold text-red-700">Đã chọn {selectedDocuments.length}/10 tài liệu</p>
             </fieldset>

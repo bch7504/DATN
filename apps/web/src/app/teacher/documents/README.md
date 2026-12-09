@@ -13,4 +13,4 @@
 
 Đưa tài liệu, Quiz hoặc bài tập vào kho cá nhân không tự công bố, không tự giao bài và không đổi vòng đời Java của tài nguyên. Chỉ thao tác `Thêm vào lớp` mới tạo publication để tài liệu xuất hiện trong kho lớp; cùng một tài liệu có thể nằm trong nhiều kho lớp mà không sao chép tệp. Teacher không có chatbot cá nhân hoặc AI Tutor; Teacher Quiz Studio vẫn là màn riêng và có thao tác lưu Quiz vào một kho đã chọn.
 
-Teacher Quiz Studio không mặc định nguồn. Sau khi chọn lớp, Teacher chủ động chọn từ 1 đến 10 `SLIDE_PDF` đã `READY` và đã công bố trong chính lớp đó. Khi chọn nhiều tài liệu, khoảng trang áp dụng chung phải hợp lệ với mọi tài liệu được chọn.
+Teacher Quiz Studio không mặc định nguồn. Sau khi chọn lớp sử dụng Quiz, Teacher chọn nguồn trong lớp hoặc kho giảng viên rồi chủ động chọn từ 1 đến 10 `SLIDE_PDF` đã `READY`. Nguồn trong kho có thể chưa được công bố vào lớp. Khi chọn nhiều tài liệu, khoảng trang áp dụng chung phải hợp lệ với mọi tài liệu được chọn.
