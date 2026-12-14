@@ -183,7 +183,7 @@ export default function TeacherQuizStudioPage(): React.JSX.Element {
     <div className="space-y-6">
       <div className="flex items-start gap-3">
         <Link href="/teacher/documents" aria-label="Quay lại kho học liệu" className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-slate-600"><ArrowLeft className="h-4 w-4" /></Link>
-        <div>
+        <div className="sr-only">
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Tạo Quiz sau buổi học</h1>
           <p className="mt-1 text-sm text-slate-500">Chọn lớp sử dụng Quiz và slide PDF từ lớp hoặc kho giảng viên.</p>
         </div>

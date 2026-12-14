@@ -11,6 +11,24 @@ export interface AdminDashboard {
   openFeedbackReports: number;
 }
 
+/** Aggregate provider usage, with explicit unknown measurements and nullable actual USD cost. */
+export interface AiUsageTotals {
+  requestCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  costUsd: string | null;
+  unmeasuredRequests: number;
+  unpricedRequests: number;
+}
+export interface AdminAiUsageReport {
+  from: string;
+  to: string;
+  recordedSince: string | null;
+  totals: AiUsageTotals;
+  models: (AiUsageTotals & { model: string })[];
+}
+
 export type AdminUserRole = "STUDENT" | "TEACHER" | "ADMIN";
 export type AdminUserStatus = "ACTIVE" | "LOCKED";
 export interface AdminUser {

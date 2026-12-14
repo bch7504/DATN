@@ -34,7 +34,7 @@ export default function QuizAttemptResultPage(): ReactElement {
   }, [courseId, attemptId, user]);
   return <main className="mx-auto max-w-3xl space-y-5">
     <Link href={`/review/${encodeURIComponent(courseId)}`} className="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Kho ôn tập và lịch sử</Link>
-    <h1 className="text-2xl font-extrabold text-slate-900">Kết quả làm Quiz</h1>
+    <h1 className="sr-only">Kết quả làm Quiz</h1>
     {error && <ErrorAlert message={error} />}{loading && <LoadingSpinner text="Đang tải kết quả..." />}
     {attempt && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><h2 className="text-xl font-bold text-slate-900">{attempt.quizTitle}</h2><p className="text-4xl font-extrabold text-red-700">{attempt.score}/{attempt.maxScore}</p><p className="text-lg font-semibold text-slate-700">{attempt.percentage}%</p><p className="text-sm text-slate-500">{attempt.attemptNumber > 0 ? `Lần ${attempt.attemptNumber} · ` : ""}{new Date(attempt.completedAt).toLocaleString("vi-VN")}</p><p className="text-sm text-slate-600">Kết quả do máy chủ chấm và ghi nhận. Nội dung cần ôn lại được tổng hợp từ các câu trả lời sai.</p><Link href={`/review/${encodeURIComponent(courseId)}/items`} className="inline-flex rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white">Xem nội dung cần ôn lại</Link></section>}
   </main>;

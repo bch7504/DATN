@@ -35,4 +35,18 @@ public interface AiServiceClient {
 
     /** Args: trace ID. Output: non-sensitive health response. Errors: {@link AiServiceException}. */
     HealthResponse health(String requestId);
+
+    /** Args: days 1/7/30 and safe trace. Input: Admin-only aggregate request, no user content.
+     * Output: persisted usage/cost report. Errors: AiServiceException for unavailable/protocol failures.
+     * Default supports older isolated clients without fabricating statistics. */
+    default AiUsageReport usage(int days, String requestId) {
+        throw new AiServiceException(503, "AI_USAGE_UNAVAILABLE", "AI usage is unavailable", requestId, null);
+    }
+
+    /** Args: days 1/7/30, source LOCAL or OPENROUTER, safe trace.
+     * Output: local rolling or completed-day provider aggregate. Errors: safe unavailable exception. */
+    default AiUsageReport usage(int days, String source, String requestId) {
+        if ("LOCAL".equals(source)) return usage(days, requestId);
+        throw new AiServiceException(503, "AI_USAGE_UNAVAILABLE", "AI history is unavailable", requestId, null);
+    }
 }

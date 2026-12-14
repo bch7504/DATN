@@ -35,7 +35,7 @@ export function AdminDataPage({
 }: AdminDataPageProps): React.JSX.Element {
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="sr-only">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">{title}</h1>
           <p className="mt-1 text-sm text-slate-500">{description}</p>

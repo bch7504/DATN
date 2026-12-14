@@ -137,7 +137,7 @@ export default function TeacherCourseOfferingsPage(): React.JSX.Element {
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="sr-only">
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             Lớp học phần
           </h1>

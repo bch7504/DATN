@@ -53,6 +53,8 @@ def launch(config_path: Path, service: str) -> int:
     env.update({key: str(values[key]) for key in required})
     if values.get("OPENROUTER_API_KEY"):
         env["OPENROUTER_API_KEY"] = str(values["OPENROUTER_API_KEY"])
+    if service in {"ai", "worker"} and values.get("OPENROUTER_MANAGEMENT_API_KEY"):
+        env["OPENROUTER_MANAGEMENT_API_KEY"] = str(values["OPENROUTER_MANAGEMENT_API_KEY"])
     env.update(
         {
             "SPRING_PROFILES_ACTIVE": "local",

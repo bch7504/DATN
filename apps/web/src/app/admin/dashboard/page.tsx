@@ -1,24 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { adminApi } from "@/lib/api-client";
 import type { AdminDashboard } from "@/types/admin";
 import { AdminHeader, adminErrorMessage } from "@/components/admin/admin-ui";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { AiUsagePanel } from "@/components/admin/ai-usage-panel";
+import { RefreshCw } from "lucide-react";
+import { OperationalCharts } from "@/components/admin/operational-charts";
 
-const cards: { key: keyof AdminDashboard; label: string; href: string }[] = [
-  { key: "users", label: "Người dùng", href: "/admin/users" },
-  { key: "students", label: "Sinh viên", href: "/admin/users?role=STUDENT" },
-  { key: "teachers", label: "Giảng viên", href: "/admin/users?role=TEACHER" },
-  { key: "activeOfferings", label: "Lớp đang mở", href: "/admin/course-offerings?status=ACTIVE" },
-  { key: "pendingEnrollments", label: "Yêu cầu tham gia chờ duyệt", href: "/admin/course-offerings" },
-  { key: "publishedDocuments", label: "Học liệu đã công bố", href: "/admin/course-offerings" },
-  { key: "openFeedbackReports", label: "Phản hồi chưa xử lý", href: "/admin/feedback?status=OPEN" },
-];
-
-/** Args: none. Input: GET /admin/dashboard via current Admin session. Output: live operational metrics. Errors: shown with retry. */
+/** Args: none. Input: Java Admin usage/dashboard APIs. Output: token/cost and operational charts. Errors: isolated per section; no navigation shortcuts or fabricated history. */
 export default function AdminDashboardPage(): React.JSX.Element {
   const [data, setData] = useState<AdminDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,15 +24,12 @@ export default function AdminDashboardPage(): React.JSX.Element {
   }, [reload]);
 
   return <div className="space-y-6">
-    <AdminHeader title="Tổng quan hệ thống" description="Số liệu vận hành lấy trực tiếp từ Java Backend." />
+    <AdminHeader title="Tổng quan hệ thống" description="Theo dõi mức sử dụng token và chi phí AI theo thời gian, mô hình." />
+    <AiUsagePanel view="charts" />
+    <section className="space-y-4" aria-labelledby="operational-stats-title"><div className="flex flex-wrap items-center justify-between gap-3"><h2 id="operational-stats-title" className="text-lg font-bold text-slate-900">Thống kê vận hành</h2><button type="button" onClick={() => { setData(null); setError(null); setReload((value) => value + 1); }} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold"><RefreshCw size={16} />Cập nhật số liệu</button></div>
     {error && <ErrorAlert message={error} onRetry={() => { setError(null); setData(null); setReload((value) => value + 1); }} />}
     {!error && !data && <div className="py-12"><LoadingSpinner size="lg" text="Đang tải tổng quan..." /></div>}
-    {data && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {cards.map((card) => <Link key={card.key} href={card.href} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-red-200 hover:shadow-md">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{card.label}</p>
-        <p className="mt-2 text-3xl font-extrabold text-slate-900">{data[card.key].toLocaleString("vi-VN")}</p>
-        <p className="mt-3 text-xs font-semibold text-red-600">Xem chi tiết →</p>
-      </Link>)}
-    </div>}
+    {data && <OperationalCharts data={data} />}
+    </section>
   </div>;
 }

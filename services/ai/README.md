@@ -40,6 +40,13 @@ Python AI Service xử lý PDF, hỏi đáp có nguồn, tóm tắt, Course Mate
 - OpenRouter adapter kiểm tra cấu trúc JSON, vector và thứ tự embedding; test dùng HTTP transport giả.
 - Kết quả bị cắt ngắn hoặc bị nhà cung cấp từ chối được coi là lỗi, không giả thành `NO_EVIDENCE`; chỉ mã truy vết đúng định dạng mới được trả lại trong response.
 - Đếm request và latency theo route cố định trong bộ nhớ; không ghi prompt, URL tài liệu hoặc nội dung PDF.
+- Migration 0007 lưu số token và chi phí USD thực từ phản hồi OpenRouter vào
+  `ai.provider_usage`, gồm cả API/worker và output bị validation từ chối. Internal
+  `GET /internal/v1/usage?days=1|7|30` trả aggregate có phân biệt số liệu thiếu.
+  Admin xem qua Java tại Cấu hình; không đọc nội dung riêng tư hoặc tự dựng lịch sử.
+- Tùy chọn `OPENROUTER_MANAGEMENT_API_KEY` chỉ ở máy chủ cho phép đọc Activity của
+  30 ngày UTC đã hoàn tất, lọc bằng hash inference key hiện tại. Dashboard Admin
+  chọn nguồn OPENROUTER hoặc LOCAL rõ ràng; không cộng hai nguồn gây trùng số liệu.
 
 Đã kiểm tra migration, index lặp và Hybrid retrieval có giới hạn quyền với PostgreSQL/pgvector local. Ngày 04/11/2026, pipeline hiện tại được lập chỉ mục lại từ đủ bốn chương Kỹ thuật số (139 trang, 345 chunk) và chạy 12 ca tiếng Việt: retrieval recall@8 = 100%, citation location precision = 60% và `NO_EVIDENCE` accuracy = 100%. Human groundedness vẫn cần người đánh giá độc lập nên chưa công bố KPI factual correctness. `health.readiness` phản ánh **đủ cấu hình**, không phải kết quả kiểm tra kết nối từng dịch vụ.
 

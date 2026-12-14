@@ -1,13 +1,18 @@
 """OpenRouter adapter with structured outputs and no business decisions."""
 
+import asyncio
 import base64
 import json
 import math
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Sequence
+from decimal import Decimal, InvalidOperation
 from typing import TypeVar
 
 import httpx
 from openai import AsyncOpenAI
+from openai.types import CreateEmbeddingResponse
+from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from app.clients.protocols import (
@@ -21,6 +26,7 @@ from app.clients.protocols import (
 )
 from app.clients.structured_schema import provider_schema
 from app.core.config import Settings
+from app.repositories.usage_repository import UsageRecord
 from app.schemas.grounding import (
     GeneratedAnswer,
     GeneratedQuiz,
@@ -56,6 +62,7 @@ class OpenRouterClient(
         embedding_dimensions: int = 1024,
         request_timeout_seconds: float = 30.0,
         http_client: httpx.AsyncClient | None = None,
+        usage_recorder: Callable[[UsageRecord], None] | None = None,
     ) -> None:
         """Create an OpenRouter adapter without making a network request.
 
@@ -68,6 +75,7 @@ class OpenRouterClient(
             embedding_dimensions: Fixed vector dimension stored in pgvector.
             request_timeout_seconds: Per-provider-request timeout.
             http_client: Optional injected transport for offline tests.
+            usage_recorder: Optional safe metadata sink; records each response before validation.
 
         Returns:
             None.
@@ -95,13 +103,17 @@ class OpenRouterClient(
         self._vision_model = vision_model
         self._embedding_model = embedding_model
         self._embedding_dimensions = embedding_dimensions
+        self._usage_recorder = usage_recorder
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> "OpenRouterClient":
+    def from_settings(
+        cls, settings: Settings, *, usage_recorder: Callable[[UsageRecord], None] | None = None
+    ) -> "OpenRouterClient":
         """Create an adapter from validated process settings.
 
         Args:
             settings: Runtime settings owned by the Python service.
+            usage_recorder: Optional durable metadata sink, never receives content.
 
         Returns:
             Configured OpenRouter adapter.
@@ -119,6 +131,7 @@ class OpenRouterClient(
             vision_model=settings.openrouter_vision_model,
             embedding_model=settings.openrouter_embedding_model,
             embedding_dimensions=settings.embedding_dimensions,
+            usage_recorder=usage_recorder,
         )
 
     async def close(self) -> None:
@@ -159,6 +172,7 @@ class OpenRouterClient(
             dimensions=self._embedding_dimensions,
             encoding_format="float",
         )
+        await self._record_usage(response, operation="embedding", model=self._embedding_model)
         ordered = sorted(response.data, key=lambda item: item.index)
         if [item.index for item in ordered] != list(range(len(texts))):
             raise RuntimeError("embedding provider returned invalid input indices")
@@ -507,6 +521,7 @@ class OpenRouterClient(
                     {"role": "user", "content": user_content},
                 ],
             )
+            await self._record_usage(response, operation="vision", model=self._vision_model)
             if not response.choices or not response.choices[0].message.content:
                 raise RuntimeError("vision provider returned no description")
             return response.choices[0].message.content.strip()
@@ -553,6 +568,7 @@ class OpenRouterClient(
                 },
             },
         )
+        await self._record_usage(response, operation=schema_name, model=self._chat_model)
         if not response.choices:
             raise RuntimeError("generation provider returned no structured content")
         choice = response.choices[0]
@@ -565,6 +581,51 @@ class OpenRouterClient(
             return schema.model_validate_json(content)
         except ValidationError as error:
             raise RuntimeError("generation provider returned invalid structured content") from error
+
+    async def _record_usage(
+        self, response: ChatCompletion | CreateEmbeddingResponse, *, operation: str, model: str
+    ) -> None:
+        """Args: provider response, stable operation and configured model.
+
+        Input: only response usage is extracted, never prompt/output content.
+        Returns: None; independently records actual usage/cost, including zero or unknown.
+        Errors: malformed counts/cost become unknown; recorder handles storage failures safely.
+        """
+        if self._usage_recorder is None:
+            return
+        if re.fullmatch(r"[A-Za-z0-9/._:+-]{1,200}", response.model or ""):
+            model = response.model
+        usage = response.usage.model_dump() if response.usage is not None else {}
+        inputs = usage.get("prompt_tokens")
+        outputs = usage.get("completion_tokens", 0 if operation == "embedding" else None)
+        total = usage.get("total_tokens")
+        if not (
+            all(
+                type(value) is int and 0 <= value <= 2**63 - 1 for value in (inputs, outputs, total)
+            )
+            and inputs + outputs == total
+        ):
+            inputs = outputs = total = None
+        cost = None
+        raw_cost = usage.get("cost")
+        if isinstance(raw_cost, (str, int, float, Decimal)) and not isinstance(raw_cost, bool):
+            try:
+                parsed = Decimal(str(raw_cost))
+                if parsed.is_finite() and 0 <= parsed < Decimal("1000000000000"):
+                    cost = parsed
+            except InvalidOperation:
+                pass
+        await asyncio.to_thread(
+            self._usage_recorder,
+            UsageRecord(
+                model=model,
+                operation=operation,
+                input_tokens=inputs,
+                output_tokens=outputs,
+                total_tokens=total,
+                cost_usd=cost,
+            ),
+        )
 
 
 def _generation_payload(

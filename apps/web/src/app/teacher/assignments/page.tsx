@@ -77,7 +77,7 @@ export default function TeacherAssignmentsPage(): ReactElement {
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="sr-only">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-red-600">Dành cho giảng viên</p>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900">Bài tập về nhà</h1>
           <p className="mt-2 text-sm text-slate-500">Chọn một bài tập để xem hướng dẫn, hạn nộp và tình trạng nộp bài.</p>

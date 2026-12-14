@@ -39,6 +39,13 @@ apps/web/
 
 ## Quy ước giao diện
 
+- **Tên trang:** thanh điều hướng trên cùng hiển thị tên trang. Không lặp khối
+  tiêu đề/mô tả giới thiệu trong nội dung của các trang chức năng Admin, Teacher
+  và Student. Giữ tiêu đề semantic ở dạng chỉ dành cho trình đọc màn hình; các nút
+  thêm/tải/lọc vẫn hiển thị. Tên tài liệu, bài tập, lớp/kho cụ thể và các tiêu đề
+  nhóm dữ liệu vẫn là nội dung cần thiết. Biểu mẫu đăng nhập/đăng ký và lời chào
+  cá nhân trên Dashboard giữ cách trình bày riêng.
+
 - **Chiều rộng các màn chức năng:** AppShell dùng toàn bộ vùng nội dung còn lại sau sidebar, lề 16px trên mobile và 20px trên desktop. Khung `main` của các trang con giãn theo vùng này, bỏ giới hạn chiều rộng và lớp padding lặp gây khoảng trắng lớn ở danh sách/form/chi tiết. Các đoạn chữ, ô nhập đơn lẻ và hộp thoại vẫn dùng quy tắc riêng của component.
 
 - **Yêu cầu mở lớp:** Hệ thống hiện môn Admin đã phân công; Teacher chọn học kỳ, nhập mã/tên nhóm lớp rồi gửi Admin duyệt/từ chối. Không nhập môn khác và không có lớp hoặc join code trước khi duyệt. Bảy môn local là dữ liệu thử, không phải giới hạn danh mục.

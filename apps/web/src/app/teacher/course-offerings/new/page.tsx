@@ -40,7 +40,7 @@ export default function NewTeacherCourseOfferingPage(): ReactElement {
   const inputClass = "mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-normal";
   return <main className="mx-auto max-w-2xl space-y-6 p-4 md:p-8">
     <Link href="/teacher/course-offerings" className="inline-flex items-center gap-2 text-sm font-semibold text-red-700"><ArrowLeft className="h-4 w-4" />Lớp học phần</Link>
-    <header><h1 className="text-2xl font-extrabold text-slate-900">Yêu cầu mở lớp học phần</h1><p className="mt-2 text-sm text-slate-500">Gửi yêu cầu mở nhóm lớp cho môn được phân công. Admin duyệt trước khi lớp hoạt động.</p></header>
+    <header className="sr-only"><h1 className="text-2xl font-extrabold text-slate-900">Yêu cầu mở lớp học phần</h1><p className="mt-2 text-sm text-slate-500">Gửi yêu cầu mở nhóm lớp cho môn được phân công. Admin duyệt trước khi lớp hoạt động.</p></header>
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {loading && <p role="status">Đang tải học kỳ...</p>}
     {submitted ? <section className="space-y-3 rounded-2xl border border-amber-200 bg-white p-5"><h2 className="font-bold text-amber-800">Đã gửi yêu cầu · Chờ Admin duyệt</h2><p className="text-sm">{submitted.code} · {submitted.subjectName}</p><p className="text-sm text-slate-500">Theo dõi kết quả trong mục Lớp học phần. Mã tham gia chỉ có sau khi yêu cầu được duyệt.</p><Link href="/teacher/course-offerings" className="inline-flex rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white">Về lớp học phần</Link></section> : !loading && subjectCode && <form onSubmit={(event) => void submit(event)} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

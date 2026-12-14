@@ -622,6 +622,28 @@ Admin nhận qua `/admin/feedback`, lọc OPEN/RESOLVED, nhấn **Làm mới** �
 
 ## 7. Internal Java → Python API
 
+### Admin AI usage accounting (additive, schema version 5)
+
+- Public: `GET /api/v1/admin/ai-usage?days=7`, ADMIN only; 401/403 otherwise.
+- Internal: `GET /internal/v1/usage?days=7`, existing service credential, trace and schema-version headers.
+- Args: optional integer `days`, default 7, only 1/7/30; LOCAL uses rolling UTC interval `[from,to]`, including events stamped exactly at the observation time.
+- Response 200: `{requestId,from,to,recordedSince,totals,models}`. UTC timestamps; recordedSince nullable is the first locally captured response, not historical provider-account usage. Totals and each model item have `{requestCount,inputTokens,outputTokens,totalTokens,costUsd,unmeasuredRequests,unpricedRequests}`; model items also have `model`. The Admin Dashboard owns token/cost and operational charts; Cấu hình only contains operational settings.
+- Counts are nonnegative integers; costUsd is a nullable nonnegative decimal string in USD. Sum provider-reported cost only, including actual zero; never infer cost from model prices. Unknown cost stays null if no costs exist for a nonempty group; partial sums identify unpricedRequests. Missing usage increments unmeasuredRequests, not a measured zero. No prompt, document content, user IDs, credentials or raw provider payloads are exposed.
+- Python records embedding, structured chat and Vision response usage before output validation. Each actual response counts once, including rejected generated output; cached replays add nothing. Actual retry responses add events. Transport failures without a response cannot be measured. Reasoning tokens already belong to completion tokens, so are not added again.
+- Migration 0007 creates `ai.provider_usage`; API and worker use independent transactions so business rollback does not erase measured spending. Recording failures produce a fixed safe warning and do not fail the learning operation; missing events cannot be reconstructed locally. Collection starts after deployment; no fabricated historical backfill.
+- Java accesses only this internal aggregate through integration/ai and validates period, counts, costs and trace; never queries schema ai. LOCAL statistics make no provider requests; historical statistics use the read-only Activity API, without invoking a model. AI-usage failure does not hide operational statistics.
+- Internal errors: 401 invalid credential, 400 schema version, 422 invalid period, 503 `USAGE_STORAGE_UNAVAILABLE`. Public: 422 `INVALID_USAGE_PERIOD`, 503 `AI_USAGE_UNAVAILABLE` for disabled/unavailable integration, 502 `AI_PROTOCOL_ERROR` for invalid downstream payload; common error envelopes apply.
+- Optional `source=LOCAL|OPENROUTER` (default LOCAL) applies on both usage endpoints.
+  LOCAL uses the rolling window above. OPENROUTER reads `GET /api/v1/activity`
+  with server-only `OPENROUTER_MANAGEMENT_API_KEY` and a SHA-256 api_key_hash filter
+  derived from the current inference key. It reports the last 1/7/30 completed UTC
+  days, excluding today; does not mix or add these aggregates to the local ledger.
+  Missing management key returns 503 `OPENROUTER_HISTORY_NOT_CONFIGURED` through
+  Java; invalid provider permission/response returns safe 503 `OPENROUTER_HISTORY_UNAVAILABLE`.
+  Invalid source returns 422. No key/hash is exposed to the browser; no additional
+  inference call is made. Frontend offers an explicit source selector and shows
+  the actual from/to interval and the completed-day limitation.
+
 Header:
 
 ```text

@@ -6,6 +6,30 @@ const base = "http://java.test/api/v1";
 const page = (items) => ({ items, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 
+test("Admin reads measured AI costs through Java and rejects invalid periods or usage schemas", async () => {
+  const totals = { requestCount: 2, inputTokens: 10, outputTokens: 5, totalTokens: 15,
+    costUsd: "0.001234", unmeasuredRequests: 1, unpricedRequests: 1 };
+  const report = { from: "2026-01-01T00:00:00Z", to: "2026-01-08T00:00:00Z",
+    recordedSince: "2026-01-01T00:00:00Z", totals, models: [{ model: "synthetic-model", ...totals }] };
+  const calls = [];
+  const client = loadApiClient(async (url, options) => { calls.push({ url, cache: options.cache }); return json(report); }, base);
+  assert.deepEqual(JSON.parse(JSON.stringify(await client.adminApi.getAiUsage(7))), report);
+  assert.equal(calls[0].url, base + "/admin/ai-usage?days=7");
+  assert.equal(calls[0].cache, "no-store");
+  await client.adminApi.getAiUsage(7, undefined, "OPENROUTER");
+  assert.equal(calls[1].url, base + "/admin/ai-usage?days=7&source=OPENROUTER");
+  await assert.rejects(client.adminApi.getAiUsage(2), error => error.code === "INVALID_USAGE_PERIOD");
+  await assert.rejects(client.adminApi.getAiUsage(7, undefined, "OTHER"), error => error.code === "INVALID_USAGE_SOURCE");
+  assert.equal(calls.length, 2);
+  for (const invalid of [null, {}, { ...report, totals: { ...totals, inputTokens: -1 } },
+    { ...report, totals: { ...totals, costUsd: "NaN" } }, { ...report, models: [null] }]) {
+    const broken = loadApiClient(async () => json(invalid), base);
+    await assert.rejects(broken.adminApi.getAiUsage(7), error => error.code === "INVALID_AI_USAGE_RESPONSE");
+  }
+  const unavailable = loadApiClient(async () => json({ code: "AI_USAGE_UNAVAILABLE", message: "Unavailable" }, 503), base);
+  await assert.rejects(unavailable.adminApi.getAiUsage(7), error => error.code === "AI_USAGE_UNAVAILABLE");
+});
+
 test("Admin AI grants accept explicit false, whitelist mutations and propagate authorization errors", async () => {
   const calls=[];
   const client=loadApiClient(async(url,options)=>{

@@ -71,7 +71,7 @@ export default function TeacherQuizReviewPage(): ReactElement {
   }
   return <main className="mx-auto max-w-4xl space-y-5">
     <Link href="/teacher/quizzes/create" className="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Tạo Quiz mới</Link>
-    <header><h1 className="text-2xl font-extrabold text-slate-900">Duyệt bộ câu hỏi Quiz</h1><p className="mt-2 text-sm text-slate-500">Kiểm tra câu hỏi, đáp án và nguồn trích dẫn trước khi công bố cho lớp.</p></header>
+    <header className="sr-only"><h1 className="text-2xl font-extrabold text-slate-900">Duyệt bộ câu hỏi Quiz</h1><p className="mt-2 text-sm text-slate-500">Kiểm tra câu hỏi, đáp án và nguồn trích dẫn trước khi công bố cho lớp.</p></header>
     {error && <ErrorAlert message={error} onRetry={() => void load()} />}
     {loading && <LoadingSpinner text="Đang tải bản nháp..." />}
     {!loading && draft && <>

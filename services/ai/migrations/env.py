@@ -7,7 +7,10 @@ from alembic import context
 from sqlalchemy import Connection, engine_from_config, inspect, pool
 
 from app.core.database import Base
-from app.repositories import models  # noqa: F401
+from app.repositories import (
+    models,  # noqa: F401
+    usage_repository,  # noqa: F401
+)
 
 config = context.config
 

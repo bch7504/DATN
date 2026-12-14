@@ -103,7 +103,7 @@ export default function StudentAssignmentDetailPage(): ReactElement {
   const status = prior ? prior.status === "LATE" ? "Đã nộp muộn" : "Đã nộp" : overdue ? "Quá hạn · Chưa nộp" : "Chưa nộp";
   return <main className="mx-auto max-w-4xl space-y-5 p-4 md:p-8">
     <Link href="/assignments" className="inline-flex items-center gap-2 text-sm font-semibold text-red-700 hover:underline"><ArrowLeft className="h-4 w-4" />Danh sách bài tập</Link>
-    <header><p className="text-xs font-bold uppercase tracking-[.18em] text-red-600">Bài tập lớp học</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Chi tiết bài tập</h1></header>
+    <header className="sr-only"><p className="text-xs font-bold uppercase tracking-[.18em] text-red-600">Bài tập lớp học</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Chi tiết bài tập</h1></header>
     {error && <div role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
     {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{success}</p>}
     {loading && <p role="status">Đang tải bài tập...</p>}

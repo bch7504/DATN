@@ -23,5 +23,7 @@ def test_all_migrations_render_only_ai_owned_tables(monkeypatch: pytest.MonkeyPa
     assert "request_fingerprint" in sql
     assert "uq_ai_active_document_version" in sql
     assert "vector_cosine_ops" in sql
+    assert "CREATE TABLE ai.provider_usage" in sql
+    assert "NUMERIC(24, 12)" in sql
     assert "CREATE TABLE app." not in sql
     assert "ALTER TABLE app." not in sql

@@ -37,7 +37,7 @@ export default function AdminSettingsPage(): React.JSX.Element {
   }
 
   return <div className="space-y-5">
-    <AdminHeader title="Cấu hình hệ thống" description="Chỉ hiển thị cấu hình vận hành được phép thay đổi qua Java Backend." />
+    <AdminHeader title="Cấu hình hệ thống" description="Quản lý các cấu hình vận hành của hệ thống." />
     {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{success}</p>}
     {error && <ErrorAlert message={error} onRetry={() => { setError(null); setSettings(null); setReload((value) => value + 1); }} />}
     {!error && !settings && <div className="py-12"><LoadingSpinner size="lg" text="Đang tải cấu hình..." /></div>}

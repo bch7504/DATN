@@ -321,7 +321,7 @@ export function PersonalDocumentAssistant({ onBackToLibrary }: { onBackToLibrary
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       <header id="personal-ai-assistant" data-fixed-workspace className="flex shrink-0 flex-col gap-2 border-b border-slate-200 pb-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="sr-only">
           <div className="mb-2 hidden items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-ptit-red md:inline-flex">
             <Sparkles className="h-3.5 w-3.5" /> AI cho PDF cá nhân
           </div>

@@ -45,7 +45,7 @@ export function PlanEditor({ planId }: { planId?: string }): ReactElement {
   }
   return <main className="mx-auto max-w-2xl space-y-5">
     <Link href="/plan" className="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Kế hoạch & Lịch</Link>
-    <h1 className="text-2xl font-extrabold text-slate-900">{planId ? "Sửa kế hoạch" : "Tạo kế hoạch mới"}</h1>
+    <h1 className="sr-only">{planId ? "Sửa kế hoạch" : "Tạo kế hoạch mới"}</h1>
     {error && <ErrorAlert message={error} />}
     {loading ? <LoadingSpinner text="Đang tải kế hoạch..." /> : (!planId || plan) && <form onSubmit={(event) => void save(event)} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
       <label className="block text-sm font-semibold">Tên kế hoạch<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" /></label>

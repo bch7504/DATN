@@ -68,7 +68,7 @@ export default function TeacherPrivateDocumentUploadPage(): React.JSX.Element {
 
   return <main className="mx-auto max-w-2xl space-y-5">
     <Link href="/teacher/documents" className="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Kho tài liệu</Link>
-    <header><h1 className="text-2xl font-extrabold text-slate-900">Tải tài liệu từ máy</h1><p className="mt-2 text-sm text-slate-500">Chọn kho giảng viên để lưu tài liệu. Khi tải slide, có thể đính kèm giáo trình để AI Tutor giải thích sâu hơn. Tệp PPTX được tự động chuyển thành PDF.</p></header>
+    <header className="sr-only"><h1 className="text-2xl font-extrabold text-slate-900">Tải tài liệu từ máy</h1><p className="mt-2 text-sm text-slate-500">Chọn kho giảng viên để lưu tài liệu. Khi tải slide, có thể đính kèm giáo trình để AI Tutor giải thích sâu hơn. Tệp PPTX được tự động chuyển thành PDF.</p></header>
     {error && <ErrorAlert message={error} />}
     <form onSubmit={(event) => void upload(event)} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <label className="block text-sm font-semibold">Kho giảng viên<select value={libraryId} disabled={busy} onChange={(event) => setLibraryId(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-normal"><option value="">Tài liệu tải lên (mặc định)</option>{libraries.map((item) => <option key={item.id} value={item.id}>{item.name}{item.libraryType === "DEFAULT" ? " · Mặc định" : item.subjectName ? ` · ${item.subjectName}` : ""}</option>)}</select></label>

@@ -256,7 +256,7 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
   );
 
   if (!isLoading && selectedOfferingId && !currentSelectedOffering) {
-    return <main className="space-y-5"><h1 className="text-2xl font-extrabold text-slate-900">Lớp học phần</h1><ErrorAlert message="Không tìm thấy lớp học phần hoặc bạn chưa được duyệt vào lớp này." /></main>;
+    return <main className="space-y-5"><h1 className="sr-only">Lớp học phần</h1><ErrorAlert message="Không tìm thấy lớp học phần hoặc bạn chưa được duyệt vào lớp này." /></main>;
   }
 
   return (
@@ -264,12 +264,10 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-display">
+          <h1 className="sr-only">
             {selectedOfferingId ? currentClassCode ? `Lớp ${currentClassCode}` : "Đang tải lớp học phần..." : "Lớp học phần của bạn"}
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {selectedOfferingId ? currentSelectedOffering?.name : "Quản lý các lớp học phần đã tham gia và theo dõi học liệu PDF trực tiếp trong từng lớp."}
-          </p>
+          {selectedOfferingId && <p className="text-sm font-semibold text-slate-700">{currentSelectedOffering?.name}</p>}
         </div>
 
         {/* Join Code Input Form */}

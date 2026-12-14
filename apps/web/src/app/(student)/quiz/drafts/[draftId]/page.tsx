@@ -40,7 +40,7 @@ export default function StudentQuizDraftPage(): ReactElement {
   }
   return <main data-fixed-workspace className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
     <Link href="/quiz/create" className="inline-flex shrink-0 self-start rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Tạo Quiz mới</Link>
-    <header className="shrink-0"><h1 className="text-2xl font-extrabold text-slate-900">Duyệt bản nháp Quiz</h1><p className="mt-2 text-sm text-slate-500">Kiểm tra câu hỏi. Mở đáp án và giải thích bên dưới từng câu trước khi lưu vào kho ôn tập.</p></header>
+    <header className="sr-only"><h1 className="text-2xl font-extrabold text-slate-900">Duyệt bản nháp Quiz</h1><p className="mt-2 text-sm text-slate-500">Kiểm tra câu hỏi. Mở đáp án và giải thích bên dưới từng câu trước khi lưu vào kho ôn tập.</p></header>
     {error && <div className="max-h-32 shrink-0 overflow-y-auto"><ErrorAlert message={error} onRetry={() => void load()} /></div>}
     {loading && <LoadingSpinner text="Đang tải bản nháp..." />}
     {!loading && draft && <>

@@ -102,7 +102,7 @@ export function AssignmentEditor({ assignmentId }: AssignmentEditorProps): React
       <Link href={backHref} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-red-700">
         <ArrowLeft className="h-4 w-4" /> Danh sách bài tập
       </Link>
-      <header>
+      <header className="sr-only">
         <p className="text-xs font-bold uppercase tracking-[.18em] text-red-600">Dành cho giảng viên</p>
         <h1 className="mt-1 text-2xl font-extrabold text-slate-900">{assignmentId ? "Sửa bản nháp" : "Giao bài tập mới"}</h1>
         <p className="mt-2 text-sm text-slate-500">Lưu bản nháp trước, sau đó công bố trong chi tiết bài tập để gửi cho sinh viên.</p>

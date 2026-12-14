@@ -18,6 +18,7 @@ from app.pipelines.parsers.pdf import PdfProcessingError
 from app.repositories.index_repository import SqlAlchemyDocumentIndexRepository
 from app.repositories.job_repository import JobRepository
 from app.repositories.models import JobOperation
+from app.repositories.usage_repository import UsageRecorder
 from app.schemas.indexing import IndexArtifact, IndexDocumentCommand, IndexedChunk
 from app.schemas.jobs import ClaimedJob
 from app.services.indexing import DocumentIndexWorker
@@ -65,7 +66,9 @@ async def run_worker(*, once: bool, poll_seconds: float | None = None) -> None:
         raise ValueError("STORAGE_ENDPOINT is required by the document worker")
     engine = build_engine(settings)
     factory = build_session_factory(engine)
-    provider = OpenRouterClient.from_settings(settings)
+    provider = OpenRouterClient.from_settings(
+        settings, usage_recorder=UsageRecorder(factory).record
+    )
     downloader = HttpDocumentDownloadClient(
         allowed_origin=str(settings.storage_endpoint),
         allow_insecure_local_http=settings.allow_insecure_local_storage_url,

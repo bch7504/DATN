@@ -1,5 +1,5 @@
 import { getApiUrl } from "./env";
-import type { CreateTeacherInput } from "@/types/admin";
+import type { CreateTeacherInput, AdminAiUsageReport, AiUsageTotals } from "@/types/admin";
 import type { FeedbackInput, FeedbackReport, FeedbackReporterRole } from "@/types/feedback";
 import type { OpeningRequest, SubmitOpeningRequest, ApproveOpeningRequest } from "@/types/course-opening";
 import { User, LoginRequest, RegisterRequest, RegistrationStatusResponse, VerifyRegistrationRequest, ResendVerificationRequest, } from "@/types/auth";
@@ -1021,6 +1021,23 @@ function adminId(id: string): string {
 
 /** Public Admin API. All requests use the Java backend and the current Admin session. */
 export const adminApi = {
+    /** Args: days=7 (1/7/30), optional abort signal, source=LOCAL or OPENROUTER. Input: Admin session.
+     * Output: validated local rolling or completed-UTC-day provider aggregates through Java.
+     * Errors: invalid period/schema, auth, unavailable service, cancellation. */
+    async getAiUsage(days: 1 | 7 | 30 = 7, signal?: AbortSignal, source: "LOCAL" | "OPENROUTER" = "LOCAL"): Promise<AdminAiUsageReport> {
+        if (![1, 7, 30].includes(days)) throw new ApiClientError(422, { code: "INVALID_USAGE_PERIOD", message: "Khoảng thời gian không hợp lệ." });
+        if (!["LOCAL", "OPENROUTER"].includes(source)) throw new ApiClientError(422, { code: "INVALID_USAGE_SOURCE", message: "Nguồn thống kê không hợp lệ." });
+        const raw = await apiFetch<unknown>(`/admin/ai-usage?days=${days}${source === "OPENROUTER" ? "&source=OPENROUTER" : ""}`, { signal, cache: "no-store" });
+        if (!raw || typeof raw !== "object") throw invalidAiUsage();
+        const value = raw as Partial<AdminAiUsageReport>;
+        if (typeof value.from !== "string" || !Number.isFinite(Date.parse(value.from))
+            || typeof value.to !== "string" || !Number.isFinite(Date.parse(value.to))
+            || Date.parse(value.to) - Date.parse(value.from) !== days * 86400000
+            || !(value.recordedSince === null || (typeof value.recordedSince === "string" && Number.isFinite(Date.parse(value.recordedSince))))
+            || !validAiUsageTotals(value.totals) || !Array.isArray(value.models)
+            || value.models.some((item) => !validAiUsageTotals(item) || typeof item.model !== "string" || !item.model.trim())) throw invalidAiUsage();
+        return value as AdminAiUsageReport;
+    },
     /** Args: none. Output: operational totals. Errors: HTTP/auth/invalid JSON from Java. */
     getDashboard(): Promise<AdminDashboard> {
         return apiFetch<AdminDashboard>("/admin/dashboard");
@@ -1126,6 +1143,24 @@ export const adminApi = {
         return apiFetch<AdminSettings>("/admin/system-settings", { method: "PATCH", body: JSON.stringify({ registrationEnabled }) });
     }
 };
+
+/** Args: unknown Java aggregate. Output: true for complete nonnegative counters/decimal cost.
+ * Errors: none; nullable cost is preserved rather than fabricated as zero. */
+function validAiUsageTotals(value: unknown): value is AiUsageTotals {
+    if (!value || typeof value !== "object") return false;
+    const item = value as AiUsageTotals;
+    const counts = [item.requestCount, item.inputTokens, item.outputTokens, item.totalTokens, item.unmeasuredRequests, item.unpricedRequests];
+    return counts.every((count) => Number.isSafeInteger(count) && count >= 0)
+        && item.inputTokens + item.outputTokens === item.totalTokens
+        && item.unmeasuredRequests <= item.requestCount && item.unpricedRequests <= item.requestCount
+        && (item.costUsd === null ? item.unpricedRequests === item.requestCount
+            : typeof item.costUsd === "string" && /^\d+(\.\d+)?$/.test(item.costUsd) && Number.isFinite(Number(item.costUsd)));
+}
+
+/** Args: none. Output: safe schema failure. Errors: none; caller throws this error. */
+function invalidAiUsage(): ApiClientError {
+    return new ApiClientError(502, { code: "INVALID_AI_USAGE_RESPONSE", message: "Dữ liệu thống kê AI không hợp lệ." });
+}
 export const teacherDocApi = teacherApi;
 export interface TeacherQuizGenerationRequest {
     documentIds: string[];

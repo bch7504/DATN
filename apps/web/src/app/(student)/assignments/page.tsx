@@ -34,7 +34,7 @@ export default function StudentAssignmentsPage(): ReactElement {
   }
 
   return <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
-    <header><p className="text-xs font-bold uppercase tracking-[.18em] text-red-600">Bài tập lớp học</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Bài tập về nhà</h1><p className="mt-2 text-sm text-slate-500">Chọn bài tập để xem hạn nộp, trả lời và đính kèm tệp.</p></header>
+    <header className="sr-only"><p className="text-xs font-bold uppercase tracking-[.18em] text-red-600">Bài tập lớp học</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Bài tập về nhà</h1><p className="mt-2 text-sm text-slate-500">Chọn bài tập để xem hạn nộp, trả lời và đính kèm tệp.</p></header>
     {error && <div role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
     <button type="button" disabled={loading} onClick={() => void load()} className="text-sm text-red-700 underline">Tải lại bài tập</button>
     {loading && <p role="status">Đang tải bài tập...</p>}

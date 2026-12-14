@@ -1,5 +1,12 @@
 # Web tests
 
+Admin insights: `node tests/browser-navigation.cjs http://127.0.0.1:3000 --admin-insights-only`
+kiểm tra biểu đồ Tổng quan và thống kê AI tại Cấu hình bằng API fixture tổng hợp,
+các trạng thái thiếu số liệu/lỗi/thử lại/rỗng, bộ lọc và bố cục 1440/1024/390px.
+
+`--page-intros-only` kiểm tra tiêu đề giới thiệu chỉ còn semantic cho trình đọc
+màn hình trên các trang của ba vai trò; giữ nút thêm/tải/lọc và bố cục mobile.
+
 Kiểm thử Route guard, role navigation, PDF-only policy, Personal Document Assistant, Quiz và Review bằng fixture tổng hợp. Giao/nộp bài, kho học liệu, kế hoạch và thông báo không trả dữ liệu demo khi API lỗi.
 
 - `npm test`: kiểm tra frontend, gồm thực thi API client với transport giả lập để xác nhận phương thức, payload, phân trang và lỗi.

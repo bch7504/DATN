@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import build_engine, build_session_factory
 from app.core.errors import register_exception_handlers
 from app.core.observability import install_observability
+from app.repositories.usage_repository import UsageRecorder
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -71,7 +72,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.database_engine = engine
         application.state.session_factory = build_session_factory(engine)
     if resolved_settings.openrouter_api_key is not None:
-        application.state.openrouter_client = OpenRouterClient.from_settings(resolved_settings)
+        factory = application.state.session_factory
+        recorder = UsageRecorder(factory) if factory is not None else None
+        application.state.openrouter_client = OpenRouterClient.from_settings(
+            resolved_settings, usage_recorder=recorder.record if recorder else None
+        )
     register_exception_handlers(application)
     install_observability(application)
     application.include_router(internal_router)

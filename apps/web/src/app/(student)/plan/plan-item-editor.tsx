@@ -118,7 +118,7 @@ export function PlanItemEditor({ planId, itemId }: { planId: string; itemId?: st
   const locked = busy || expanding || plan?.status !== "ACTIVE" || !!item?.lateCompleted;
   return <main className="mx-auto max-w-2xl space-y-5">
     <Link href={backHref} className="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">← Kế hoạch & Lịch</Link>
-    <header><h1 className="text-2xl font-extrabold text-slate-900">{itemId ? "Sửa lịch / nhiệm vụ" : type === "TASK" ? "Thêm nhiệm vụ" : "Thêm lịch cá nhân"}</h1><p className="mt-2 text-sm text-slate-500">{plan?.title}</p></header>
+    <header><h1 className="sr-only">{itemId ? "Sửa lịch / nhiệm vụ" : type === "TASK" ? "Thêm nhiệm vụ" : "Thêm lịch cá nhân"}</h1><p className="text-sm text-slate-500">{plan?.title}</p></header>
     {error && <ErrorAlert message={error} />}
     {loading ? <LoadingSpinner text="Đang tải kế hoạch..." /> : plan && (!itemId || item) && <form onSubmit={(event) => void save(event)} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">

@@ -304,14 +304,12 @@ export default function TeacherDocumentLibrary({ offeringId, libraryId }: Teache
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{selectedOfferingId ? "Kho tài liệu lớp" : selectedLibrary ? selectedLibrary.name : libraryId ? "Chi tiết kho tài liệu" : "Kho tài liệu"}</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="sr-only">{selectedOfferingId ? "Kho tài liệu lớp" : selectedLibrary ? selectedLibrary.name : libraryId ? "Chi tiết kho tài liệu" : "Kho tài liệu"}</h1>
+          {(selectedOfferingId || selectedLibrary) && <p className="text-sm font-semibold text-slate-700">
             {selectedOfferingId
               ? selectedOffering ? `Lớp ${selectedOffering.code} · ${selectedOffering.name}` : isLoading ? "Đang tải tên lớp..." : ""
-              : selectedLibrary
-                ? `Các tài liệu, Quiz và bài tập trong ${selectedLibrary.name}.`
-                : "Lưu tài liệu vào kho, sau đó chọn lớp để công bố cho sinh viên."}
-          </p>
+              : selectedLibrary?.name}
+          </p>}
         </div>
         {selectedOffering && (
           <div className="flex flex-wrap gap-2">

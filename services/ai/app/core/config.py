@@ -44,6 +44,10 @@ class Settings(BaseSettings):
         default=None,
         validation_alias="OPENROUTER_API_KEY",
     )
+    openrouter_management_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias="OPENROUTER_MANAGEMENT_API_KEY",
+    )
     openrouter_chat_model: str = Field(
         default="openai/gpt-5.6-luna",
         validation_alias="OPENROUTER_CHAT_MODEL",

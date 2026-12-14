@@ -332,7 +332,7 @@ export default function StudentPlanPage(): ReactElement {
   return (
     <main className="space-y-6 pb-12">
       <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
+        <div className="sr-only">
           <span className="rounded-xl bg-red-50 p-2 text-red-700"><CalendarCheck className="h-5 w-5" /></span>
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900">Kế hoạch &amp; Lịch học cá nhân</h1>

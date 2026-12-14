@@ -71,7 +71,7 @@ export default function StudentMaterialLibrary({ offeringId }: { offeringId?: st
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="sr-only">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">Course Material</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Học liệu PDF</h1>
         <p className="mt-1 text-sm text-slate-500">

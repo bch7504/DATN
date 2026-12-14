@@ -15,6 +15,11 @@ const origin = process.argv[2] || "http://localhost:3001";
 const feedbackOnly = process.argv.includes("--feedback-only");
 const adminUsersOnly = process.argv.includes("--admin-users-only");
 const adminLayoutOnly = process.argv.includes("--admin-layout-only");
+const adminInsightsOnly = process.argv.includes("--admin-insights-only");
+const pageIntrosOnly = process.argv.includes("--page-intros-only");
+let usageDays = 7;
+let usageUnavailable = false;
+let usageEmpty = false;
 const studentDashboardOnly = process.argv.includes("--student-dashboard-only");
 const classDeleteOnly = process.argv.includes("--class-delete-only");
 const sessionSyncOnly = process.argv.includes("--session-sync-only");
@@ -121,6 +126,13 @@ let rejectFeedbackOnce = false;
 function page(records) { return { items: records, page: 0, size: 100, totalItems: records.length, totalPages: records.length ? 1 : 0 }; }
 /** @param {string} endpoint API path. @param {string} method HTTP method. @param {object} body JSON request. @returns {unknown} Synthetic API response; records unexpected endpoints. */
 function fixture(endpoint, method, body) {
+  if (endpoint === "/admin/dashboard") return {users:120,students:100,teachers:18,activeOfferings:12,pendingEnrollments:8,publishedDocuments:45,openFeedbackReports:3};
+  if (endpoint === "/admin/system-settings") return {registrationEnabled:true};
+  if (endpoint === "/admin/ai-usage") {
+    if (usageUnavailable) return null;
+    const totals = {requestCount:usageEmpty?0:4,inputTokens:usageEmpty?0:3000,outputTokens:usageEmpty?0:500,totalTokens:usageEmpty?0:3500,costUsd:usageEmpty?"0":"0.012345",unmeasuredRequests:usageEmpty?0:1,unpricedRequests:usageEmpty?0:1};
+    return {from:new Date(Date.parse(timestamp)-usageDays*86400000).toISOString(),to:timestamp,recordedSince:usageEmpty?null:timestamp,totals,models:usageEmpty?[]:[{model:'synthetic/model',...totals}]};
+  }
   if (endpoint === "/me") return { id: fixtureActorId, displayName: "Fixture actor", email: "actor@example.test", role, timeZone: "Asia/Ho_Chi_Minh" };
   if (endpoint.includes("/notifications")) return page([]);
   if (endpoint === "/catalog/subjects") { catalogReads.push(endpoint); return page([subject]); }
@@ -406,16 +418,17 @@ async function runAdminLayoutFlow() {
       await command("Emulation.setDeviceMetricsOverride",{width,height:1040,deviceScaleFactor:1,mobile:width<500});
       const geometry=await evaluate(`(() => {
         const heading=document.querySelector('h1');const screen=heading.closest('main');
-        const back=screen.querySelector(':scope > a');const box=back.getBoundingClientRect();
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth,gap:heading.getBoundingClientRect().top-box.bottom,
-          backHeight:box.height,buttonsFit:[...screen.querySelectorAll('form a, form button')].every(element=>{
+        const back=screen.querySelector(':scope > a');const box=back?.getBoundingClientRect();
+        const content=screen.querySelector('form,section');
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth,gap:box ? content.getBoundingClientRect().top-box.bottom : null,
+          backHeight:box?.height ?? null,buttonsFit:[...screen.querySelectorAll('form a, form button')].every(element=>{
             const range=document.createRange();range.selectNodeContents(element);const rects=[...range.getClientRects()];
             return rects.every(rect=>rect.top>=element.getBoundingClientRect().top && rect.bottom<=element.getBoundingClientRect().bottom);
           })};
       })()`);
       assert.equal(geometry.pageFits,true,`${route} must fit ${width}px`);
-      assert.ok(geometry.gap>=12,`${route}: back link overlaps title or lacks gap (${geometry.gap}px) at ${width}px`);
-      assert.ok(geometry.backHeight>=20,`${route}: back link has no layout box`);
+      if (geometry.gap!==null) assert.ok(geometry.gap>=12,`${route}: back link overlaps content or lacks gap (${geometry.gap}px) at ${width}px`);
+      if (geometry.backHeight!==null) assert.ok(geometry.backHeight>=20,`${route}: back link has no layout box`);
       assert.equal(geometry.buttonsFit,true,`${route}: button label escapes border at ${width}px`);
     }
     if(route==="/admin/users/user1/edit") {
@@ -427,6 +440,86 @@ async function runAdminLayoutFlow() {
     console.log(`PASS Admin detail layout desktop/tablet/mobile ${route}`);
   }
   assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+}
+
+/** Args: none. Input: intercepted synthetic Admin API fixtures only. Output: Promise<void>;
+ * verifies real charts, period controls, retry/empty/unknown-cost states and responsive layout.
+ * Errors: unexpected requests, runtime errors or failed assertions fail this CLI. */
+async function runAdminInsightsFlow() {
+  for (const route of ['/admin/dashboard','/admin/settings']) {
+    usageDays=route.endsWith('dashboard')?30:7;
+    await visit(route,'ADMIN');
+    await waitFor(route.endsWith('dashboard') ? "!!document.querySelector('#token-chart-title') && !!document.querySelector('#user-distribution-title')" : "document.body.innerText.includes('Đăng ký tài khoản mới')");
+    for (const width of [1440,1024,390]) {
+      await command('Emulation.setDeviceMetricsOverride',{width,height:1040,deviceScaleFactor:1,mobile:width<500});
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,`${route} overflow at ${width}px`);
+      if (width===1440) {
+        const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+        const artifact=path.resolve(__dirname,`../../../.runtime/admin-${route.endsWith('settings')?'usage':'overview'}-preview.png`);
+        fs.mkdirSync(path.dirname(artifact),{recursive:true});fs.writeFileSync(artifact,Buffer.from(shot.data,'base64'));
+        if (route.endsWith('dashboard')) {
+          await evaluate("document.querySelector('#operational-stats-title').scrollIntoView({block:'start'})");
+          const operationalShot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+          fs.writeFileSync(path.resolve(__dirname,'../../../.runtime/admin-operational-preview.png'),Buffer.from(operationalShot.data,'base64'));
+          await evaluate('window.scrollTo(0,0)');
+        }
+      }
+    }
+    if (route.endsWith('dashboard')) {
+      assert.equal(await evaluate("document.querySelector('#token-chart-title').closest('section').querySelectorAll('svg circle').length"),3);
+      assert.equal(await evaluate("document.querySelector('#user-distribution-title').closest('section').querySelectorAll('svg circle').length"),4);
+      assert.equal(await evaluate("document.querySelector('#operational-activity-title').closest('section').querySelectorAll('[role=img]').length"),4);
+      assert.equal(await evaluate("document.querySelectorAll('main a').length"),0,'Dashboard must show statistics, not shortcuts');
+    } else {
+      assert.equal(await evaluate("document.querySelector('#ai-usage-title')===null"),true,'Settings must not contain AI tracking');
+    }
+  }
+  usageDays=30;
+  await visit('/admin/dashboard','ADMIN');
+  await waitFor("!!document.querySelector('#token-chart-title')");
+  assert.equal(await evaluate("document.body.innerText.includes('Số liệu chưa đầy đủ')"),true);
+  usageDays=7; await fill('#ai-usage-period','7');
+  await waitFor("!!document.querySelector('#token-chart-title') && document.querySelector('#ai-usage-period').value==='7'");
+  usageUnavailable=true;
+  await evaluate("document.querySelector('section[aria-labelledby=ai-usage-title] button').click()");
+  await waitFor("!!document.querySelector('section[aria-labelledby=ai-usage-title] [role=alert]')");
+  assert.equal(await evaluate("!!document.querySelector('#operational-activity-title')"),true);
+  usageUnavailable=false; usageEmpty=true;
+  await evaluate("document.querySelector('section[aria-labelledby=ai-usage-title] button').click()");
+  await waitFor("document.body.innerText.includes('Chưa có lượt sử dụng AI được ghi nhận')");
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS Admin charts/settings: filters, explicit incomplete usage, retry, empty state and 1440/1024/390px layouts');
+}
+
+/** Args: none. Input: synthetic Admin/Teacher/Student pages. Output: Promise<void>;
+ * verifies duplicate intro titles are screen-reader-only while controls remain usable.
+ * Errors: hidden controls, viewport overflow, runtime errors or unexpected API requests fail CLI. */
+async function runPageIntrosFlow() {
+  for (const [route, actor, control] of [
+    ['/admin/catalog/subjects','ADMIN','main a[href="/admin/catalog/subjects/new"]'],
+    ['/admin/catalog/semesters','ADMIN','main a[href="/admin/catalog/semesters/new"]'],
+    ['/admin/users','ADMIN','main a[href="/admin/users/new"]'],
+    ['/teacher/course-offerings','TEACHER','main a[href="/teacher/course-offerings/new"]'],
+    ['/teacher/documents/upload','TEACHER','main input[type=file]'],
+    ['/personal-documents','STUDENT','main label[for=personal-pdf-upload]'],
+    ['/quiz/create','STUDENT','main textarea'],
+  ]) {
+    await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1040,deviceScaleFactor:1,mobile:false});
+    await visit(route,actor);
+    await waitFor(`!!document.querySelector(${JSON.stringify(control)})`);
+    assert.equal(await evaluate("!!document.querySelector('main h1').closest('.sr-only')"),true,route+' still shows a duplicate heading');
+    if (route==='/admin/catalog/subjects') {
+      assert.equal(await evaluate("document.querySelector('main').innerText.includes('Môn học được giảng viên chọn khi mở lớp.')"),false);
+      const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+      fs.writeFileSync(path.resolve(__dirname,'../../../.runtime/admin-subjects-no-intro.png'),Buffer.from(shot.data,'base64'));
+    }
+    for (const width of [1440,390]) {
+      await command('Emulation.setDeviceMetricsOverride',{width,height:1040,deviceScaleFactor:1,mobile:width<500});
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,route+' overflows '+width);
+    }
+  }
+  assert.deepEqual(unexpected,[]);assert.deepEqual(runtimeErrors,[]);
+  console.log('PASS page introductions removed across three roles; actions and mobile layout retained');
 }
 
 /** Args: none. Input: fresh/enrolled/error Student fixtures and Teacher route.
@@ -1249,6 +1342,8 @@ async function run() {
     if (slideSelectionOnly) { await runSlideSelectionFlow(); return; }
     if (adminUsersOnly) { await runAdminUsersFlow(); return; }
     if (adminLayoutOnly) { await runAdminLayoutFlow(); return; }
+    if (adminInsightsOnly) { await runAdminInsightsFlow(); return; }
+    if (pageIntrosOnly) { await runPageIntrosFlow(); return; }
     if (studentDashboardOnly) { await runStudentDashboardFlow(); return; }
     if (classDeleteOnly) { await runClassDeleteFlow(); return; }
     if (sessionSyncOnly) { await runSessionSyncFlow(); return; }

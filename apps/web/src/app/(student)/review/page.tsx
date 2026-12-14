@@ -58,7 +58,7 @@ export default function StudentReviewLevel1Page(): React.ReactElement {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200">
-        <div>
+        <div className="sr-only">
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-red-100 text-ptit-red">
               <RotateCcw className="w-5 h-5" />

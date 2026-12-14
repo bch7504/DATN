@@ -15,10 +15,10 @@ export function adminDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(date);
 }
 
-/** Args: heading, description, optional action. Input: Admin page metadata. Output: heading UI; no side effects. Errors: none. */
+/** Args: title/description metadata and optional action. Output: screen-reader heading and visible actions only; page name is already in the top navigation. Errors/side effects: none. */
 export function AdminHeader({ title, description, action }: { title: string; description: string; action?: ReactNode }): React.JSX.Element {
-  return <div className="flex flex-wrap items-end justify-between gap-3">
-    <div className="min-w-0"><h1 className="break-words text-2xl font-extrabold text-slate-900">{title}</h1><p className="mt-1 text-sm text-slate-500">{description}</p></div>
+  return <div className={action ? "flex flex-wrap items-center justify-end gap-3" : "sr-only"}>
+    <div className="sr-only"><h1>{title}</h1><p>{description}</p></div>
     {action}
   </div>;
 }

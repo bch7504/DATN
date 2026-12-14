@@ -164,6 +164,36 @@ public final class HttpAiServiceClient implements AiServiceClient {
         }
     }
 
+    /** Args: rolling days 1/7/30 and trace. Output: validated aggregate only.
+     * Errors: IllegalArgumentException for caller input; AiServiceException for transport/schema failure. */
+    @Override
+    public AiUsageReport usage(int days, String requestId) {
+        return usage(days, "LOCAL", requestId);
+    }
+
+    /** Args: days 1/7/30, LOCAL or OPENROUTER, safe trace. Output: validated aggregate.
+     * Errors: invalid source/period, sanitized transport/provider/schema failure. */
+    @Override
+    public AiUsageReport usage(int days, String source, String requestId) {
+        if (days != 1 && days != 7 && days != 30) throw new IllegalArgumentException("Invalid usage period");
+        if (!"LOCAL".equals(source) && !"OPENROUTER".equals(source)) throw new IllegalArgumentException("Invalid usage source");
+        String trace = requireRequestId(requestId);
+        try {
+            String path = "/internal/v1/usage?days=" + days + ("OPENROUTER".equals(source) ? "&source=OPENROUTER" : "");
+            AiUsageReport response = client.get().uri(path)
+                    .headers(headers -> applyHeaders(headers, trace, null))
+                    .retrieve().body(AiUsageReport.class);
+            if (response == null) throw protocol(trace, "AI usage response is empty");
+            return response.validate(trace, days);
+        } catch (RestClientResponseException error) {
+            throw mapResponseError(error, trace);
+        } catch (ResourceAccessException error) {
+            throw unavailable(trace, error);
+        } catch (RestClientException | IllegalArgumentException | ArithmeticException error) {
+            throw protocol(trace, "AI usage response is invalid");
+        }
+    }
+
     private <T> T post(
             String path,
             Object body,

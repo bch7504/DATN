@@ -69,7 +69,7 @@ export default function StudentNotificationsPage() {
   return (
     <div className="space-y-6 pb-12">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="sr-only">
           <div className="flex items-center gap-2">
             <span className="rounded-xl bg-red-50 p-2 text-ptit-red">
               <Bell className="h-5 w-5" />

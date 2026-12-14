@@ -62,6 +62,56 @@ class HttpAiServiceClientTest {
     }
 
     @Test
+    void usageValidatesTraceCountersCostAndWindowWithoutProviderCall() {
+        server.expect(requestTo("http://ai.internal/internal/v1/usage?days=7"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(header("X-Schema-Version", "5"))
+                .andExpect(header("X-Request-Id", "req-usage-001"))
+                .andRespond(withSuccess(usageJson("req-usage-001"), MediaType.APPLICATION_JSON));
+        AiUsageReport report = client.usage(7, "req-usage-001");
+        assertThat(report.totals().costUsd()).isEqualByComparingTo("0.001234");
+        assertThat(report.totals().totalTokens()).isEqualTo(15L);
+        server.verify();
+    }
+
+    @Test
+    void usageCanReadExplicitOpenRouterHistoryWithoutChangingScope() {
+        server.expect(requestTo("http://ai.internal/internal/v1/usage?days=30&source=OPENROUTER"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andRespond(withSuccess(usageJson("req-history-001")
+                        .replace("2026-01-01T00:00:00Z", "2025-12-09T00:00:00Z"), MediaType.APPLICATION_JSON));
+        assertThat(client.usage(30, "OPENROUTER", "req-history-001").totals().totalTokens()).isEqualTo(15L);
+        server.verify();
+    }
+
+    @Test
+    void usageRejectsMissingNegativeOrInconsistentFields() {
+        for (String payload : List.of(
+                usageJson("wrong-trace"),
+                usageJson("req-usage-001").replace("\"inputTokens\":10", "\"inputTokens\":-1"),
+                usageJson("req-usage-001").replace("\"totalTokens\":15", "\"totalTokens\":16"),
+                usageJson("req-usage-001").replace("\"costUsd\":\"0.001234\",", ""))) {
+            server.reset();
+            server.expect(requestTo("http://ai.internal/internal/v1/usage?days=7"))
+                    .andRespond(withSuccess(payload, MediaType.APPLICATION_JSON));
+            assertThatThrownBy(() -> client.usage(7, "req-usage-001"))
+                    .isInstanceOf(AiServiceException.class)
+                    .extracting("code").isEqualTo("AI_INVALID_RESPONSE");
+        }
+        assertThatThrownBy(() -> client.usage(2, "req-usage-001"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Args: trace. Output: synthetic valid usage JSON. Errors: none. */
+    private static String usageJson(String trace) {
+        String fields = "\"requestCount\":1,\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,"
+                + "\"costUsd\":\"0.001234\",\"unmeasuredRequests\":0,\"unpricedRequests\":0";
+        return "{\"requestId\":\"" + trace + "\",\"from\":\"2026-01-01T00:00:00Z\","
+                + "\"to\":\"2026-01-08T00:00:00Z\",\"recordedSince\":\"2026-01-01T00:00:00Z\","
+                + "\"totals\":{" + fields + "},\"models\":[{\"model\":\"synthetic-model\"," + fields + "}]}";
+    }
+
+    @Test
     void quizGenerationRequiresHeadersAndValidatesFourOptionSchema() {
         server.expect(requestTo("http://ai.internal/internal/v1/quizzes/generate"))
                 .andExpect(method(HttpMethod.POST))

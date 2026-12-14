@@ -171,6 +171,13 @@ ngoại/lịch sử. Không giải phóng mã lớp, không xóa học liệu g�
 
 `ai.agent_runs`: `id`, `request_id`, `conversation_id`, `selected_tool`, `status`, safe latency/token/error metadata, timestamps. Không lưu document content hoặc secret.
 
+Migration AI 0007 bổ sung `ai.provider_usage`: UUID, model, operation, nullable BIGINT
+input/output/total token counts, nullable NUMERIC(24,12) actual provider cost in USD,
+created_at UTC và index theo thời gian. Mỗi phản hồi provider được ghi độc lập trước
+validation; API và worker cùng ghi, chỉ Python đọc/ghi. Không lưu prompt, tài liệu,
+người dùng hoặc credential; Java đọc báo cáo aggregate qua internal API. Lịch sử
+trước khi bật thu thập không được tự dựng lại. Giá/token thiếu giữ nullable.
+
 - Unique job idempotency key.
 - Unique `(document_id, document_version, chunk_index)`.
 - Scope B-tree index trước vector search; HNSW cosine cho 1024 chiều.
