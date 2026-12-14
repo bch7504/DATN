@@ -125,56 +125,88 @@
         <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_0_return" name="return" direction="return" type="id_QuizDraft">
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_1" name="saveDraft" visibility="private">
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_0" name="actorId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_1" name="validateQuizOutput" visibility="private">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_0" name="draft" direction="in" type="id_QuizDraft">
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_1" name="scope" direction="in">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_1" name="documents" direction="in" type="id_Document">
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_QuizLifecycleDAO_operation_1_parameter_1_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizLifecycleDAO_operation_1_parameter_1_upper" value="*"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_2" name="scope" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#AuthorizedScope"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_2" name="draft" direction="in" type="id_QuizDraft">
-        </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_return" name="return" direction="return" type="id_Quiz">
-        </ownedParameter>
-      </ownedOperation>
-      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_2" name="acceptStudent" visibility="public">
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_2_parameter_0" name="studentId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_2_parameter_1" name="id" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_2_return" name="return" direction="return" type="id_QuizSummary">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_1_parameter_3" name="expectedCount" direction="in">
+          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_QuizLifecycleDAO_operation_1_parameter_3_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizLifecycleDAO_operation_1_parameter_3_upper" value="1"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_3" name="publishTeacher" visibility="public">
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_3_parameter_0" name="teacherId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_2" name="saveQuiz" visibility="private">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_2_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizData"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_3_parameter_1" name="id" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_3_return" name="return" direction="return" type="id_QuizSummary">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_2_return" name="return" direction="return" type="id_Quiz">
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_4" name="reject" visibility="public">
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_4_parameter_0" name="actorId" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_3" name="saveSource" visibility="private">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_3_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizSourceData"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_4_parameter_1" name="id" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
-        </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_4_return" name="return" direction="return" type="id_QuizSummary">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_3_return" name="return" direction="return" type="id_QuizSource">
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_5" name="updateQuizStatus" visibility="private">
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_5_parameter_0" name="quizId" direction="in">
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_4" name="saveQuestion" visibility="private">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_4_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizQuestionData"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_4_return" name="return" direction="return" type="id_QuizQuestion">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_5" name="saveQuestionSource" visibility="private">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_5_parameter_0" name="data" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizQuestionSourceData"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_5_return" name="return" direction="return" type="id_QuizQuestionSource">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_6" name="acceptStudent" visibility="public">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_6_parameter_0" name="studentId" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_5_parameter_1" name="status" direction="in">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_6_parameter_1" name="id" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_6_return" name="return" direction="return" type="id_QuizSummary">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_7" name="publishTeacher" visibility="public">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_7_parameter_0" name="teacherId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_7_parameter_1" name="id" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_7_return" name="return" direction="return" type="id_QuizSummary">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_8" name="reject" visibility="public">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_8_parameter_0" name="actorId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_8_parameter_1" name="id" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_8_return" name="return" direction="return" type="id_QuizSummary">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizLifecycleDAO_operation_9" name="updateQuizStatus" visibility="private">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_9_parameter_0" name="quizId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_9_parameter_1" name="status" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizStatus"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_5_return" name="return" direction="return" type="id_Quiz">
+        <ownedParameter xmi:id="id_QuizLifecycleDAO_operation_9_return" name="return" direction="return" type="id_Quiz">
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -230,11 +262,18 @@
           <type xmi:type="uml:DataType" href="urn:studyflow:types#AuthorizedScope"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_QuizAccessDAO_operation_1" name="authorizeAttempt" visibility="public">
-        <ownedParameter xmi:id="id_QuizAccessDAO_operation_1_parameter_0" name="studentId" direction="in">
+      <ownedOperation xmi:id="id_QuizAccessDAO_operation_1" name="loadDocument" visibility="private">
+        <ownedParameter xmi:id="id_QuizAccessDAO_operation_1_parameter_0" name="documentId" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_QuizAccessDAO_operation_1_parameter_1" name="quizId" direction="in">
+        <ownedParameter xmi:id="id_QuizAccessDAO_operation_1_return" name="return" direction="return" type="id_Document">
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizAccessDAO_operation_2" name="authorizeAttempt" visibility="public">
+        <ownedParameter xmi:id="id_QuizAccessDAO_operation_2_parameter_0" name="studentId" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_QuizAccessDAO_operation_2_parameter_1" name="quizId" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
         </ownedParameter>
       </ownedOperation>
@@ -321,10 +360,13 @@
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizSummary_operation_3" name="QuizSummary" visibility="public">
-        <ownedComment xmi:id="id_QuizSummary_operation_3_constructor" body="constructor: packages typed QuizSummaryData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizSummary_operation_3_constructor" body="constructor: initializes QuizSummary attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizSummary_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizSummaryData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizSummary_operation_4" name="QuizSummary" visibility="public">
+        <ownedComment xmi:id="id_QuizSummary_operation_4_constructor" body="constructor: initializes QuizSummary attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_Student" name="Student">
@@ -336,10 +378,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#UserStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_Student_operation_2" name="Student" visibility="public">
-        <ownedComment xmi:id="id_Student_operation_2_constructor" body="constructor: packages typed StudentData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_Student_operation_2_constructor" body="constructor: initializes Student attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_Student_operation_2_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#StudentData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_Student_operation_3" name="Student" visibility="public">
+        <ownedComment xmi:id="id_Student_operation_3_constructor" body="constructor: initializes Student attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_Teacher" name="Teacher">
@@ -351,10 +396,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#UserStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_Teacher_operation_2" name="Teacher" visibility="public">
-        <ownedComment xmi:id="id_Teacher_operation_2_constructor" body="constructor: packages typed TeacherData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_Teacher_operation_2_constructor" body="constructor: initializes Teacher attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_Teacher_operation_2_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#TeacherData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_Teacher_operation_3" name="Teacher" visibility="public">
+        <ownedComment xmi:id="id_Teacher_operation_3_constructor" body="constructor: initializes Teacher attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_CourseOffering" name="CourseOffering">
@@ -369,10 +417,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#OfferingStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_CourseOffering_operation_3" name="CourseOffering" visibility="public">
-        <ownedComment xmi:id="id_CourseOffering_operation_3_constructor" body="constructor: packages typed CourseOfferingData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_CourseOffering_operation_3_constructor" body="constructor: initializes CourseOffering attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_CourseOffering_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#CourseOfferingData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_CourseOffering_operation_4" name="CourseOffering" visibility="public">
+        <ownedComment xmi:id="id_CourseOffering_operation_4_constructor" body="constructor: initializes CourseOffering attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_Document" name="Document">
@@ -393,10 +444,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#ProcessingStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_Document_operation_5" name="Document" visibility="public">
-        <ownedComment xmi:id="id_Document_operation_5_constructor" body="constructor: packages typed DocumentData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_Document_operation_5_constructor" body="constructor: initializes Document attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_Document_operation_5_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_Document_operation_6" name="Document" visibility="public">
+        <ownedComment xmi:id="id_Document_operation_6_constructor" body="constructor: initializes Document attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_Quiz" name="Quiz">
@@ -417,10 +471,13 @@
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Integer"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_Quiz_operation_5" name="Quiz" visibility="public">
-        <ownedComment xmi:id="id_Quiz_operation_5_constructor" body="constructor: packages typed QuizData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_Quiz_operation_5_constructor" body="constructor: initializes Quiz attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_Quiz_operation_5_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_Quiz_operation_6" name="Quiz" visibility="public">
+        <ownedComment xmi:id="id_Quiz_operation_6_constructor" body="constructor: initializes Quiz attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizSource" name="QuizSource">
@@ -440,10 +497,13 @@
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizSource_attribute_3_upper" value="1"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizSource_operation_4" name="QuizSource" visibility="public">
-        <ownedComment xmi:id="id_QuizSource_operation_4_constructor" body="constructor: packages typed QuizSourceData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizSource_operation_4_constructor" body="constructor: initializes QuizSource attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizSource_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizSourceData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizSource_operation_5" name="QuizSource" visibility="public">
+        <ownedComment xmi:id="id_QuizSource_operation_5_constructor" body="constructor: initializes QuizSource attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizQuestion" name="QuizQuestion">
@@ -466,10 +526,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#Text"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizQuestion_operation_5" name="QuizQuestion" visibility="public">
-        <ownedComment xmi:id="id_QuizQuestion_operation_5_constructor" body="constructor: packages typed QuizQuestionData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizQuestion_operation_5_constructor" body="constructor: initializes QuizQuestion attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizQuestion_operation_5_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizQuestionData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizQuestion_operation_6" name="QuizQuestion" visibility="public">
+        <ownedComment xmi:id="id_QuizQuestion_operation_6_constructor" body="constructor: initializes QuizQuestion attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizQuestionSource" name="QuizQuestionSource">
@@ -487,10 +550,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#Text"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizQuestionSource_operation_4" name="QuizQuestionSource" visibility="public">
-        <ownedComment xmi:id="id_QuizQuestionSource_operation_4_constructor" body="constructor: packages typed QuizQuestionSourceData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizQuestionSource_operation_4_constructor" body="constructor: initializes QuizQuestionSource attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizQuestionSource_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizQuestionSourceData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizQuestionSource_operation_5" name="QuizQuestionSource" visibility="public">
+        <ownedComment xmi:id="id_QuizQuestionSource_operation_5_constructor" body="constructor: initializes QuizQuestionSource attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizAttempt" name="QuizAttempt">
@@ -515,10 +581,13 @@
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizAttempt_attribute_4_upper" value="1"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizAttempt_operation_5" name="QuizAttempt" visibility="public">
-        <ownedComment xmi:id="id_QuizAttempt_operation_5_constructor" body="constructor: packages typed QuizAttemptData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizAttempt_operation_5_constructor" body="constructor: initializes QuizAttempt attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizAttempt_operation_5_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizAttemptData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizAttempt_operation_6" name="QuizAttempt" visibility="public">
+        <ownedComment xmi:id="id_QuizAttempt_operation_6_constructor" body="constructor: initializes QuizAttempt attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizAnswer" name="QuizAnswer">
@@ -536,10 +605,13 @@
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#Boolean"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizAnswer_operation_4" name="QuizAnswer" visibility="public">
-        <ownedComment xmi:id="id_QuizAnswer_operation_4_constructor" body="constructor: packages typed QuizAnswerData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizAnswer_operation_4_constructor" body="constructor: initializes QuizAnswer attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizAnswer_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizAnswerData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizAnswer_operation_5" name="QuizAnswer" visibility="public">
+        <ownedComment xmi:id="id_QuizAnswer_operation_5_constructor" body="constructor: initializes QuizAnswer attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizRequest" name="QuizRequest">
@@ -574,23 +646,39 @@
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizRequest_attribute_6_upper" value="1"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_QuizRequest_operation_7" name="QuizRequest" visibility="public">
-        <ownedComment xmi:id="id_QuizRequest_operation_7_constructor" body="constructor: packages typed QuizRequestData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_QuizRequest_operation_7_constructor" body="constructor: initializes QuizRequest attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_QuizRequest_operation_7_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizRequestData"/>
         </ownedParameter>
       </ownedOperation>
+      <ownedOperation xmi:id="id_QuizRequest_operation_8" name="QuizRequest" visibility="public">
+        <ownedComment xmi:id="id_QuizRequest_operation_8_constructor" body="constructor: initializes QuizRequest attributes; typed data overload delegates to zero-argument initialization"/>
+      </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_QuizDraft" name="QuizDraft">
       <ownedComment xmi:id="id_QuizDraft_stereotype" body="stereotype: entity"/>
-      <ownedAttribute xmi:id="id_QuizDraft_attribute_0" name="questions" visibility="public" type="id_McqSingleQuestion">
+      <ownedAttribute xmi:id="id_QuizDraft_attribute_0" name="quizId" visibility="public">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
         <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_QuizDraft_attribute_0_lower" value="0"/>
-        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizDraft_attribute_0_upper" value="*"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizDraft_attribute_0_upper" value="1"/>
       </ownedAttribute>
-      <ownedOperation xmi:id="id_QuizDraft_operation_1" name="QuizDraft" visibility="public">
-        <ownedComment xmi:id="id_QuizDraft_operation_1_constructor" body="constructor: packages typed QuizDraftData; no query, validation or persistence"/>
-        <ownedParameter xmi:id="id_QuizDraft_operation_1_parameter_0" name="data" direction="in">
+      <ownedAttribute xmi:id="id_QuizDraft_attribute_1" name="status" visibility="public">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizStatus"/>
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_QuizDraft_attribute_1_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizDraft_attribute_1_upper" value="1"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:id="id_QuizDraft_attribute_2" name="questions" visibility="public" type="id_McqSingleQuestion">
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_QuizDraft_attribute_2_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_QuizDraft_attribute_2_upper" value="*"/>
+      </ownedAttribute>
+      <ownedOperation xmi:id="id_QuizDraft_operation_3" name="QuizDraft" visibility="public">
+        <ownedComment xmi:id="id_QuizDraft_operation_3_constructor" body="constructor: initializes QuizDraft attributes; typed data overload delegates to zero-argument initialization"/>
+        <ownedParameter xmi:id="id_QuizDraft_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizDraftData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_QuizDraft_operation_4" name="QuizDraft" visibility="public">
+        <ownedComment xmi:id="id_QuizDraft_operation_4_constructor" body="constructor: initializes QuizDraft attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_McqSingleQuestion" name="McqSingleQuestion">
@@ -615,28 +703,47 @@
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_McqSingleQuestion_attribute_4_upper" value="*"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_McqSingleQuestion_operation_5" name="McqSingleQuestion" visibility="public">
-        <ownedComment xmi:id="id_McqSingleQuestion_operation_5_constructor" body="constructor: packages typed McqSingleQuestionData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_McqSingleQuestion_operation_5_constructor" body="constructor: initializes McqSingleQuestion attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_McqSingleQuestion_operation_5_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#McqSingleQuestionData"/>
         </ownedParameter>
       </ownedOperation>
+      <ownedOperation xmi:id="id_McqSingleQuestion_operation_6" name="McqSingleQuestion" visibility="public">
+        <ownedComment xmi:id="id_McqSingleQuestion_operation_6_constructor" body="constructor: initializes McqSingleQuestion attributes; typed data overload delegates to zero-argument initialization"/>
+      </ownedOperation>
     </packagedElement>
-    <packagedElement xmi:type="uml:Class" xmi:id="id_OpenRouterAPI" name="OpenRouterAPI">
-      <ownedComment xmi:id="id_OpenRouterAPI_stereotype" body="stereotype: external"/>
-      <ownedOperation xmi:id="id_OpenRouterAPI_operation_0" name="createEmbedding" visibility="public">
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_0_parameter_0" name="body" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#EmbeddingRequest"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="id_ModelProvider" name="ModelProvider">
+      <ownedComment xmi:id="id_ModelProvider_stereotype" body="stereotype: external"/>
+      <ownedOperation xmi:id="id_ModelProvider_operation_0" name="embedding" visibility="public">
+        <ownedParameter xmi:id="id_ModelProvider_operation_0_parameter_0" name="query" direction="in">
+          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_0_return" name="return" direction="return">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#EmbeddingResponse"/>
+        <ownedParameter xmi:id="id_ModelProvider_operation_0_return" name="return" direction="return">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QueryVector"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_OpenRouterAPI_operation_1" name="createChatCompletion" visibility="public">
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_1_parameter_0" name="body" direction="in">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatCompletionRequest"/>
+      <ownedOperation xmi:id="id_ModelProvider_operation_1" name="rerank" visibility="public">
+        <ownedParameter xmi:id="id_ModelProvider_operation_1_parameter_0" name="query" direction="in">
+          <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_1_return" name="return" direction="return">
-          <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatCompletionResponse"/>
+        <ownedParameter xmi:id="id_ModelProvider_operation_1_parameter_1" name="candidates" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentChunk"/>
+          <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_ModelProvider_operation_1_parameter_1_lower" value="0"/>
+          <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_ModelProvider_operation_1_parameter_1_upper" value="*"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ModelProvider_operation_1_return" name="return" direction="return">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#RankedEvidence"/>
+        </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_ModelProvider_operation_2" name="generateQuiz" visibility="public">
+        <ownedParameter xmi:id="id_ModelProvider_operation_2_parameter_0" name="evidence" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#EvidenceSet"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ModelProvider_operation_2_parameter_1" name="schema" direction="in">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#JsonSchema"/>
+        </ownedParameter>
+        <ownedParameter xmi:id="id_ModelProvider_operation_2_return" name="return" direction="return">
+          <type xmi:type="uml:DataType" href="urn:studyflow:types#QuizDraftData"/>
         </ownedParameter>
       </ownedOperation>
     </packagedElement>
@@ -824,7 +931,7 @@
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_49_QuizScoringDAO_QuizQuestionSource" name="" client="id_QuizScoringDAO" supplier="id_QuizQuestionSource"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_50_QuizDAO_QuizRequest" name="" client="id_QuizDAO" supplier="id_QuizRequest"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_51_QuizDraftDAO_McqSingleQuestion" name="" client="id_QuizDraftDAO" supplier="id_McqSingleQuestion"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_52_DocumentIndexDAO_OpenRouterAPI" name="" client="id_DocumentIndexDAO" supplier="id_OpenRouterAPI"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_53_QuizGeneratorDAO_OpenRouterAPI" name="" client="id_QuizGeneratorDAO" supplier="id_OpenRouterAPI"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_52_DocumentIndexDAO_ModelProvider" name="" client="id_DocumentIndexDAO" supplier="id_ModelProvider"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_53_QuizGeneratorDAO_ModelProvider" name="" client="id_QuizGeneratorDAO" supplier="id_ModelProvider"/>
   </uml:Model>
 </xmi:XMI>

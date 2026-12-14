@@ -85,7 +85,7 @@
           <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_StudentMaterialDAO_operation_0_return_upper" value="*"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_StudentMaterialDAO_operation_1" name="getPage" visibility="public">
+      <ownedOperation xmi:id="id_StudentMaterialDAO_operation_1" name="renderSlide" visibility="public">
         <ownedParameter xmi:id="id_StudentMaterialDAO_operation_1_parameter_0" name="documentId" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#UUID"/>
         </ownedParameter>
@@ -255,10 +255,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#UserStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_Student_operation_2" name="Student" visibility="public">
-        <ownedComment xmi:id="id_Student_operation_2_constructor" body="constructor: packages typed StudentData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_Student_operation_2_constructor" body="constructor: initializes Student attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_Student_operation_2_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#StudentData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_Student_operation_3" name="Student" visibility="public">
+        <ownedComment xmi:id="id_Student_operation_3_constructor" body="constructor: initializes Student attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_CourseOffering" name="CourseOffering">
@@ -270,10 +273,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#OfferingStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_CourseOffering_operation_2" name="CourseOffering" visibility="public">
-        <ownedComment xmi:id="id_CourseOffering_operation_2_constructor" body="constructor: packages typed CourseOfferingData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_CourseOffering_operation_2_constructor" body="constructor: initializes CourseOffering attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_CourseOffering_operation_2_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#CourseOfferingData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_CourseOffering_operation_3" name="CourseOffering" visibility="public">
+        <ownedComment xmi:id="id_CourseOffering_operation_3_constructor" body="constructor: initializes CourseOffering attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_CourseEnrollment" name="CourseEnrollment">
@@ -288,10 +294,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#EnrollmentStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_CourseEnrollment_operation_3" name="CourseEnrollment" visibility="public">
-        <ownedComment xmi:id="id_CourseEnrollment_operation_3_constructor" body="constructor: packages typed CourseEnrollmentData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_CourseEnrollment_operation_3_constructor" body="constructor: initializes CourseEnrollment attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_CourseEnrollment_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#CourseEnrollmentData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_CourseEnrollment_operation_4" name="CourseEnrollment" visibility="public">
+        <ownedComment xmi:id="id_CourseEnrollment_operation_4_constructor" body="constructor: initializes CourseEnrollment attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_CourseMaterial" name="CourseMaterial">
@@ -312,10 +321,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#ProcessingStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_CourseMaterial_operation_5" name="CourseMaterial" visibility="public">
-        <ownedComment xmi:id="id_CourseMaterial_operation_5_constructor" body="constructor: packages typed CourseMaterialData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_CourseMaterial_operation_5_constructor" body="constructor: initializes CourseMaterial attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_CourseMaterial_operation_5_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#CourseMaterialData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_CourseMaterial_operation_6" name="CourseMaterial" visibility="public">
+        <ownedComment xmi:id="id_CourseMaterial_operation_6_constructor" body="constructor: initializes CourseMaterial attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_DocumentPublication" name="DocumentPublication">
@@ -330,10 +342,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#PublicationStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_DocumentPublication_operation_3" name="DocumentPublication" visibility="public">
-        <ownedComment xmi:id="id_DocumentPublication_operation_3_constructor" body="constructor: packages typed DocumentPublicationData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_DocumentPublication_operation_3_constructor" body="constructor: initializes DocumentPublication attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_DocumentPublication_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentPublicationData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_DocumentPublication_operation_4" name="DocumentPublication" visibility="public">
+        <ownedComment xmi:id="id_DocumentPublication_operation_4_constructor" body="constructor: initializes DocumentPublication attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_DocumentPage" name="DocumentPage">
@@ -351,10 +366,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#TextLayer"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_DocumentPage_operation_4" name="DocumentPage" visibility="public">
-        <ownedComment xmi:id="id_DocumentPage_operation_4_constructor" body="constructor: packages typed DocumentPageData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_DocumentPage_operation_4_constructor" body="constructor: initializes DocumentPage attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_DocumentPage_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentPageData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_DocumentPage_operation_5" name="DocumentPage" visibility="public">
+        <ownedComment xmi:id="id_DocumentPage_operation_5_constructor" body="constructor: initializes DocumentPage attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PageNote" name="PageNote">
@@ -372,10 +390,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#Text"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_PageNote_operation_4" name="PageNote" visibility="public">
-        <ownedComment xmi:id="id_PageNote_operation_4_constructor" body="constructor: packages typed PageNoteData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_PageNote_operation_4_constructor" body="constructor: initializes PageNote attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_PageNote_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#PageNoteData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_PageNote_operation_5" name="PageNote" visibility="public">
+        <ownedComment xmi:id="id_PageNote_operation_5_constructor" body="constructor: initializes PageNote attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_LearningProgress" name="LearningProgress">
@@ -393,10 +414,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#Decimal"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_LearningProgress_operation_4" name="LearningProgress" visibility="public">
-        <ownedComment xmi:id="id_LearningProgress_operation_4_constructor" body="constructor: packages typed LearningProgressData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_LearningProgress_operation_4_constructor" body="constructor: initializes LearningProgress attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_LearningProgress_operation_4_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#LearningProgressData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_LearningProgress_operation_5" name="LearningProgress" visibility="public">
+        <ownedComment xmi:id="id_LearningProgress_operation_5_constructor" body="constructor: initializes LearningProgress attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_DocumentIndex" name="DocumentIndex">
@@ -411,10 +435,13 @@
         <type xmi:type="uml:DataType" href="urn:studyflow:types#IndexStatus"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_DocumentIndex_operation_3" name="DocumentIndex" visibility="public">
-        <ownedComment xmi:id="id_DocumentIndex_operation_3_constructor" body="constructor: packages typed DocumentIndexData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_DocumentIndex_operation_3_constructor" body="constructor: initializes DocumentIndex attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_DocumentIndex_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentIndexData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_DocumentIndex_operation_4" name="DocumentIndex" visibility="public">
+        <ownedComment xmi:id="id_DocumentIndex_operation_4_constructor" body="constructor: initializes DocumentIndex attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_DocumentChunk" name="DocumentChunk">
@@ -431,10 +458,13 @@
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_DocumentChunk_attribute_2_upper" value="1024"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_DocumentChunk_operation_3" name="DocumentChunk" visibility="public">
-        <ownedComment xmi:id="id_DocumentChunk_operation_3_constructor" body="constructor: packages typed DocumentChunkData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_DocumentChunk_operation_3_constructor" body="constructor: initializes DocumentChunk attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_DocumentChunk_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#DocumentChunkData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_DocumentChunk_operation_4" name="DocumentChunk" visibility="public">
+        <ownedComment xmi:id="id_DocumentChunk_operation_4_constructor" body="constructor: initializes DocumentChunk attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PageQuestion" name="PageQuestion">
@@ -443,10 +473,13 @@
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_PageQuestion_operation_1" name="PageQuestion" visibility="public">
-        <ownedComment xmi:id="id_PageQuestion_operation_1_constructor" body="constructor: packages typed PageQuestionData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_PageQuestion_operation_1_constructor" body="constructor: initializes PageQuestion attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_PageQuestion_operation_1_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#PageQuestionData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_PageQuestion_operation_2" name="PageQuestion" visibility="public">
+        <ownedComment xmi:id="id_PageQuestion_operation_2_constructor" body="constructor: initializes PageQuestion attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PageScope" name="PageScope">
@@ -468,11 +501,19 @@
         <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_PageScope_attribute_4_lower" value="0"/>
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_PageScope_attribute_4_upper" value="*"/>
       </ownedAttribute>
-      <ownedOperation xmi:id="id_PageScope_operation_5" name="PageScope" visibility="public">
-        <ownedComment xmi:id="id_PageScope_operation_5_constructor" body="constructor: packages typed PageScopeData; no query, validation or persistence"/>
-        <ownedParameter xmi:id="id_PageScope_operation_5_parameter_0" name="data" direction="in">
+      <ownedAttribute xmi:id="id_PageScope_attribute_5" name="documents" visibility="public">
+        <type xmi:type="uml:DataType" href="urn:studyflow:types#AuthorizedDocument"/>
+        <lowerValue xmi:type="uml:LiteralInteger" xmi:id="id_PageScope_attribute_5_lower" value="0"/>
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_PageScope_attribute_5_upper" value="*"/>
+      </ownedAttribute>
+      <ownedOperation xmi:id="id_PageScope_operation_6" name="PageScope" visibility="public">
+        <ownedComment xmi:id="id_PageScope_operation_6_constructor" body="constructor: initializes PageScope attributes; typed data overload delegates to zero-argument initialization"/>
+        <ownedParameter xmi:id="id_PageScope_operation_6_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#PageScopeData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_PageScope_operation_7" name="PageScope" visibility="public">
+        <ownedComment xmi:id="id_PageScope_operation_7_constructor" body="constructor: initializes PageScope attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_AnswerResponse" name="AnswerResponse">
@@ -490,10 +531,13 @@
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="id_AnswerResponse_attribute_2_upper" value="*"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_AnswerResponse_operation_3" name="AnswerResponse" visibility="public">
-        <ownedComment xmi:id="id_AnswerResponse_operation_3_constructor" body="constructor: packages typed AnswerResponseData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_AnswerResponse_operation_3_constructor" body="constructor: initializes AnswerResponse attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_AnswerResponse_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#AnswerResponseData"/>
         </ownedParameter>
+      </ownedOperation>
+      <ownedOperation xmi:id="id_AnswerResponse_operation_4" name="AnswerResponse" visibility="public">
+        <ownedComment xmi:id="id_AnswerResponse_operation_4_constructor" body="constructor: initializes AnswerResponse attributes; typed data overload delegates to zero-argument initialization"/>
       </ownedOperation>
     </packagedElement>
     <packagedElement xmi:type="uml:Class" xmi:id="id_PageCitation" name="PageCitation">
@@ -508,27 +552,30 @@
         <type xmi:type="uml:PrimitiveType" href="http://schema.omg.org/spec/UML/2.1/uml.xml#String"/>
       </ownedAttribute>
       <ownedOperation xmi:id="id_PageCitation_operation_3" name="PageCitation" visibility="public">
-        <ownedComment xmi:id="id_PageCitation_operation_3_constructor" body="constructor: packages typed PageCitationData; no query, validation or persistence"/>
+        <ownedComment xmi:id="id_PageCitation_operation_3_constructor" body="constructor: initializes PageCitation attributes; typed data overload delegates to zero-argument initialization"/>
         <ownedParameter xmi:id="id_PageCitation_operation_3_parameter_0" name="data" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#PageCitationData"/>
         </ownedParameter>
       </ownedOperation>
+      <ownedOperation xmi:id="id_PageCitation_operation_4" name="PageCitation" visibility="public">
+        <ownedComment xmi:id="id_PageCitation_operation_4_constructor" body="constructor: initializes PageCitation attributes; typed data overload delegates to zero-argument initialization"/>
+      </ownedOperation>
     </packagedElement>
-    <packagedElement xmi:type="uml:Class" xmi:id="id_OpenRouterAPI" name="OpenRouterAPI">
-      <ownedComment xmi:id="id_OpenRouterAPI_stereotype" body="stereotype: external"/>
-      <ownedOperation xmi:id="id_OpenRouterAPI_operation_0" name="createEmbedding" visibility="public">
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_0_parameter_0" name="body" direction="in">
+    <packagedElement xmi:type="uml:Class" xmi:id="id_ModelProvider" name="ModelProvider">
+      <ownedComment xmi:id="id_ModelProvider_stereotype" body="stereotype: external"/>
+      <ownedOperation xmi:id="id_ModelProvider_operation_0" name="createEmbedding" visibility="public">
+        <ownedParameter xmi:id="id_ModelProvider_operation_0_parameter_0" name="body" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#EmbeddingRequest"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_0_return" name="return" direction="return">
+        <ownedParameter xmi:id="id_ModelProvider_operation_0_return" name="return" direction="return">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#EmbeddingResponse"/>
         </ownedParameter>
       </ownedOperation>
-      <ownedOperation xmi:id="id_OpenRouterAPI_operation_1" name="createChatCompletion" visibility="public">
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_1_parameter_0" name="body" direction="in">
+      <ownedOperation xmi:id="id_ModelProvider_operation_1" name="createChatCompletion" visibility="public">
+        <ownedParameter xmi:id="id_ModelProvider_operation_1_parameter_0" name="body" direction="in">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatCompletionRequest"/>
         </ownedParameter>
-        <ownedParameter xmi:id="id_OpenRouterAPI_operation_1_return" name="return" direction="return">
+        <ownedParameter xmi:id="id_ModelProvider_operation_1_return" name="return" direction="return">
           <type xmi:type="uml:DataType" href="urn:studyflow:types#ChatCompletionResponse"/>
         </ownedParameter>
       </ownedOperation>
@@ -701,7 +748,7 @@
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_42_MaterialAccessDAO_CourseOffering" name="" client="id_MaterialAccessDAO" supplier="id_CourseOffering"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_43_CourseMaterialTutorDAO_PageQuestion" name="" client="id_CourseMaterialTutorDAO" supplier="id_PageQuestion"/>
     <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_44_AnswerResponseDAO_PageCitation" name="" client="id_AnswerResponseDAO" supplier="id_PageCitation"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_45_DocumentIndexDAO_OpenRouterAPI" name="" client="id_DocumentIndexDAO" supplier="id_OpenRouterAPI"/>
-    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_46_TutorPipelineDAO_OpenRouterAPI" name="" client="id_TutorPipelineDAO" supplier="id_OpenRouterAPI"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_45_DocumentIndexDAO_ModelProvider" name="" client="id_DocumentIndexDAO" supplier="id_ModelProvider"/>
+    <packagedElement xmi:type="uml:Dependency" xmi:id="id_relationship_46_TutorPipelineDAO_ModelProvider" name="" client="id_TutorPipelineDAO" supplier="id_ModelProvider"/>
   </uml:Model>
 </xmi:XMI>

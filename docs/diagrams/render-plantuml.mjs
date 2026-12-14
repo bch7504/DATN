@@ -214,12 +214,14 @@ async function renderSequenceSvg(page, source, moduleUrl) {
 
 /**
  * @param {string} source Canonical monochrome sequence PUML.
- * @returns {string} Derived layout with 26px text, wrapped participant labels and thicker strokes.
+ * @returns {string} Derived layout with 26px text, 500px message wrapping,
+ * wrapped participant labels and thicker strokes. Wider messages keep typed
+ * return values readable without excessive vertical growth.
  * @throws {Error} None; message text and canonical source files remain unchanged.
  */
 function largeSequenceSource(source) {
   const styled=source.replace(/^skinparam defaultFontSize \d+$/m,"skinparam defaultFontSize 26")
-    .replace(/^autonumber$/m,"skinparam maxMessageSize 220\nskinparam ArrowThickness 2\nskinparam NoteFontSize 26\nskinparam SequenceGroupFontSize 26\nskinparam SequenceGroupHeaderFontSize 26\nskinparam ParticipantFontSize 26\nskinparam ActorFontSize 26\nautonumber");
+    .replace(/^autonumber$/m,"skinparam maxMessageSize 500\nskinparam ArrowThickness 2\nskinparam NoteFontSize 26\nskinparam SequenceGroupFontSize 26\nskinparam SequenceGroupHeaderFontSize 26\nskinparam ParticipantFontSize 26\nskinparam ActorFontSize 26\nautonumber");
   return styled.replace(/^(boundary|control|entity|participant)\s+"([^"]+)"(\s+as\s+\w+)\s*$/gm,(_,kind,label,alias)=>{
     const wrapped=label.split("\\n").map(part=>{
       if(part.length<=8 || part.includes(" ") || part.startsWith("«")) return part;

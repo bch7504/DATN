@@ -1,11 +1,14 @@
 @startuml
 ' Palette: sequence; monochrome Visual Paradigm-style interaction.
 ' Monochrome: true
-' Interaction: Sinh Quiz AI
+' Interaction: AI Quiz Generation
 ' InteractionFrame: none
 ' ActivationPolicy: full
-' EntityPolicy: constructor-only
-' DaoScope: quiz-generation
+' ExecutionPolicy: provider-only
+' EntityPolicy: constructor-self-call
+' InternalReturnPolicy: implicit-storage
+' MessageNotation: call-return-self
+' DaoScope: quiz-reference
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
 skinparam ActorBackgroundColor #FFFFFF
@@ -47,135 +50,167 @@ control "QuizGeneratorDAO" as Generator
 control "DocumentIndexDAO" as Retriever
 control "QuizValidationDAO" as Validator
 control "QuizDraftDAO" as DraftDAO
-entity ":Student" as StudentRecord
-entity ":Teacher" as TeacherRecord
-entity ":CourseOffering" as Offering
 entity ":Document" as Document
-entity ":QuizRequest" as Request
-entity ":McqSingleQuestion" as DraftQuestion
-entity ":QuizDraft" as Draft
 entity ":Quiz" as Quiz
 entity ":QuizSource" as Source
 entity ":QuizQuestion" as Question
 entity ":QuizQuestionSource" as QuestionSource
-
-boundary "«external»\n:OpenRouterAPI" as OpenRouter
+entity ":QuizDraft" as Draft
+boundary "«external»\n:ModelProvider" as Model
 
 activate User
 activate CreateForm
-User ->> CreateForm : submit(QuizRequest)
-CreateForm -> Controller ++ : generate(QuizRequest)
-Controller -> Request ++ : QuizRequest(requestData)
-Request --> Controller -- : request: QuizRequest
-Controller -> Service ++ : create(actorId, request)
-Service -> AccessPolicy ++ : authorizeGeneration(actorId, request)
-alt Personal Student generation
-AccessPolicy -> StudentRecord ++ : Student(studentData)
-StudentRecord --> AccessPolicy -- : studentRecord: Student
-else Teacher course generation
-AccessPolicy -> TeacherRecord ++ : Teacher(teacherData)
-TeacherRecord --> AccessPolicy -- : teacherRecord: Teacher
-AccessPolicy -> Offering ++ : CourseOffering(offeringData)
-Offering --> AccessPolicy -- : offering: CourseOffering
-end
+User ->> CreateForm : submit(request)
+' note over User, CreateForm
+' Select documents and set count,
+' difficulty and optional topic, then submit.
+' end note
+CreateForm -> Controller ++ : call generate(request)
+Controller -> Service ++ : call create(actorId, request)
+Service -> AccessPolicy ++ : call authorizeGeneration(actorId, request)
 loop Each selected source document
-AccessPolicy -> Document ++ : Document(documentData)
-Document --> AccessPolicy -- : document: Document
+AccessPolicy -> AccessPolicy ++ : loadDocument(documentId)
+AccessPolicy -> Document ++ : call Document(documentData)
+Document -> Document ++ : Document()
+deactivate Document
+' ReturnData: document: Document
+Document --> AccessPolicy -- : return document: Document
+' ReturnData: document: Document
+AccessPolicy --> AccessPolicy -- : return document: Document
 end
-AccessPolicy --> Service -- : AuthorizedScope or access/validation error
-alt Authorized scope and valid constraints
-Service -> AiClient ++ : generate(InternalQuizRequest)
-AiClient -> Generator ++ : generate(scope, constraints)
-Generator -> Retriever ++ : search(scope, constraints)
-Retriever -> OpenRouter ++ : createEmbedding(embeddingRequest)
-OpenRouter --> Retriever -- : EmbeddingResponse
-note right of Retriever
-Hybrid search selects authorized candidate chunks for the Quiz.
+' ReturnData: scope: AuthorizedScope or accessOrValidationError
+AccessPolicy --> Service -- : return scope: AuthorizedScope or accessOrValidationError
+alt Invalid scope or constraints
+' note right of Service
+' Set an error; do not call AI or save a draft.
+' end note
+else Authorized scope and valid constraints
+Service -> AiClient ++ : call generate(internalRequest)
+AiClient -> Generator ++ : call generate(scope, constraints)
+Generator -> Retriever ++ : call search(scope, constraints)
+Retriever -> Model ++ : call embedding(query)
+' Execution: Model embedding(query)
+note right of Model
+<font size=18><b>15.</b> embedding(query)</font>
 end note
-opt Authorized candidate chunks available
-Retriever -> OpenRouter ++ : createChatCompletion(rerankRequest)
-OpenRouter --> Retriever -- : ChatCompletionResponse
-end
-Retriever --> Generator -- : EvidenceSet or no evidence
-note right of Generator
-Generate the requested number/difficulty of MCQ_SINGLE questions from evidence.
-Each has 4 options, one correct answer and an explanation.
-Without sufficient evidence, return NO_EVIDENCE; skip generation.
+autonumber 16
+' ReturnData: queryVector: QueryVector
+Model --> Retriever -- : return queryVector: QueryVector
+' note right of Retriever
+' Hybrid keyword/vector search produces CandidateChunks
+' within the authorized document/version/page scope.
+' end note
+Retriever -> Model ++ : call rerank(query, candidateChunks)
+' Execution: Model rerank(query, candidateChunks)
+note right of Model
+<font size=18><b>18.</b> rerank(query, candidateChunks)</font>
 end note
-opt Evidence available
-Generator -> OpenRouter ++ : createChatCompletion(quizRequest)
-OpenRouter --> Generator -- : ChatCompletionResponse
-Generator -> Validator ++ : validate(generatedData, evidence)
-Validator --> Generator -- : ValidationResult
-alt Valid grounded generated data
-Generator -> DraftDAO ++ : createDraft(generatedData)
-loop Each validated generated question
-DraftDAO -> DraftQuestion ++ : McqSingleQuestion(questionData)
-DraftQuestion --> DraftDAO -- : draftQuestion: McqSingleQuestion
-end
-DraftDAO -> Draft ++ : QuizDraft(generatedData)
-Draft --> DraftDAO -- : draft: QuizDraft
-DraftDAO --> Generator -- : draft: QuizDraft
-else Invalid data or no evidence
-note right of Generator
-Do not package an invalid draft; return the generation error.
+autonumber 19
+' ReturnData: rankedEvidence: RankedEvidence
+Model --> Retriever -- : return rankedEvidence: RankedEvidence
+' ReturnData: evidence: EvidenceSet
+Retriever --> Generator -- : return evidence: EvidenceSet
+alt Insufficient evidence
+' note right of Generator
+' Set NO_EVIDENCE; do not generate questions.
+' end note
+else Evidence available
+Generator -> Model ++ : call generateQuiz(evidence, schema)
+' Execution: Model generateQuiz(evidence, schema)
+note right of Model
+<font size=18><b>22.</b> generateQuiz(evidence, schema)</font>
 end note
+autonumber 23
+' ReturnData: generatedData: QuizDraftData
+Model --> Generator -- : return generatedData: QuizDraftData
+Generator -> Validator ++ : call validate(generatedData, evidence)
+' ReturnData: validation: ValidationResult
+Validator --> Generator -- : return validation: ValidationResult
+alt Structure and citations are valid
+Generator -> DraftDAO ++ : call createDraft(generatedData)
+DraftDAO -> Draft ++ : call QuizDraft(generatedData)
+Draft -> Draft ++ : QuizDraft()
+deactivate Draft
+' ReturnData: draft: QuizDraft
+Draft --> DraftDAO -- : return draft: QuizDraft
+' ReturnData: draft: QuizDraft
+DraftDAO --> Generator -- : return draft: QuizDraft
+else Invalid generated data
+' note right of Generator
+' Set the generation error; do not create an accepted draft.
+' end note
 end
 end
-Generator --> AiClient -- : QuizDraft or NO_EVIDENCE/generation error
-AiClient --> Service -- : QuizDraft or generation error
-opt A generated draft is available
-Service -> Service ++ : saveDraft(actorId, scope, draft)
-note right of Service
-Recheck current scope and validate count, options, answers and citations.
-Save Quiz, questions and sources atomically with REVIEW_REQUIRED.
-On validation failure, save nothing and return a contract error.
-end note
-opt Java validation passed
-Service -> Quiz ++ : Quiz(quizData)
-Quiz --> Service -- : quiz: Quiz
-loop Each authorized source snapshot
-Service -> Source ++ : QuizSource(sourceData)
-Source --> Service -- : source: QuizSource
+' ReturnData: draft: QuizDraft or NO_EVIDENCE/generationError
+Generator --> AiClient -- : return draft: QuizDraft or NO_EVIDENCE/generationError
+' ReturnData: draft: QuizDraft or generationError
+AiClient --> Service -- : return draft: QuizDraft or generationError
+alt Generation failed or NO_EVIDENCE
+' note right of Service
+' Set the contract error; do not save invalid questions.
+' end note
+else Draft generated
+Service -> Service ++ : validateQuizOutput(draft, documents, scope, expectedCount)
+' ReturnData: void or outputValidationError
+Service --> Service -- : return void or outputValidationError
+alt Invalid structure or citations
+' note right of Service
+' Set the validation error; do not save an invalid draft.
+' end note
+else Validated draft
+Service -> Service ++ : saveQuiz(quizData)
+Service -> Quiz ++ : call Quiz(quizData)
+Quiz -> Quiz ++ : Quiz()
+deactivate Quiz
+' ReturnData: quiz: Quiz
+Quiz --> Service -- : return quiz: Quiz
+deactivate Service
+Service -> Service ++ : saveSource(sourceData)
+Service -> Source ++ : call QuizSource(sourceData)
+Source -> Source ++ : QuizSource()
+deactivate Source
+' ReturnData: source: QuizSource
+Source --> Service -- : return source: QuizSource
+deactivate Service
+loop Each generated question
+Service -> Service ++ : saveQuestion(questionData)
+Service -> Question ++ : call QuizQuestion(questionData)
+Question -> Question ++ : QuizQuestion()
+deactivate Question
+' ReturnData: question: QuizQuestion
+Question --> Service -- : return question: QuizQuestion
+deactivate Service
+Service -> Service ++ : saveQuestionSource(sourceData)
+Service -> QuestionSource ++ : call QuizQuestionSource(sourceData)
+QuestionSource -> QuestionSource ++ : QuizQuestionSource()
+deactivate QuestionSource
+' ReturnData: questionSource: QuizQuestionSource
+QuestionSource --> Service -- : return questionSource: QuizQuestionSource
+deactivate Service
 end
-loop Each question and its page citations
-Service -> Question ++ : QuizQuestion(questionData)
-Question --> Service -- : question: QuizQuestion
-Service -> QuestionSource ++ : QuizQuestionSource(sourceData)
-QuestionSource --> Service -- : questionSource: QuizQuestionSource
 end
 end
-Service --> Service -- : savedQuiz: Quiz or validation error
 end
-else Invalid scope or constraints
-note right of Service
-Do not call AI or save a draft.
-end note
-end
-Service --> Controller -- : QuizDraft(REVIEW_REQUIRED) or contract error
-Controller --> CreateForm -- : HTTP 200 QuizDraft or contract error
+' savedDraft is assembled from persisted Quiz/questions/sources with quizId and REVIEW_REQUIRED.
+' ReturnData: savedDraft: QuizDraft or contractError
+Service --> Controller -- : return savedDraft: QuizDraft or contractError
+' ReturnData: savedDraft: QuizDraft or contractError
+Controller --> CreateForm -- : return savedDraft: QuizDraft or contractError
 alt Generation failed
-CreateForm ->> User : display generation error
 else REVIEW_REQUIRED draft available
-CreateForm ->> ReviewView ++ : showQuestions(quiz)
-ReviewView ->> User : display quiz questions
+CreateForm ->> ReviewView ++ : showQuestions(savedDraft)
+ReviewView ->> User : displayDraft(savedDraft)
 deactivate ReviewView
 end
 deactivate CreateForm
+
+' note right of Service
+' Synchronous generation ends after Java validates and saves REVIEW_REQUIRED.
+' The draft and citations are displayed to its owner.
+' end note
 deactivate User
-note right of Retriever
-OpenRouter embedding and LLM reranking are shown explicitly.
-Hybrid database search remains inside search().
-end note
-note right of Service
-This sequence ends at draft generation; review decisions and attempts are separate.
-No public or internal API is changed by this report-level grouping.
-end note
-note right of OpenRouter
-createEmbedding: POST /embeddings.
-createChatCompletion: POST /chat/completions.
-Intent, rerank, answer, summary and Quiz use structured chat requests.
-Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
-Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
-end note
+' note right of AccessPolicy
+' DAO performs authorization, querying, validation and persistence.
+' Entity constructor calls only package typed data and return objects.
+' end note
 @enduml

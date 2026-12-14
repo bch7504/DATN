@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "./sequence-contract.mjs";
+import { getSequenceSteps, validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "./sequence-contract.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const chapters = ["chuong-1", "chuong-2", "chuong-3"];
@@ -116,8 +116,8 @@ for (const name of [
     const [, className, body] = match;
     if (!body.includes('body="stereotype: entity"')) continue;
     const methods = [...body.matchAll(/<ownedOperation\b[^>]* name="([^"]+)"/g)].map(operation => operation[1]);
-    assert.deepEqual(methods, [className], `${name}: ${className} XMI must contain only its constructor`);
-    assert(body.includes(`constructor: packages typed ${className}Data`), `${name}: constructor semantics missing from XMI`);
+    assert.deepEqual(methods, [className, className], `${name}: ${className} XMI must contain both constructor overloads`);
+    assert(body.includes(`constructor: initializes ${className} attributes`), `${name}: constructor semantics missing from XMI`);
     assert(!body.includes('direction="return"'), `${name}: constructor must not declare an ordinary method return`);
   }
 }
@@ -141,16 +141,25 @@ for (const [stem, classStem, xmiName, figure] of [
 ]) {
   const source = await fs.readFile(path.join(root, "chuong-3", `${stem}.puml`), "utf8");
   const contract = validateSequenceContract(source);
+  const displayedSteps = getSequenceSteps(source);
   const xmi = xmiByName.get(xmiName);
   const labels = [...source.matchAll(/^\w+\s*(?:->>|-->|->)\s*\w+\s*(?:\+\+|--)?\s*:\s*(.+)$/gm)].map(match => match[1]);
   const xmiLabels = [...xmi.matchAll(/<message\b[^>]*\bname="([^"]*)"[^>]*>/g)].map(match =>
     match[1].replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
   assert.deepEqual(xmiLabels, labels, `${stem}: XMI message order or labels differ from PUML`);
+  const xmiStepNumbers = [...xmi.matchAll(/<message\b[\s\S]*?<\/message>/g)].map(match => Number(match[0].match(/<number xmi:value="(\d+)"/)?.[1]));
+  assert.deepEqual(xmiStepNumbers, displayedSteps.filter(step => step.kind === "message").map(step => step.number), `${stem}: XMI step numbering differs`);
   assert(source.includes("' ActivationPolicy: full"), `${stem}: missing full endpoint activation policy`);
+  assert(source.includes("' MessageNotation: call-return-self"), `${stem}: missing reference message notation`);
+  const returnData = [...source.matchAll(/^' ReturnData: (.+)$/gm)].map(match => match[1].trim());
+  const xmiReturnData = [...xmi.matchAll(/<ownedComment\b[^>]*\bbody="ReturnData: ([^"]*)"/g)].map(match =>
+    match[1].replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+  assert.deepEqual(xmiReturnData, returnData, `${stem}: return data lost in XMI metadata`);
+  assert.equal(returnData.length, contract.replies, `${stem}: each return needs an explicit data contract`);
   for (const [message] of xmi.matchAll(/<message\b[\s\S]*?<\/message>/g)) {
     assert(message.includes("<fromActivation>") && message.includes("<toActivation>"), `${stem}: message endpoint has no execution in XMI`);
   }
-  assert.equal(count(xmi, /<message [^>]*messageSort="synchCall"/g), contract.calls, `${stem}: synchronous calls lost in XMI`);
+  assert.equal(count(xmi, /<message [^>]*messageSort="synchCall"/g), contract.calls + contract.selfCalls, `${stem}: synchronous calls lost in XMI`);
   assert.equal(count(xmi, /<message [^>]*messageSort="reply"/g), contract.replies, `${stem}: replies lost in XMI`);
   assert.equal(count(xmi, /<message [^>]*messageSort="asynchCall"/g), contract.events, `${stem}: asynchronous messages lost in XMI`);
   const classSource = await fs.readFile(path.join(root, "chuong-3", `${classStem}.puml`), "utf8");
@@ -158,12 +167,18 @@ for (const [stem, classStem, xmiName, figure] of [
   const coverage = validateDaoSequenceCoverage(source, classSource);
   const entityCoverage = validateSequenceEntityCoverage(source, classSource);
   const provider = validateOpenRouterCalls(source, classSource);
+  assert(source.includes("' ExecutionPolicy: provider-only"), `${stem}: missing provider execution policy`);
+  const executionLabels = displayedSteps.filter(step => step.kind === "execution").map(step => `${step.number}. ${step.label}`);
+  assert.equal(executionLabels.length, provider.calls, `${stem}: each provider call needs an execution label`);
+  const xmiExecutions = [...xmi.matchAll(/<ownedComment\b[^>]*xmi:id="[^"]+_execution"[^>]*body="([^"]*)"/g)].map(match => match[1]);
+  assert.deepEqual(xmiExecutions, executionLabels, `${stem}: provider execution labels lost in XMI`);
+  assert.equal(count(xmi, /preferredShapeType="Note"/g), executionLabels.length, `${stem}: missing visible provider execution labels in XMI`);
   const classes = new Map([...classSource.matchAll(/^class (\w+)[^\n]*\{\r?\n([\s\S]*?)^}/gm)].map(match => [match[1], match[2]]));
   const participants = new Map([...source.matchAll(/^(boundary|control|entity)\s+"(.*?)"\s+as\s+(\w+)$/gm)].map(match => [match[3], match[2].replace(/^«.*?»\\n/, "").replace(/^:/, "")]));
   for (const [alias, name] of participants) {
     if (alias !== "Model") assert(classes.has(name), `${stem}: ${name} is absent from the class diagram`);
   }
-  for (const match of source.matchAll(/^\w+\s*(?:->>|->)\s*(\w+)\s*(?:\+\+)?\s*:\s*(\w+)\(/gm)) {
+  for (const match of source.matchAll(/^\w+\s*(?:->>|->)\s*(\w+)\s*(?:\+\+)?\s*:\s*(?:call )?(\w+)\(/gm)) {
     const [, target, operation] = match;
     if (!participants.has(target) || target === "Model") continue;
     const body = classes.get(participants.get(target));
@@ -172,12 +187,19 @@ for (const [stem, classStem, xmiName, figure] of [
   const narrative = report.split(`#### Diễn giải trình tự Hình 3.${figure}\n`)[1]?.split(/\n### /)[0];
   assert(narrative, `${stem}: missing report narrative`);
   const numbers = [...narrative.matchAll(/^(\d+)\. /gm)].map(match => Number(match[1]));
-  assert.equal(numbers.length, contract.calls + contract.replies + contract.events, `${stem}: report message count differs`);
+  assert.equal(numbers.length, displayedSteps.length, `${stem}: report step count differs`);
   assert(numbers.every((number, index) => number === index + 1), `${stem}: report numbering is not continuous`);
-  const reportLabels = [...narrative.matchAll(/^\d+\. `([^`]+)`(?: — .+)?$/gm)].map(match => match[1]);
-  assert.deepEqual(reportLabels, labels, `${stem}: report labels or message order differ from the diagram`);
+  const reportLabels = [...narrative.matchAll(/^\d+\. (.+)$/gm)].map((match, index) => {
+    const expectedLabel = displayedSteps[index].label.replace(/\([^()]*\)/g, "()");
+    const contractText = expectedLabel.startsWith("return ")
+      ? expectedLabel.slice(7).split(" or ")[0]
+      : ({ "display result or clarification": "hiển thị kết quả hoặc yêu cầu làm rõ", "display answer or error": "hiển thị câu trả lời hoặc thông báo lỗi" })[expectedLabel] ?? expectedLabel.replace(/^call /, "");
+    assert(match[1].includes(contractText), `${stem}: report step ${index + 1} omits its method/return contract: ${contractText}`);
+    return expectedLabel;
+  });
+  assert.deepEqual(reportLabels, displayedSteps.map(step => step.label.replace(/\([^()]*\)/g, "()")), `${stem}: report labels or step order differ from the diagram`);
   const daoScope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim() ?? "full";
-  console.log(`PASS ${stem}: ${contract.calls} paired calls/returns, ${contract.events} events, ${entityCoverage.entities} entities/${responsibility.constructors} constructors; ${coverage.daos} DAOs/${coverage.methods} methods covered (${daoScope}); ${provider.calls} OpenRouter calls; class/XMI/report aligned.`);
+  console.log(`PASS ${stem}: ${contract.calls} paired calls/returns, ${contract.selfCalls} implicit self executions, ${contract.events} events, ${entityCoverage.entities} entities/${responsibility.constructors} constructors; ${coverage.daos} DAOs/${coverage.methods} methods covered (${daoScope}); ${provider.calls} OpenRouter calls; class/XMI/report aligned.`);
 }
 
 console.log(`PASS: ${pairs} PUML/PNG pairs and ${xmiFiles.length} XMI exchange files; no SVG, MMD or PDF artifacts.`);

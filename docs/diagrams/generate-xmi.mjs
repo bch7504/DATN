@@ -15,7 +15,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "./sequence-contract.mjs";
+import { getSequenceSteps, validateSequenceContract, validateDaoEntityResponsibilities, validateDaoSequenceCoverage, validateSequenceEntityCoverage, validateOpenRouterCalls } from "./sequence-contract.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const outputDirectory = path.join(root, "visual-paradigm");
@@ -179,7 +179,7 @@ function classXmi(source, name) {
       }
       lines.push(`      <ownedOperation xmi:id="${memberId}" name="${xml(member.name)}" visibility="${member.visibility}">`);
       if (member.name === className) {
-        lines.push(`        <ownedComment xmi:id="${memberId}_constructor" body="constructor: packages typed ${xml(className)}Data; no query, validation or persistence"/>`);
+        lines.push(`        <ownedComment xmi:id="${memberId}_constructor" body="constructor: initializes ${xml(className)} attributes; typed data overload delegates to zero-argument initialization"/>`);
       }
       member.parameters.forEach((parameter, parameterIndex) => {
         const parameterId = `${memberId}_parameter_${parameterIndex}`;
@@ -230,7 +230,7 @@ function classXmi(source, name) {
  *
  * @param {string} source Canonical PlantUML sequence source.
  * @returns {{participants: Array<object>, messages: Array<object>, frames: Array<object>}}
- * Parsed lifelines, messages and combined fragments. Notes and styling commands
+ * Parsed lifelines, messages (including ReturnData metadata) and combined fragments. Notes and styling commands
  * are intentionally ignored because they are presentation-only in the PNG.
  * @throws {Error} When a message references an unknown participant or a frame
  * is not closed. The caller must keep the previous XMI in that case.
@@ -278,9 +278,10 @@ function parseSequence(source) {
     else activeActivationByAlias.set(alias, stack.slice(0, -1));
   };
   const sourceLines = source.split(/\r?\n/);
+  const stepByLine = new Map(getSequenceSteps(source).map(step => [step.line, step.number]));
   let inNote = false;
 
-  for (const rawLine of sourceLines) {
+  for (const [sourceIndex, rawLine] of sourceLines.entries()) {
     const line = rawLine.trim();
     if (line.startsWith("note ")) { inNote = true; continue; }
     if (inNote) {
@@ -333,10 +334,13 @@ function parseSequence(source) {
     }
     const message = {
       index: messages.length,
+      stepNumber: stepByLine.get(sourceIndex + 1),
       from,
       to,
       label: label.trim(),
       reply: arrow === "-->",
+      execution: sourceLines[sourceIndex + 1]?.trim().match(/^' Execution: \w+ (\w+\(.*\))$/)?.[1],
+      returnData: arrow === "-->" ? sourceLines[sourceIndex - 1]?.trim().match(/^' ReturnData: (.+)$/)?.[1] : undefined,
       asynchronous: arrow === "->>",
       fromActivation: currentActivation(from)?.id,
       toActivation: currentActivation(to)?.id,
@@ -443,7 +447,7 @@ function sequenceXmi(source, name) {
   const messageStartY = 140;
   const messageSpacing = 42;
   const totalHeight = Math.max(560, messageStartY + messages.length * messageSpacing + 120);
-  const totalWidth = Math.max(1000, firstX * 2 + (participants.length - 1) * participantSpacing);
+  const totalWidth = Math.max(1000, firstX * 2 + (participants.length - 1) * participantSpacing + (messages.some(message => message.execution) ? 210 : 0));
   const positionByAlias = new Map(participants.map(participant => [participant.alias, firstX + participant.index * participantSpacing]));
   const lifelineViewId = alias => vpId(`view_lifeline_${alias}`);
   const lifelineId = alias => vpId(`lifeline_${alias}`);
@@ -483,9 +487,11 @@ function sequenceXmi(source, name) {
     const currentMessageId = messageId(message);
     const messageSort = message.reply ? "reply" : message.asynchronous ? "asynchCall" : "synchCall";
     model.push(`        <message name="${xml(message.label)}" messageSort="${messageSort}" receiveEvent="${currentMessageId}_receive" sendEvent="${currentMessageId}_send" xmi:id="${currentMessageId}" xmi:type="uml:Message">`);
+    if (message.returnData) model.push(`          <ownedComment xmi:id="${currentMessageId}_return_data" body="ReturnData: ${xml(message.returnData)}"/>`);
+    if (message.execution) model.push(`          <ownedComment xmi:id="${currentMessageId}_execution" body="${message.stepNumber + 1}. ${xml(message.execution)}"/>`);
     if (message.reply) model.push(`          <signature name="Return" xmi:id="${currentMessageId}_type" xmi:type="uml:ReplyAction"><xmi:Extension extender="Visual Paradigm"><iteration xmi:value="false"/><asynshronous xmi:value="false"/><qualityScore value="-1"/></xmi:Extension></signature>`);
     else model.push(`          <signature xmi:id="${currentMessageId}_type" xmi:type="uml:Action"/>`);
-    model.push(`          <xmi:Extension extender="Visual Paradigm"><number xmi:value="${message.index + 1}"/><asynshronous xmi:value="${message.asynchronous}"/>`);
+    model.push(`          <xmi:Extension extender="Visual Paradigm"><number xmi:value="${message.stepNumber}"/><asynshronous xmi:value="${message.asynchronous}"/>`);
     if (message.fromActivation) model.push(`            <fromActivation><activation xmi:value="${message.fromActivation}"/></fromActivation>`);
     if (message.toActivation) model.push(`            <toActivation><activation xmi:value="${message.toActivation}"/></toActivation>`);
     model.push(`            <qualityScore value="-1"/></xmi:Extension>`);
@@ -552,6 +558,13 @@ function sequenceXmi(source, name) {
     const fromX = fromCenter + (fromExecution ? direction * 4 : 0);
     const toX = toCenter + (toExecution ? (selfMessage ? 4 : -direction * 4) : 0);
     const y = messageY(message.index);
+    if (message.execution) {
+      const executionNoteId = `${messageId(message)}_execution`;
+      const executionNoteX = toCenter + 18;
+      diagram.push(`      <uml:DiagramElement geometry="${executionNoteX},${y + 6},280,28" preferredShapeType="Note" subject="${executionNoteId}" xmi:id="${vpId(`view_${executionNoteId}`)}">`);
+      diagram.push(`        <xmi:Extension extender="Visual Paradigm"><captionBounds value="${executionNoteX + 4},${y + 8},272,24"/><captionVisible value="true"/><captionSide value="1"/>${vpShapeProperties(zOrder--, false, interactionId)}</xmi:Extension><elementFill color1="Cr:255,255,255,255" color2="" style="1" transparency="0" type="1"/><elementFont bold="false" color="Cr:0,0,0,255" italic="false" name="Arial" size="11" style="0"/><elementLine color="Cr:0,0,0,255" style="1" transparency="0" weight="1.0"/>`);
+      diagram.push(`      </uml:DiagramElement>`);
+    }
     const geometry = selfMessage
       ? `${fromX},${y};${Math.max(fromX, toX) + 38},${y};${Math.max(fromX, toX) + 38},${y + 22};${toX},${y + 22};`
       : `${fromX},${y};${toX},${y};`;

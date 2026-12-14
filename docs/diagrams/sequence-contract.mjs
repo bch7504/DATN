@@ -1,10 +1,45 @@
 /**
+ * Enumerate displayed report steps without creating extra UML messages.
+ * @param {string} source Local sequence PUML with message lines and optional
+ * Execution metadata identifying the receiving lifeline and method invocation.
+ * @returns {Array<{number:number, kind:"message"|"execution", label:string, from:string, to:string, line:number}>}
+ * Ordered, continuously numbered messages and provider execution steps. Empty
+ * input returns an empty array; note bodies are ignored. No side effects.
+ * @throws {Error} None; validateSequenceContract checks syntax and ownership.
+ */
+export function getSequenceSteps(source) {
+  const steps = [];
+  let inNote = false;
+  for (const [index, raw] of source.split(/\r?\n/).entries()) {
+    const line = raw.trim();
+    if (line.startsWith("note ")) { inNote = true; continue; }
+    if (inNote) { if (line === "end note") inNote = false; continue; }
+    const execution = line.match(/^' Execution: (\w+) (\w+\(.*\))$/);
+    if (execution) {
+      steps.push({ number: steps.length + 1, kind: "execution", label: execution[2], from: execution[1], to: execution[1], line: index + 1 });
+      continue;
+    }
+    const message = line.match(/^(\w+)\s*(?:->>|-->|->)\s*(\w+)\s*(?:\+\+|--)?\s*:\s*(.+)$/);
+    if (message) steps.push({ number: steps.length + 1, kind: "message", label: message[3], from: message[1], to: message[2], line: index + 1 });
+  }
+  return steps;
+}
+
+/**
  * Check the call/return contract of the report's PlantUML sequence subset.
  * @param {string} source Complete local PlantUML source; notes are ignored.
- * @returns {{calls: number, replies: number, events: number}} Counts after every
+ * @returns {{calls: number, replies: number, events: number, selfCalls: number}} Counts after every
  * synchronous call has returned to its caller and every branch has joined.
+ * selfCalls counts local executions with implicit returns: entity constructors
+ * and, under InternalReturnPolicy implicit-storage, the four Quiz storage methods.
  * With `ActivationPolicy: full`, both message endpoints must have an execution;
  * explicit roots and asynchronous receivers may span several nested calls.
+ * Under EntityPolicy constructor-self-call, a zero-argument entity self-constructor
+ * has an implicit local return at its explicit deactivate, while the DAO call remains pending.
+ * Under MessageNotation call-return-self, inter-object calls use `call method(args)`,
+ * replies use `return value: Type` matching ReturnData metadata, and self-calls use the method name only.
+ * ExecutionPolicy provider-only labels execution at the ModelProvider activation.
+ * Other calls and entity constructor execution retain their original notation.
  * @throws {Error} Unknown lifeline, wrong continuation/return, incomplete branch,
  * unclosed call, unsupported message syntax, or unbalanced activation.
  * No files, network requests or application data are accessed.
@@ -15,15 +50,24 @@ export function validateSequenceContract(source) {
   const frames = [];
   const activations = new Map();
   const fullActivations = source.includes("' ActivationPolicy: full");
-  const counts = { calls: 0, replies: 0, events: 0 };
+  const selfConstructors = source.includes("' EntityPolicy: constructor-self-call");
+  const implicitStorage = source.includes("' InternalReturnPolicy: implicit-storage");
+  const storageReceivers = new Set([...source.matchAll(/^control "QuizLifecycleDAO" as (\w+)$/gm)].map(match => match[1]));
+  const storageMethods = new Set(["saveQuiz", "saveSource", "saveQuestion", "saveQuestionSource"]);
+  const explicitNotation = source.includes("' MessageNotation: call-return-self");
+  const labelledExecutions = source.includes("' ExecutionPolicy: provider-only");
+  const displayedSteps = new Map(getSequenceSteps(source).map(step => [step.line, step.number]));
+  const executableReceivers = new Set([...source.matchAll(/^boundary "«external»\\n:(?:ModelProvider|OpenRouterAPI)" as (\w+)$/gm)].map(match => match[1]));
+  const entityNames = new Map([...source.matchAll(/^entity ":(\w+)" as (\w+)$/gm)].map(match => [match[2], match[1]]));
+  const counts = { calls: 0, replies: 0, events: 0, selfCalls: 0 };
   let inNote = false;
   /** @returns {string} Stable snapshot of pending calls and executions. */
   const state = () => JSON.stringify({ calls, activations: [...activations].sort(([a], [b]) => a.localeCompare(b)) });
   /** @param {number} line Source line. @param {string} reason Failure. @returns {never} @throws {Error} Always. */
   const fail = (line, reason) => { throw new Error(`Sequence line ${line}: ${reason}`); };
-  /** @param {string} alias Lifeline. @param {"root"|"call"} kind Execution origin. @returns {void} */
+  /** @param {string} alias Lifeline. @param {"root"|"call"|"self"} kind Execution origin. @returns {void} */
   const open = (alias, kind) => { activations.set(alias, [...(activations.get(alias) ?? []), kind]); };
-  /** @param {string} alias Lifeline. @param {"root"|"call"} kind Expected origin. @param {number} line Source line. @returns {void} @throws {Error} Mismatched close. */
+  /** @param {string} alias Lifeline. @param {"root"|"call"|"self"} kind Expected origin. @param {number} line Source line. @returns {void} @throws {Error} Mismatched close. */
   const close = (alias, kind, line) => {
     const stack = activations.get(alias) ?? [];
     if (stack.at(-1) !== kind) fail(line, "activation close does not match its execution");
@@ -31,17 +75,22 @@ export function validateSequenceContract(source) {
     else activations.set(alias, stack.slice(0, -1));
   };
 
-  for (const [index, raw] of source.split(/\r?\n/).entries()) {
+  const sourceLines = source.split(/\r?\n/);
+  for (const [index, raw] of sourceLines.entries()) {
     const line = raw.trim();
     const n = index + 1;
     if (line.startsWith("note ")) { inNote = true; continue; }
     if (inNote) { if (line === "end note") inNote = false; continue; }
+    if (labelledExecutions && line.startsWith("' Execution:")) {
+      const receiver = line.match(/^' Execution: (\w+) \w+\(.*\)$/)?.[1];
+      if (!executableReceivers.has(receiver)) fail(n, "execution labels are restricted to ModelProvider");
+    }
     if (!line || line.startsWith("'")) continue;
     const execution = line.match(/^(activate|deactivate)\s+(\w+)$/);
     if (execution) {
       if (!participants.has(execution[2])) fail(n, "unknown execution lifeline");
       if (execution[1] === "activate") open(execution[2], "root");
-      else close(execution[2], "root", n);
+      else close(execution[2], activations.get(execution[2])?.at(-1) === "self" ? "self" : "root", n);
       continue;
     }
     if (/^(alt|opt|loop)\s/.test(line)) {
@@ -64,7 +113,37 @@ export function validateSequenceContract(source) {
       if (/\w\s*(?:-+>|<-+)\s*\w.*:/.test(line)) fail(n, "unsupported message syntax");
       continue;
     }
-    const [, from, arrow, to, marker] = match;
+    const [, from, arrow, to, marker, label] = match;
+    const operation = label.match(/^(?:call )?(\w+)\(.*\)$/)?.[1];
+    if (labelledExecutions && arrow !== "-->" && from !== to && executableReceivers.has(to) && operation) {
+      const executionLabel = label.replace(/^call /, "");
+      const executionNumber = displayedSteps.get(n) + 1;
+      const expected = [`' Execution: ${to} ${executionLabel}`, `note right of ${to}`, `<font size=18><b>${executionNumber}.</b> ${executionLabel}</font>`, "end note", `autonumber ${executionNumber + 1}`];
+      if (expected.some((value, offset) => sourceLines[index + 1 + offset]?.trim() !== value)) {
+        fail(n, "method call must show its execution at the receiving activation");
+      }
+    }
+    if (explicitNotation) {
+      const returnData = sourceLines[index - 1]?.trim().match(/^' ReturnData: (.+)$/)?.[1];
+      if (arrow === "-->" && (!returnData || label !== `return ${returnData}`)) {
+        fail(n, "reply must use return with its concrete value and declare matching ReturnData immediately before it");
+      }
+      if (arrow === "->" && from !== to && !/^call \w+\(.*\)$/.test(label)) {
+        fail(n, "inter-object call must use call method(args)");
+      }
+      if (from === to && arrow === "->" && !/^\w+\(.*\)$/.test(label)) {
+        fail(n, "self-call must use method(args) without the call prefix");
+      }
+      if (arrow === "->") {
+        const args = label.match(/\((.*)\)$/)?.[1]?.split(",").map(argument => argument.trim()) ?? [];
+        if (args.some(argument => /^[A-Z][A-Za-z0-9]*$/.test(argument))) {
+          fail(n, "call arguments must be instances or values, not class names");
+        }
+      }
+      if (arrow === "-->" && !/^return (?:void\b|[a-z]\w*:\s*\w+)/.test(label)) {
+        fail(n, "return must identify a result variable and its type, or void");
+      }
+    }
     if (!participants.has(from) || !participants.has(to)) fail(n, "unknown lifeline");
     const pending = calls.at(-1);
     if (fullActivations && !activations.has(from)) fail(n, `${from} has no sender activation`);
@@ -77,6 +156,22 @@ export function validateSequenceContract(source) {
       counts.replies++;
     } else {
       if (pending && pending.to !== from) fail(n, `${from} continues while ${pending.to} still owes a return`);
+      if (implicitStorage && arrow === "->" && from === to && storageReceivers.has(to) && storageMethods.has(operation)) {
+        if (!pending || pending.to !== to || pending.from === to || marker !== "++") {
+          fail(n, "storage execution needs an active caller and a nested activation");
+        }
+        open(to, "self");
+        counts.selfCalls++;
+        continue;
+      }
+      if (selfConstructors && arrow === "->" && from === to && label === `${entityNames.get(to)}()`) {
+        if (!pending || pending.to !== to || pending.from === to || marker !== "++") {
+          fail(n, "entity self-constructor needs an active caller and a nested activation");
+        }
+        open(to, "self");
+        counts.selfCalls++;
+        continue;
+      }
       if (arrow === "->>") {
         if (marker === "--") fail(n, "asynchronous event cannot close a synchronous activation");
         if (marker === "++") open(to, "root");
@@ -103,7 +198,7 @@ export function validateSequenceContract(source) {
  * @param {string} classSource Corresponding View/DAO/Entity class PUML.
  * @returns {{constructors: number, daoCalls: number}} Checked constructor and DAO call counts.
  * @throws {Error} Unknown class/operation, entity business method, construction by
- * a non-DAO, wrong response assembler, missing typed data or missing dependency.
+ * a non-DAO, wrong response assembler, mismatched constructor or missing dependency.
  * Input is local diagram text only; this function has no side effects.
  */
 export function validateDaoEntityResponsibilities(source, classSource) {
@@ -114,18 +209,20 @@ export function validateDaoEntityResponsibilities(source, classSource) {
   for (const [name, definition] of classes) {
     if (definition.stereotype !== "entity") continue;
     const methods = [...definition.body.matchAll(/^\s*[+\-#~](\w+)\(([^)]*)\)(?::\s*([^\n]+))?/gm)];
-    if (methods.length !== 1 || methods[0][1] !== name) {
-      throw new Error(`${name}: entity must declare only its constructor, not business methods`);
+    if (methods.length !== 2 || methods.some(method => method[1] !== name || method[3])) {
+      throw new Error(`${name}: entity must declare only its constructor overloads, not business methods`);
     }
-    if (methods[0][2] !== `data: ${name}Data` || methods[0][3]) {
-      throw new Error(`${name}: constructor must receive typed ${name}Data and have no return declaration`);
+    const parameters = methods.map(method => method[2].trim());
+    if (!parameters.includes("") || !parameters.includes(`data: ${name}Data`)) {
+      throw new Error(`${name}: constructors must accept typed data and a zero-argument initializer`);
     }
   }
   const responseNames = new Set(["AssistantResponse", "AnswerResponse", "QuizDraft", "QuizSummary"]);
   let constructors = 0;
   let daoCalls = 0;
   let inNote = false;
-  for (const raw of source.split(/\r?\n/)) {
+  const lines = source.split(/\r?\n/);
+  for (const [index, raw] of lines.entries()) {
     const line = raw.trim();
     if (line.startsWith("note ")) { inNote = true; continue; }
     if (inNote) { if (line === "end note") inNote = false; continue; }
@@ -135,12 +232,15 @@ export function validateDaoEntityResponsibilities(source, classSource) {
     const sender = participants.get(from);
     const receiver = participants.get(to);
     if (sender?.kind === "entity" && arrow !== "-->") {
-      throw new Error(`${sender.name}: entity cannot perform outgoing business calls`);
+      if (from !== to || arrow !== "->" || label !== `${sender.name}()`) {
+        throw new Error(`${sender.name}: entity cannot perform outgoing business calls`);
+      }
+      continue;
     }
-    if (arrow === "-->" || !receiver || to === "Model") continue;
+    if (arrow === "-->" || !receiver) continue;
     const definition = classes.get(receiver.name);
     if (!definition) throw new Error(`Missing class: ${receiver.name}`);
-    const operation = label.match(/^(\w+)\((.*)\)$/);
+    const operation = label.match(/^(?:call )?(\w+)\((.*)\)$/);
     if (receiver.kind === "entity") {
       if (sender?.kind !== "control" || !sender.name.endsWith("DAO")) {
         throw new Error(`${receiver.name}: only a DAO may construct an entity in this report`);
@@ -152,7 +252,11 @@ export function validateDaoEntityResponsibilities(source, classSource) {
         throw new Error(`${receiver.name}: construction belongs to ${receiver.name}DAO`);
       }
       if (!operation[2].trim() || operation[2].includes(",")) {
-        throw new Error(`${receiver.name}: constructor expects one typed data record`);
+        throw new Error(`${receiver.name}: DAO constructor call expects one typed data record`);
+      }
+      if (lines[index + 1]?.trim() !== `${to} -> ${to} ++ : ${receiver.name}()`
+        || lines[index + 2]?.trim() !== `deactivate ${to}`) {
+        throw new Error(`${receiver.name}: DAO call must be followed by its nested entity self-constructor`);
       }
       constructors++;
     } else if (receiver.kind === "control") {
@@ -196,15 +300,38 @@ export function validateDaoSequenceCoverage(source, classSource) {
       .map(operation => [operation[1], operation[2].trim() ? operation[2].split(",").length : 0]))]));
   const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim() ?? "full";
   const profiles = {
-    "personal-main": [
+    "personal-reference": [
       ["PersonalAssistantDAO", ["postMessage"]], ["ConversationDAO", ["run"]],
       ["ConversationScopeDAO", ["loadAuthorizedSnapshot", "validateResult"]],
       ["AiGatewayDAO", ["runAssistant"]], ["OrchestratorDAO", ["run"]],
       ["AskDocumentDAO", ["execute"]], ["SummarizeDocumentDAO", ["execute"]],
       ["GenerateQuizDAO", ["execute"]], ["DocumentIndexDAO", ["search"]],
       ["GroundingValidationDAO", ["validate"]], ["AssistantResponseDAO", ["createResponse"]],
+      ["QuizDraftDAO", ["createDraft"]], ["QuizStorageDAO", ["saveDraft"]],
+    ],
+    "tutor-reference": [
+      ["StudentMaterialDAO", ["listMaterials", "renderSlide"]], ["PageNoteDAO", ["get", "save"]],
+      ["MaterialAccessDAO", ["authorizeView", "authorizeTutor"]], ["CourseMaterialTutorDAO", ["ask"]],
+      ["TutorConversationDAO", ["ask"]], ["AiGatewayDAO", ["askCourseMaterial"]],
+      ["TutorPipelineDAO", ["run"]], ["DocumentIndexDAO", ["search"]],
+      ["GroundingValidationDAO", ["validate"]], ["AnswerResponseDAO", ["createResponse"]],
+    ],
+    "quiz-reference": [
+      ["QuizDAO", ["generate"]],
+      ["QuizLifecycleDAO", ["create", "validateQuizOutput", "saveQuiz", "saveSource", "saveQuestion", "saveQuestionSource"]],
+      ["QuizAccessDAO", ["authorizeGeneration", "loadDocument"]], ["AiGatewayDAO", ["generate"]],
+      ["QuizGeneratorDAO", ["generate"]], ["DocumentIndexDAO", ["search"]],
+      ["QuizValidationDAO", ["validate"]], ["QuizDraftDAO", ["createDraft"]],
+    ],
+    "personal-main": [
+      ["PersonalAssistantDAO", ["createConversation", "postMessage"]], ["ConversationDAO", ["create", "run"]],
+      ["ConversationScopeDAO", ["loadAuthorizedSnapshot", "validateResult"]],
+      ["AiGatewayDAO", ["runAssistant"]], ["OrchestratorDAO", ["run"]],
+      ["AskDocumentDAO", ["execute"]], ["SummarizeDocumentDAO", ["execute"]],
+      ["GenerateQuizDAO", ["execute"]], ["DocumentIndexDAO", ["search"]],
+      ["GroundingValidationDAO", ["validate"]], ["AssistantResponseDAO", ["createResponse"]],
       ["QuizDraftDAO", ["createDraft"]],
-      ["QuizStorageDAO", ["saveDraft"]],
+      ["QuizStorageDAO", ["saveDraft", "getDraft"]],
     ],
     "tutor-main": [
       ["StudentMaterialDAO", ["listMaterials", "getPage"]], ["PageNoteDAO", ["get", "save"]],
@@ -254,7 +381,7 @@ export function validateDaoSequenceCoverage(source, classSource) {
     const line = raw.trim();
     if (line.startsWith("note ")) { inNote = true; continue; }
     if (inNote) { if (line === "end note") inNote = false; continue; }
-    const match = line.match(/^\w+\s*(?:->>|->)\s*(\w+)\s*(?:\+\+)?\s*:\s*(\w+)\((.*)\)$/);
+    const match = line.match(/^\w+\s*(?:->>|->)\s*(\w+)\s*(?:\+\+)?\s*:\s*(?:call )?(\w+)\((.*)\)$/);
     if (!match || !participants.has(match[1])) continue;
     const [, target, method, args] = match;
     const name = participants.get(target);
@@ -284,14 +411,16 @@ export function validateDaoSequenceCoverage(source, classSource) {
  */
 export function validateSequenceEntityCoverage(source, classSource) {
   const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim();
-  if (!["personal-main", "tutor-main", "quiz-generation"].includes(scope)) throw new Error(`Unsupported entity scope: ${scope}`);
+  if (!["personal-main", "tutor-main", "quiz-generation", "personal-reference", "tutor-reference", "quiz-reference"].includes(scope)) throw new Error(`Unsupported entity scope: ${scope}`);
   const declared = new Set([...classSource.matchAll(/^class (\w+) <<entity>>/gm)].map(match => match[1]));
-  const excluded = scope === "quiz-generation" ? new Set(["QuizSummary", "QuizAttempt", "QuizAnswer"]) : new Set();
+  const excluded = scope === "quiz-reference"
+    ? new Set(["QuizSummary", "QuizAttempt", "QuizAnswer", "Student", "Teacher", "CourseOffering", "QuizRequest", "McqSingleQuestion"])
+    : scope === "quiz-generation" ? new Set(["QuizSummary", "QuizAttempt", "QuizAnswer"]) : new Set();
   const required = new Set([...declared].filter(name => !excluded.has(name)));
   const entities = new Map([...source.matchAll(/^entity ":(\w+)" as (\w+)$/gm)].map(match => [match[2], match[1]]));
   const constructed = new Set();
-  for (const match of source.matchAll(/^\w+ -> (\w+) \+\+ : (\w+)\([^\n]*\)$/gm)) {
-    if (entities.get(match[1]) === match[2]) constructed.add(match[2]);
+  for (const match of source.matchAll(/^(\w+) -> (\w+) \+\+ : (?:call )?(\w+)\([^\n]*\)$/gm)) {
+    if (match[1] !== match[2] && entities.get(match[2]) === match[3]) constructed.add(match[3]);
   }
   for (const name of required) {
     if (![...entities.values()].includes(name)) throw new Error(`Entity missing from sequence: ${name}`);
@@ -305,7 +434,7 @@ export function validateSequenceEntityCoverage(source, classSource) {
 
 /**
  * Check explicit provider calls without making any network requests.
- * @param {string} source Local sequence with a supported DaoScope and OpenRouter lifeline.
+ * @param {string} source Local sequence with a supported DaoScope and model-provider lifeline.
  * @param {string} classSource Matching class PUML declaring the external API interface.
  * @returns {{calls: number, embeddingCalls: number, chatCalls: number}} Provider call counts; no side effects.
  * @throws {Error} Missing provider/operation/purpose, wrong signature or a non-Python caller.
@@ -315,30 +444,45 @@ export function validateSequenceEntityCoverage(source, classSource) {
 export function validateOpenRouterCalls(source, classSource) {
   const scope = source.match(/^' DaoScope:\s*(.+)$/m)?.[1]?.trim();
   const requiredPurposes = {
+    "personal-reference": ["intentRequest", "embeddingRequest", "rerankRequest", "answerRequest", "summaryRequest", "quizRequest"],
+    "tutor-reference": ["contextRequest", "embeddingRequest", "rerankRequest", "answerRequest"],
+    "quiz-reference": ["embedding", "rerank", "generateQuiz"],
     "personal-main": ["intentRequest", "embeddingRequest", "rerankRequest", "answerRequest", "summaryRequest", "quizRequest"],
     "tutor-main": ["contextRequest", "embeddingRequest", "rerankRequest", "answerRequest"],
     "quiz-generation": ["embeddingRequest", "rerankRequest", "quizRequest"],
   };
   if (!Object.hasOwn(requiredPurposes, scope)) throw new Error(`Unsupported provider scope: ${scope}`);
-  const provider = source.match(/^boundary "«external»\\n:OpenRouterAPI" as (\w+)$/m)?.[1];
+  const provider = source.match(/^boundary "«external»\\n:(?:OpenRouterAPI|ModelProvider)" as (\w+)$/m)?.[1];
   if (!provider) throw new Error("OpenRouter API lifeline is missing");
-  const definition = classSource.match(/^class OpenRouterAPI <<external>> \{\r?\n([\s\S]*?)^}/m)?.[1];
-  if (!definition || !definition.includes("+createEmbedding(body: EmbeddingRequest): EmbeddingResponse")
-      || !definition.includes("+createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse")) {
+  const definition = classSource.match(/^class (?:OpenRouterAPI|ModelProvider) <<external>> \{\r?\n([\s\S]*?)^}/m)?.[1];
+  const logicalQuiz = scope === "quiz-reference";
+  const requiredSignatures = logicalQuiz ? [
+    "+embedding(query: String): QueryVector",
+    "+rerank(query: String, candidates: DocumentChunk[]): RankedEvidence",
+    "+generateQuiz(evidence: EvidenceSet, schema: JsonSchema): QuizDraftData",
+  ] : ["+createEmbedding(body: EmbeddingRequest): EmbeddingResponse", "+createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse"];
+  if (!definition || requiredSignatures.some(signature => !definition.includes(signature))) {
     throw new Error("OpenRouter API class contract is missing or invalid");
   }
   const pythonDaos = new Set(["DocumentIndexDAO", "OrchestratorDAO", "AskDocumentDAO", "SummarizeDocumentDAO", "GenerateQuizDAO", "TutorPipelineDAO", "QuizGeneratorDAO"]);
   const names = new Map([...source.matchAll(/^control "([^"]+)" as (\w+)$/gm)].map(match => [match[2], match[1]]));
   const purposes = new Set();
   const counts = { calls: 0, embeddingCalls: 0, chatCalls: 0 };
-  for (const match of source.matchAll(/^(\w+) -> (\w+) \+\+ : (\w+)\((\w+)\)$/gm)) {
+  for (const match of source.matchAll(/^(\w+) -> (\w+) \+\+ : (?:call )?(\w+)\(([^\n]*)\)$/gm)) {
     const [, caller, target, method, request] = match;
     if (target !== provider) continue;
     if (!pythonDaos.has(names.get(caller))) throw new Error(`OpenRouter must be called by Python: ${caller}`);
-    if (method !== "createEmbedding" && method !== "createChatCompletion") throw new Error(`Unsupported OpenRouter operation: ${method}`);
-    if ((method === "createEmbedding") !== (request === "embeddingRequest")) throw new Error("OpenRouter request uses the wrong operation");
-    purposes.add(request); counts.calls++;
-    if (method === "createEmbedding") counts.embeddingCalls++; else counts.chatCalls++;
+    if (logicalQuiz) {
+      const argumentsByMethod = { embedding: "query", rerank: "query, candidateChunks", generateQuiz: "evidence, schema" };
+      if (argumentsByMethod[method] !== request) throw new Error("OpenRouter request uses the wrong operation or arguments");
+      purposes.add(method);
+    } else {
+      if (method !== "createEmbedding" && method !== "createChatCompletion") throw new Error(`Unsupported OpenRouter operation: ${method}`);
+      if ((method === "createEmbedding") !== (request === "embeddingRequest")) throw new Error("OpenRouter request uses the wrong operation");
+      purposes.add(request);
+    }
+    counts.calls++;
+    if (method === "createEmbedding" || method === "embedding") counts.embeddingCalls++; else counts.chatCalls++;
   }
   for (const purpose of requiredPurposes[scope]) {
     if (!purposes.has(purpose)) throw new Error(`OpenRouter purpose missing: ${purpose}`);

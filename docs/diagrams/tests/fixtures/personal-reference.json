@@ -1,0 +1,571 @@
+{
+  "description": "Original endpoints and order retained. labelCorrections records explicit argument instances and named return values; no workflow messages are added.",
+  "sourceRevision": "2c16044",
+  "messages": [
+    {
+      "from": "Student",
+      "arrow": "->",
+      "to": "DocumentsPage",
+      "label": "openAssistant(ids)"
+    },
+    {
+      "from": "DocumentsPage",
+      "arrow": "->",
+      "to": "AssistantPanel",
+      "label": "open(ids)"
+    },
+    {
+      "from": "AssistantPanel",
+      "arrow": "-->",
+      "to": "DocumentsPage",
+      "label": "void"
+    },
+    {
+      "from": "DocumentsPage",
+      "arrow": "-->",
+      "to": "Student",
+      "label": "void - assistant displayed"
+    },
+    {
+      "from": "Student",
+      "arrow": "->>",
+      "to": "AssistantPanel",
+      "label": "submitPrompt(message)"
+    },
+    {
+      "from": "AssistantPanel",
+      "arrow": "->",
+      "to": "Controller",
+      "label": "postMessage(conversationId, MessageRequest)"
+    },
+    {
+      "from": "Controller",
+      "arrow": "->",
+      "to": "Request",
+      "label": "MessageRequest(requestData)"
+    },
+    {
+      "from": "Request",
+      "arrow": "-->",
+      "to": "Controller",
+      "label": "request: MessageRequest"
+    },
+    {
+      "from": "Controller",
+      "arrow": "->",
+      "to": "Service",
+      "label": "run(studentId, conversationId, request)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "ScopeService",
+      "label": "loadAuthorizedSnapshot(studentId, conversationId)"
+    },
+    {
+      "from": "ScopeService",
+      "arrow": "->",
+      "to": "StudentRecord",
+      "label": "Student(studentData)"
+    },
+    {
+      "from": "StudentRecord",
+      "arrow": "-->",
+      "to": "ScopeService",
+      "label": "studentRecord: Student"
+    },
+    {
+      "from": "ScopeService",
+      "arrow": "->",
+      "to": "Conversation",
+      "label": "ChatConversation(conversationData)"
+    },
+    {
+      "from": "Conversation",
+      "arrow": "-->",
+      "to": "ScopeService",
+      "label": "conversation: ChatConversation"
+    },
+    {
+      "from": "ScopeService",
+      "arrow": "->",
+      "to": "Document",
+      "label": "PersonalDocument(documentData)"
+    },
+    {
+      "from": "Document",
+      "arrow": "-->",
+      "to": "ScopeService",
+      "label": "document: PersonalDocument"
+    },
+    {
+      "from": "ScopeService",
+      "arrow": "->",
+      "to": "ConversationSource",
+      "label": "ConversationDocument(sourceData)"
+    },
+    {
+      "from": "ConversationSource",
+      "arrow": "-->",
+      "to": "ScopeService",
+      "label": "conversationSource: ConversationDocument"
+    },
+    {
+      "from": "ScopeService",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "AuthorizedScope or access error"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "AiClient",
+      "label": "runAssistant(InternalAssistantRequest)"
+    },
+    {
+      "from": "AiClient",
+      "arrow": "->",
+      "to": "Agent",
+      "label": "run(request)"
+    },
+    {
+      "from": "Agent",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(intentRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Agent",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "Agent",
+      "arrow": "->",
+      "to": "Run",
+      "label": "AgentRun(runData)"
+    },
+    {
+      "from": "Run",
+      "arrow": "-->",
+      "to": "Agent",
+      "label": "run: AgentRun"
+    },
+    {
+      "from": "Agent",
+      "arrow": "->",
+      "to": "AskTool",
+      "label": "execute(AskArgs, scope)"
+    },
+    {
+      "from": "AskTool",
+      "arrow": "->",
+      "to": "Retriever",
+      "label": "search(scope, query)"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Index",
+      "label": "DocumentIndex(indexData)"
+    },
+    {
+      "from": "Index",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "index: DocumentIndex"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createEmbedding(embeddingRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "EmbeddingResponse"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Chunk",
+      "label": "DocumentChunk(chunkData)"
+    },
+    {
+      "from": "Chunk",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "chunk: DocumentChunk"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(rerankRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "-->",
+      "to": "AskTool",
+      "label": "EvidenceSet"
+    },
+    {
+      "from": "AskTool",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(answerRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "AskTool",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "AskTool",
+      "arrow": "->",
+      "to": "Validator",
+      "label": "validate(result, evidence)"
+    },
+    {
+      "from": "Validator",
+      "arrow": "-->",
+      "to": "AskTool",
+      "label": "ValidationResult"
+    },
+    {
+      "from": "AskTool",
+      "arrow": "-->",
+      "to": "Agent",
+      "label": "AnswerResult or NO_EVIDENCE"
+    },
+    {
+      "from": "Agent",
+      "arrow": "->",
+      "to": "SummaryTool",
+      "label": "execute(SummaryArgs, scope)"
+    },
+    {
+      "from": "SummaryTool",
+      "arrow": "->",
+      "to": "Retriever",
+      "label": "search(scope, query)"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "-->",
+      "to": "SummaryTool",
+      "label": "EvidenceSet"
+    },
+    {
+      "from": "SummaryTool",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(summaryRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "SummaryTool",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "SummaryTool",
+      "arrow": "->",
+      "to": "Validator",
+      "label": "validate(result, evidence)"
+    },
+    {
+      "from": "Validator",
+      "arrow": "-->",
+      "to": "SummaryTool",
+      "label": "ValidationResult"
+    },
+    {
+      "from": "SummaryTool",
+      "arrow": "-->",
+      "to": "Agent",
+      "label": "SummaryResult or NO_EVIDENCE"
+    },
+    {
+      "from": "Agent",
+      "arrow": "->",
+      "to": "QuizTool",
+      "label": "execute(QuizArgs, scope)"
+    },
+    {
+      "from": "QuizTool",
+      "arrow": "->",
+      "to": "Retriever",
+      "label": "search(scope, query)"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createEmbedding(embeddingRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "EmbeddingResponse"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(rerankRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "-->",
+      "to": "QuizTool",
+      "label": "EvidenceSet"
+    },
+    {
+      "from": "QuizTool",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(quizRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "QuizTool",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "QuizTool",
+      "arrow": "->",
+      "to": "Validator",
+      "label": "validate(result, evidence)"
+    },
+    {
+      "from": "Validator",
+      "arrow": "-->",
+      "to": "QuizTool",
+      "label": "ValidationResult"
+    },
+    {
+      "from": "QuizTool",
+      "arrow": "->",
+      "to": "DraftDAO",
+      "label": "createDraft(generatedData)"
+    },
+    {
+      "from": "DraftDAO",
+      "arrow": "->",
+      "to": "Draft",
+      "label": "QuizDraft(generatedData)"
+    },
+    {
+      "from": "Draft",
+      "arrow": "-->",
+      "to": "DraftDAO",
+      "label": "draft: QuizDraft"
+    },
+    {
+      "from": "DraftDAO",
+      "arrow": "-->",
+      "to": "QuizTool",
+      "label": "draft: QuizDraft"
+    },
+    {
+      "from": "QuizTool",
+      "arrow": "-->",
+      "to": "Agent",
+      "label": "QuizDraft or NO_EVIDENCE"
+    },
+    {
+      "from": "Agent",
+      "arrow": "->",
+      "to": "ResponseDAO",
+      "label": "createResponse(responseData)"
+    },
+    {
+      "from": "ResponseDAO",
+      "arrow": "->",
+      "to": "Citation",
+      "label": "PageCitation(citationData)"
+    },
+    {
+      "from": "Citation",
+      "arrow": "-->",
+      "to": "ResponseDAO",
+      "label": "citation: PageCitation"
+    },
+    {
+      "from": "ResponseDAO",
+      "arrow": "->",
+      "to": "Response",
+      "label": "AssistantResponse(responseData)"
+    },
+    {
+      "from": "Response",
+      "arrow": "-->",
+      "to": "ResponseDAO",
+      "label": "response: AssistantResponse"
+    },
+    {
+      "from": "ResponseDAO",
+      "arrow": "-->",
+      "to": "Agent",
+      "label": "response: AssistantResponse"
+    },
+    {
+      "from": "Agent",
+      "arrow": "-->",
+      "to": "AiClient",
+      "label": "AssistantResponse"
+    },
+    {
+      "from": "AiClient",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "AssistantResponse"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "ScopeService",
+      "label": "validateResult(scope, response)"
+    },
+    {
+      "from": "ScopeService",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "void or access/citation error"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "QuizStore",
+      "label": "saveDraft(studentId, scope, response.quizDraft)"
+    },
+    {
+      "from": "QuizStore",
+      "arrow": "->",
+      "to": "SavedQuiz",
+      "label": "Quiz(quizData)"
+    },
+    {
+      "from": "SavedQuiz",
+      "arrow": "-->",
+      "to": "QuizStore",
+      "label": "savedQuiz: Quiz"
+    },
+    {
+      "from": "QuizStore",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "quiz: Quiz"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Message",
+      "label": "ChatMessage(messageData)"
+    },
+    {
+      "from": "Message",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "message: ChatMessage"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Controller",
+      "label": "AssistantResponse or contract error"
+    },
+    {
+      "from": "Controller",
+      "arrow": "-->",
+      "to": "AssistantPanel",
+      "label": "AssistantResponse or contract error"
+    },
+    {
+      "from": "AssistantPanel",
+      "arrow": "->>",
+      "to": "Student",
+      "label": "display result or clarification"
+    },
+    {
+      "from": "Student",
+      "arrow": "->>",
+      "to": "AssistantPanel",
+      "label": "openCitation(citation)"
+    },
+    {
+      "from": "AssistantPanel",
+      "arrow": "->",
+      "to": "CitationPanel",
+      "label": "open(citation)"
+    },
+    {
+      "from": "CitationPanel",
+      "arrow": "-->",
+      "to": "AssistantPanel",
+      "label": "void"
+    },
+    {
+      "from": "AssistantPanel",
+      "arrow": "->",
+      "to": "QuizReview",
+      "label": "showDraft(response.quizDraft)"
+    },
+    {
+      "from": "QuizReview",
+      "arrow": "-->",
+      "to": "AssistantPanel",
+      "label": "void"
+    }
+  ],
+  "labelCorrections": {
+    "6": "postMessage(conversationId, requestBody)",
+    "19": "scope: AuthorizedScope or accessError",
+    "20": "runAssistant(internalRequest)",
+    "21": "run(internalRequest)",
+    "23": "completion: ChatCompletionResponse",
+    "26": "execute(askArgs, scope)",
+    "31": "embeddingResult: EmbeddingResponse",
+    "35": "completion: ChatCompletionResponse",
+    "36": "evidence: EvidenceSet",
+    "38": "completion: ChatCompletionResponse",
+    "40": "validation: ValidationResult",
+    "41": "result: AnswerResult or NO_EVIDENCE",
+    "42": "execute(summaryArgs, scope)",
+    "44": "evidence: EvidenceSet",
+    "46": "completion: ChatCompletionResponse",
+    "48": "validation: ValidationResult",
+    "49": "result: SummaryResult or NO_EVIDENCE",
+    "50": "execute(quizArgs, scope)",
+    "53": "embeddingResult: EmbeddingResponse",
+    "55": "completion: ChatCompletionResponse",
+    "56": "evidence: EvidenceSet",
+    "58": "completion: ChatCompletionResponse",
+    "60": "validation: ValidationResult",
+    "65": "draft: QuizDraft or NO_EVIDENCE",
+    "72": "response: AssistantResponse",
+    "73": "response: AssistantResponse",
+    "75": "void or accessOrCitationError",
+    "82": "response: AssistantResponse or contractError",
+    "83": "response: AssistantResponse or contractError"
+  }
+}

@@ -1,0 +1,326 @@
+{
+  "description": "Original endpoints and order retained. labelCorrections records explicit argument instances and named return values; no workflow messages are added.",
+  "sourceRevision": "8c4df17",
+  "messages": [
+    {
+      "from": "User",
+      "arrow": "->>",
+      "to": "CreateForm",
+      "label": "submit(QuizRequest)"
+    },
+    {
+      "from": "CreateForm",
+      "arrow": "->",
+      "to": "Controller",
+      "label": "generate(QuizRequest)"
+    },
+    {
+      "from": "Controller",
+      "arrow": "->",
+      "to": "Service",
+      "label": "create(actorId, request)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "AccessPolicy",
+      "label": "authorizeGeneration(actorId, request)"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "AccessPolicy",
+      "label": "loadDocument(documentId)"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "Document",
+      "label": "Document(documentData)"
+    },
+    {
+      "from": "Document",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "document: Document"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "document: Document"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "AuthorizedScope or access/validation error"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "AiClient",
+      "label": "generate(InternalQuizRequest)"
+    },
+    {
+      "from": "AiClient",
+      "arrow": "->",
+      "to": "Generator",
+      "label": "generate(scope, constraints)"
+    },
+    {
+      "from": "Generator",
+      "arrow": "->",
+      "to": "Retriever",
+      "label": "search(scope, constraints)"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "embedding(query)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "QueryVector"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "rerank(query, CandidateChunks)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "RankedEvidence"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "-->",
+      "to": "Generator",
+      "label": "EvidenceSet by page"
+    },
+    {
+      "from": "Generator",
+      "arrow": "->",
+      "to": "Model",
+      "label": "generate MCQ_SINGLE using JSON Schema and evidence"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Generator",
+      "label": "generatedData: QuizDraftData"
+    },
+    {
+      "from": "Generator",
+      "arrow": "->",
+      "to": "Validator",
+      "label": "validate(generatedData, evidence)"
+    },
+    {
+      "from": "Validator",
+      "arrow": "-->",
+      "to": "Generator",
+      "label": "ValidationResult"
+    },
+    {
+      "from": "Generator",
+      "arrow": "->",
+      "to": "DraftDAO",
+      "label": "createDraft(generatedData)"
+    },
+    {
+      "from": "DraftDAO",
+      "arrow": "->",
+      "to": "Draft",
+      "label": "QuizDraft(generatedData)"
+    },
+    {
+      "from": "Draft",
+      "arrow": "-->",
+      "to": "DraftDAO",
+      "label": "draft: QuizDraft"
+    },
+    {
+      "from": "DraftDAO",
+      "arrow": "-->",
+      "to": "Generator",
+      "label": "draft: QuizDraft"
+    },
+    {
+      "from": "Generator",
+      "arrow": "-->",
+      "to": "AiClient",
+      "label": "QuizDraft or NO_EVIDENCE/generation error"
+    },
+    {
+      "from": "AiClient",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "QuizDraft or generation error"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Service",
+      "label": "validateQuizOutput(draft, documents, scope, expectedCount)"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "void or output-validation error"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Service",
+      "label": "saveQuiz(quizData)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Quiz",
+      "label": "Quiz(quizData)"
+    },
+    {
+      "from": "Quiz",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "quiz: Quiz"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "quiz: Quiz"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Service",
+      "label": "saveSource(sourceData)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Source",
+      "label": "QuizSource(sourceData)"
+    },
+    {
+      "from": "Source",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "source: QuizSource"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "source: QuizSource"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Service",
+      "label": "saveQuestion(questionData)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Question",
+      "label": "QuizQuestion(questionData)"
+    },
+    {
+      "from": "Question",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "question: QuizQuestion"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "question: QuizQuestion"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "Service",
+      "label": "saveQuestionSource(sourceData)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "QuestionSource",
+      "label": "QuizQuestionSource(sourceData)"
+    },
+    {
+      "from": "QuestionSource",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "questionSource: QuizQuestionSource"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "questionSource: QuizQuestionSource"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Controller",
+      "label": "QuizDraft(REVIEW_REQUIRED) or contract error"
+    },
+    {
+      "from": "Controller",
+      "arrow": "-->",
+      "to": "CreateForm",
+      "label": "HTTP 200 QuizDraft or contract error"
+    },
+    {
+      "from": "CreateForm",
+      "arrow": "->>",
+      "to": "ReviewView",
+      "label": "showQuestions(quiz)"
+    },
+    {
+      "from": "ReviewView",
+      "arrow": "->>",
+      "to": "User",
+      "label": "displayDraft(quiz)"
+    }
+  ],
+  "labelCorrections": {
+    "1": "submit(request)",
+    "2": "generate(request)",
+    "9": "scope: AuthorizedScope or accessOrValidationError",
+    "10": "generate(internalRequest)",
+    "14": "queryVector: QueryVector",
+    "15": "rerank(query, candidateChunks)",
+    "16": "rankedEvidence: RankedEvidence",
+    "17": "evidence: EvidenceSet",
+    "18": "generateQuiz(evidence, schema)",
+    "21": "validation: ValidationResult",
+    "26": "draft: QuizDraft or NO_EVIDENCE/generationError",
+    "27": "draft: QuizDraft or generationError",
+    "29": "void or outputValidationError",
+    "46": "savedDraft: QuizDraft or contractError",
+    "47": "savedDraft: QuizDraft or contractError",
+    "48": "showQuestions(savedDraft)",
+    "49": "displayDraft(savedDraft)"
+  },
+  "omittedReplies": [
+    33,
+    37,
+    41,
+    45
+  ],
+  "omissionReason": "Match the updated 54-step reference: storage self-calls complete implicitly after the Entity reply; no extra self-return message is drawn."
+}

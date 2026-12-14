@@ -1,7 +1,7 @@
 @startuml
 ' Palette: class; black-and-white View-DAO-Entity report style.
-' Hình 3.4 - Thiết kế lớp Personal Document Assistant.
-' Bố cục một mặt phẳng: View ở trên, DAO ở giữa, Entity ở dưới.
+' Figure 3.4 - Personal Document Assistant class design.
+' Single-plane layout: Views above DAOs, Entities below DAOs.
 skinparam backgroundColor white
 skinparam defaultFontName Arial
 skinparam defaultFontSize 14
@@ -33,20 +33,24 @@ class PersonalAssistantView <<view>> {
   +showAnswer(response: AssistantResponse): void
   +showNoEvidence(): void
   +openCitation(citation: PageCitation): void
+  +openQuiz(quizId: UUID): void
 }
 class CitationView <<view>> {
   +open(citation: PageCitation): void
 }
 class QuizDraftReviewView <<view>> {
+  +openDraft(quizId: UUID): void
   +showDraft(draft: QuizDraft): void
   +acceptQuiz(quizId: UUID): void
   +rejectQuiz(quizId: UUID): void
 }
 
 class PersonalAssistantDAO <<DAO>> {
+  +createConversation(selectedDocumentIds: UUID[]): ChatConversation
   +postMessage(conversationId: UUID, body: MessageRequest): AssistantResponse
 }
 class ConversationDAO <<DAO>> {
+  +create(studentId: UUID, selectedDocumentIds: UUID[]): ChatConversation
   +run(studentId: UUID, conversationId: UUID, request: MessageRequest): AssistantResponse
 }
 class ConversationScopeDAO <<DAO>> {
@@ -69,7 +73,7 @@ class GenerateQuizDAO <<DAO>> {
   +execute(args: QuizArgs, scope: AuthorizedScope): QuizDraft
 }
 class DocumentIndexDAO <<DAO>> {
-  +search(scope: AuthorizedScope, query: String): EvidenceSet
+  +search(scope: AuthorizedScope, query: String?): EvidenceSet
 }
 class GroundingValidationDAO <<DAO>> {
   +validate(result: GeneratedResult, evidence: EvidenceSet): ValidationResult
@@ -85,6 +89,7 @@ class QuizDraftDAO <<DAO>> {
 
 class QuizStorageDAO <<DAO>> {
   +saveDraft(studentId: UUID, scope: AuthorizedScope, draft: QuizDraft): Quiz
+  +getDraft(studentId: UUID, quizId: UUID): QuizDraft
 }
 class Quiz <<entity>> {
   -id: UUID
@@ -93,6 +98,7 @@ class Quiz <<entity>> {
   -status: QuizStatus
   -questionCount: Integer
   +Quiz(data: QuizData)
+  +Quiz()
 }
 
 class Student <<entity>> {
@@ -100,6 +106,7 @@ class Student <<entity>> {
   -email: String
   -status: UserStatus
   +Student(data: StudentData)
+  +Student()
 }
 class PersonalDocument <<entity>> {
   -id: UUID
@@ -107,18 +114,21 @@ class PersonalDocument <<entity>> {
   -version: Integer
   -processingStatus: ProcessingStatus
   +PersonalDocument(data: PersonalDocumentData)
+  +PersonalDocument()
 }
 class ChatConversation <<entity>> {
   -id: UUID
   -studentId: UUID
   -status: ConversationStatus
   +ChatConversation(data: ChatConversationData)
+  +ChatConversation()
 }
 class ConversationDocument <<entity>> {
   -conversationId: UUID
   -documentId: UUID
   -documentVersion: Integer
   +ConversationDocument(data: ConversationDocumentData)
+  +ConversationDocument()
 }
 class ChatMessage <<entity>> {
   -id: UUID
@@ -128,29 +138,33 @@ class ChatMessage <<entity>> {
   -capability: Capability
   -answerStatus: AnswerStatus
   +ChatMessage(data: ChatMessageData)
+  +ChatMessage()
 }
 class DocumentIndex <<entity>> {
   -documentId: UUID
   -documentVersion: Integer
   -status: IndexStatus
   +DocumentIndex(data: DocumentIndexData)
+  +DocumentIndex()
 }
 class DocumentChunk <<entity>> {
   -pageNumber: Integer
   -chunkIndex: Integer
   -embedding: Vector[1024]
   +DocumentChunk(data: DocumentChunkData)
+  +DocumentChunk()
 }
 class AgentRun <<entity>> {
   -requestId: String
   -selectedTool: ToolName?
   -status: RunStatus
   +AgentRun(data: AgentRunData)
+  +AgentRun()
 }
 class MessageRequest <<entity>> {
   +message: String
-  +selectedDocumentIds: UUID[1..10]
   +MessageRequest(data: MessageRequestData)
+  +MessageRequest()
 }
 class AssistantResponse <<entity>> {
   +status: AssistantStatus
@@ -159,19 +173,25 @@ class AssistantResponse <<entity>> {
   +quizDraft: QuizDraft?
   +citations: PageCitation[]
   +AssistantResponse(data: AssistantResponseData)
+  +AssistantResponse()
 }
 class PageCitation <<entity>> {
   +documentId: UUID
   +pageNumber: Integer
   +excerpt: String
   +PageCitation(data: PageCitationData)
+  +PageCitation()
 }
 class QuizDraft <<entity>> {
-  +questions: McqSingleQuestion[]
+  +quizId: UUID?
+  +status: QuizStatus?
+  +questionCount: Integer?
+  +questions: McqSingleQuestion[]?
   +QuizDraft(data: QuizDraftData)
+  +QuizDraft()
 }
 
-' Giữ ba vùng thị giác như mẫu: View trên, DAO giữa, Entity dưới.
+' Keep the reference layout: Views above DAOs, Entities below DAOs.
 PersonalDocumentsView -[hidden]right- PersonalAssistantView
 PersonalAssistantView -[hidden]right- CitationView
 CitationView -[hidden]right- QuizDraftReviewView
@@ -195,6 +215,7 @@ PersonalAssistantView ..> MessageRequest
 PersonalAssistantView ..> PersonalAssistantDAO
 CitationView ..> PageCitation
 QuizDraftReviewView ..> QuizDraft
+QuizDraftReviewView ..> QuizStorageDAO
 
 ' DAO flow.
 PersonalAssistantDAO ..> ConversationDAO
@@ -237,6 +258,8 @@ ConversationScopeDAO ..> Student
 ConversationScopeDAO ..> PersonalDocument
 ConversationScopeDAO ..> ChatConversation
 ConversationDAO ..> ChatMessage
+ConversationDAO ..> ChatConversation
+ConversationDAO ..> ConversationDocument
 ConversationDAO ..> AssistantResponse
 GroundingValidationDAO -[hidden]right- AssistantResponseDAO
 DocumentIndexDAO ..> DocumentIndex
@@ -244,39 +267,40 @@ DocumentIndexDAO ..> DocumentChunk
 OrchestratorDAO ..> AgentRun
 
 note right of OrchestratorDAO
-  Single Agent chỉ chọn một công cụ trong danh sách cho phép.
-  Prompt không được mở rộng phạm vi tài liệu
-  hoặc thay đổi quy tắc Quiz.
+  A Single Agent selects one allowed tool per request.
+  Prompts cannot expand the authorized document scope
+  or override Quiz rules.
 end note
 
 note right of DocumentIndexDAO
-  Chỉ tìm trong Personal PDF thuộc Student
-  và đúng phiên bản đã chọn.
-  Thiếu bằng chứng thì trả NO_EVIDENCE.
+  Search only the Student's authorized Personal PDFs
+  at their selected versions.
+  Return NO_EVIDENCE when evidence is insufficient.
 end note
-note "DAO methods own querying, validation and persistence.\nEntity constructors only package typed data into objects.\nEach XxxData record has exactly the fields of Xxx shown here.\nResponse DAO is a logical object assembler, not a new database table.\nThis is the report design; no runtime class or API is added." as ResponsibilityContract
+note "DAO methods own querying, validation and persistence.\nDAO passes a typed ClassNameData record to ClassName(data).\nThat constructor delegates to the ClassName() self-call, then fills the attributes.\nSequence: DAO call, entity self-constructor, return to DAO.\nResponse DAO is a logical object assembler, not a new database table.\nThis is the report design; no runtime class or API is added." as ResponsibilityContract
 note as MainFlowContract
-Business operations stay grouped; participating entities remain visible.
-DAO constructor calls package typed records; entities never query or persist.
+Reference workflow order is preserved; participating entities remain visible.
+DAO calls each entity; its nested self-constructor completes before returning to DAO.
 Entities package typed data; no runtime API is changed.
+Only call/return notation and nested entity initialization are expanded here.
 end note
 PersonalAssistantDAO ..> MessageRequest
 ConversationScopeDAO ..> ConversationDocument
 AssistantResponseDAO ..> PageCitation
-class OpenRouterAPI <<external>> {
+class ModelProvider <<external>> {
   +createEmbedding(body: EmbeddingRequest): EmbeddingResponse
   +createChatCompletion(body: ChatCompletionRequest): ChatCompletionResponse
 }
-note right of OpenRouterAPI
+note right of ModelProvider
   External API contract used only by Python.
   createEmbedding: model + input -> vectors.
   createChatCompletion: model + messages + JSON Schema -> structured output.
   Reranking uses chat completion, not a separate rerank endpoint.
   Timeout, rate limit and provider failure propagate as errors.
 end note
-OrchestratorDAO ..> OpenRouterAPI
-DocumentIndexDAO ..> OpenRouterAPI
-AskDocumentDAO ..> OpenRouterAPI
-SummarizeDocumentDAO ..> OpenRouterAPI
-GenerateQuizDAO ..> OpenRouterAPI
+OrchestratorDAO ..> ModelProvider
+DocumentIndexDAO ..> ModelProvider
+AskDocumentDAO ..> ModelProvider
+SummarizeDocumentDAO ..> ModelProvider
+GenerateQuizDAO ..> ModelProvider
 @enduml

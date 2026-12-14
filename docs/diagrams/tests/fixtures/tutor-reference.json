@@ -1,0 +1,508 @@
+{
+  "description": "Original endpoints and order retained. labelCorrections records explicit argument instances and named return values; no workflow messages are added.",
+  "sourceRevision": "2c16044",
+  "messages": [
+    {
+      "from": "Student",
+      "arrow": "->",
+      "to": "Library",
+      "label": "loadMaterials()"
+    },
+    {
+      "from": "Library",
+      "arrow": "->",
+      "to": "MaterialsDAO",
+      "label": "listMaterials(studentId)"
+    },
+    {
+      "from": "MaterialsDAO",
+      "arrow": "->",
+      "to": "Material",
+      "label": "CourseMaterial(materialData)"
+    },
+    {
+      "from": "Material",
+      "arrow": "-->",
+      "to": "MaterialsDAO",
+      "label": "material: CourseMaterial"
+    },
+    {
+      "from": "MaterialsDAO",
+      "arrow": "-->",
+      "to": "Library",
+      "label": "materials: CourseMaterial[]"
+    },
+    {
+      "from": "Library",
+      "arrow": "-->",
+      "to": "Student",
+      "label": "materials: CourseMaterial[]"
+    },
+    {
+      "from": "Student",
+      "arrow": "->",
+      "to": "Library",
+      "label": "openSlide(documentId)"
+    },
+    {
+      "from": "Library",
+      "arrow": "->",
+      "to": "Viewer",
+      "label": "showPage(pageNumber)"
+    },
+    {
+      "from": "Viewer",
+      "arrow": "->",
+      "to": "MaterialsDAO",
+      "label": "renderSlide(documentId, pageNumber)"
+    },
+    {
+      "from": "MaterialsDAO",
+      "arrow": "->",
+      "to": "AccessPolicy",
+      "label": "authorizeView(studentId, documentId, pageNumber)"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "StudentRecord",
+      "label": "Student(studentData)"
+    },
+    {
+      "from": "StudentRecord",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "studentRecord: Student"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "Offering",
+      "label": "CourseOffering(offeringData)"
+    },
+    {
+      "from": "Offering",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "offering: CourseOffering"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "Enrollment",
+      "label": "CourseEnrollment(enrollmentData)"
+    },
+    {
+      "from": "Enrollment",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "enrollment: CourseEnrollment"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "Publication",
+      "label": "DocumentPublication(publicationData)"
+    },
+    {
+      "from": "Publication",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "publication: DocumentPublication"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "->",
+      "to": "Scope",
+      "label": "PageScope(scopeData)"
+    },
+    {
+      "from": "Scope",
+      "arrow": "-->",
+      "to": "AccessPolicy",
+      "label": "scope: PageScope"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "-->",
+      "to": "MaterialsDAO",
+      "label": "PageScope or access error"
+    },
+    {
+      "from": "MaterialsDAO",
+      "arrow": "->",
+      "to": "Page",
+      "label": "DocumentPage(pageData)"
+    },
+    {
+      "from": "Page",
+      "arrow": "-->",
+      "to": "MaterialsDAO",
+      "label": "page: DocumentPage"
+    },
+    {
+      "from": "MaterialsDAO",
+      "arrow": "->",
+      "to": "Progress",
+      "label": "LearningProgress(progressData)"
+    },
+    {
+      "from": "Progress",
+      "arrow": "-->",
+      "to": "MaterialsDAO",
+      "label": "progress: LearningProgress"
+    },
+    {
+      "from": "MaterialsDAO",
+      "arrow": "-->",
+      "to": "Viewer",
+      "label": "DocumentPage or access error"
+    },
+    {
+      "from": "Viewer",
+      "arrow": "->",
+      "to": "TutorPanel",
+      "label": "open(documentId, pageNumber)"
+    },
+    {
+      "from": "TutorPanel",
+      "arrow": "-->",
+      "to": "Viewer",
+      "label": "void"
+    },
+    {
+      "from": "Viewer",
+      "arrow": "-->",
+      "to": "Library",
+      "label": "void - slide displayed or access error"
+    },
+    {
+      "from": "Library",
+      "arrow": "-->",
+      "to": "Student",
+      "label": "void - slide displayed or access error"
+    },
+    {
+      "from": "Student",
+      "arrow": "->",
+      "to": "Notes",
+      "label": "loadNote(pageNumber)"
+    },
+    {
+      "from": "Notes",
+      "arrow": "->",
+      "to": "NotesDAO",
+      "label": "get(documentId, pageNumber)"
+    },
+    {
+      "from": "NotesDAO",
+      "arrow": "->",
+      "to": "Note",
+      "label": "PageNote(noteData)"
+    },
+    {
+      "from": "Note",
+      "arrow": "-->",
+      "to": "NotesDAO",
+      "label": "note: PageNote"
+    },
+    {
+      "from": "NotesDAO",
+      "arrow": "-->",
+      "to": "Notes",
+      "label": "PageNote or access error"
+    },
+    {
+      "from": "Notes",
+      "arrow": "-->",
+      "to": "Student",
+      "label": "void - notes displayed or access error"
+    },
+    {
+      "from": "Student",
+      "arrow": "->",
+      "to": "Notes",
+      "label": "saveNote(content)"
+    },
+    {
+      "from": "Notes",
+      "arrow": "->",
+      "to": "NotesDAO",
+      "label": "save(documentId, pageNumber, SaveNoteRequest)"
+    },
+    {
+      "from": "NotesDAO",
+      "arrow": "->",
+      "to": "Note",
+      "label": "PageNote(noteData)"
+    },
+    {
+      "from": "Note",
+      "arrow": "-->",
+      "to": "NotesDAO",
+      "label": "note: PageNote"
+    },
+    {
+      "from": "NotesDAO",
+      "arrow": "-->",
+      "to": "Notes",
+      "label": "PageNote or validation/access error"
+    },
+    {
+      "from": "Notes",
+      "arrow": "-->",
+      "to": "Student",
+      "label": "void - note saved or error"
+    },
+    {
+      "from": "Student",
+      "arrow": "->>",
+      "to": "TutorPanel",
+      "label": "ask(question)"
+    },
+    {
+      "from": "TutorPanel",
+      "arrow": "->",
+      "to": "Controller",
+      "label": "ask(documentId, pageNumber, PageQuestion)"
+    },
+    {
+      "from": "Controller",
+      "arrow": "->",
+      "to": "Question",
+      "label": "PageQuestion(questionData)"
+    },
+    {
+      "from": "Question",
+      "arrow": "-->",
+      "to": "Controller",
+      "label": "question: PageQuestion"
+    },
+    {
+      "from": "Controller",
+      "arrow": "->",
+      "to": "Service",
+      "label": "ask(studentId, documentId, pageNumber, question)"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "AccessPolicy",
+      "label": "authorizeTutor(studentId, documentId, pageNumber)"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "PageScope or access error"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "AiClient",
+      "label": "askCourseMaterial(scope, question)"
+    },
+    {
+      "from": "AiClient",
+      "arrow": "->",
+      "to": "Pipeline",
+      "label": "run(scope, question)"
+    },
+    {
+      "from": "Pipeline",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(contextRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Pipeline",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "Pipeline",
+      "arrow": "->",
+      "to": "Retriever",
+      "label": "search(scope, resolvedQuestion)"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Index",
+      "label": "DocumentIndex(indexData)"
+    },
+    {
+      "from": "Index",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "index: DocumentIndex"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createEmbedding(embeddingRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "EmbeddingResponse"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Chunk",
+      "label": "DocumentChunk(chunkData)"
+    },
+    {
+      "from": "Chunk",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "chunk: DocumentChunk"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(rerankRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Retriever",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "Retriever",
+      "arrow": "-->",
+      "to": "Pipeline",
+      "label": "EvidenceSet or no evidence"
+    },
+    {
+      "from": "Pipeline",
+      "arrow": "->",
+      "to": "Model",
+      "label": "createChatCompletion(answerRequest)"
+    },
+    {
+      "from": "Model",
+      "arrow": "-->",
+      "to": "Pipeline",
+      "label": "ChatCompletionResponse"
+    },
+    {
+      "from": "Pipeline",
+      "arrow": "->",
+      "to": "Validator",
+      "label": "validate(answer, evidence)"
+    },
+    {
+      "from": "Validator",
+      "arrow": "-->",
+      "to": "Pipeline",
+      "label": "ValidationResult"
+    },
+    {
+      "from": "Pipeline",
+      "arrow": "->",
+      "to": "ResponseDAO",
+      "label": "createResponse(responseData)"
+    },
+    {
+      "from": "ResponseDAO",
+      "arrow": "->",
+      "to": "Citation",
+      "label": "PageCitation(citationData)"
+    },
+    {
+      "from": "Citation",
+      "arrow": "-->",
+      "to": "ResponseDAO",
+      "label": "citation: PageCitation"
+    },
+    {
+      "from": "ResponseDAO",
+      "arrow": "->",
+      "to": "Response",
+      "label": "AnswerResponse(responseData)"
+    },
+    {
+      "from": "Response",
+      "arrow": "-->",
+      "to": "ResponseDAO",
+      "label": "response: AnswerResponse"
+    },
+    {
+      "from": "ResponseDAO",
+      "arrow": "-->",
+      "to": "Pipeline",
+      "label": "response: AnswerResponse"
+    },
+    {
+      "from": "Pipeline",
+      "arrow": "-->",
+      "to": "AiClient",
+      "label": "AnswerResponse"
+    },
+    {
+      "from": "AiClient",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "AnswerResponse"
+    },
+    {
+      "from": "Service",
+      "arrow": "->",
+      "to": "AccessPolicy",
+      "label": "authorizeTutor(studentId, documentId, pageNumber)"
+    },
+    {
+      "from": "AccessPolicy",
+      "arrow": "-->",
+      "to": "Service",
+      "label": "current PageScope or access error"
+    },
+    {
+      "from": "Service",
+      "arrow": "-->",
+      "to": "Controller",
+      "label": "AnswerResponse or contract error"
+    },
+    {
+      "from": "Controller",
+      "arrow": "-->",
+      "to": "TutorPanel",
+      "label": "AnswerResponse or contract error"
+    },
+    {
+      "from": "TutorPanel",
+      "arrow": "->>",
+      "to": "Student",
+      "label": "display answer or error"
+    }
+  ],
+  "labelCorrections": {
+    "21": "scope: PageScope or accessError",
+    "26": "page: DocumentPage or accessError",
+    "35": "note: PageNote or accessError",
+    "38": "save(documentId, pageNumber, noteRequest)",
+    "41": "note: PageNote or validationOrAccessError",
+    "44": "ask(documentId, pageNumber, questionBody)",
+    "46": "pageQuestion: PageQuestion",
+    "47": "ask(studentId, documentId, pageNumber, pageQuestion.question)",
+    "49": "scope: PageScope or accessError",
+    "53": "completion: ChatCompletionResponse",
+    "58": "embeddingResult: EmbeddingResponse",
+    "62": "completion: ChatCompletionResponse",
+    "63": "evidence: EvidenceSet",
+    "65": "completion: ChatCompletionResponse",
+    "67": "validation: ValidationResult",
+    "74": "response: AnswerResponse",
+    "75": "response: AnswerResponse",
+    "77": "currentScope: PageScope or accessError",
+    "78": "response: AnswerResponse or contractError",
+    "79": "response: AnswerResponse or contractError"
+  }
+}

@@ -4,8 +4,10 @@
 ' Interaction: Course Material AI Tutor
 ' InteractionFrame: none
 ' ActivationPolicy: full
-' EntityPolicy: constructor-only
-' DaoScope: tutor-main
+' ExecutionPolicy: provider-only
+' EntityPolicy: constructor-self-call
+' MessageNotation: call-return-self
+' DaoScope: tutor-reference
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
 skinparam ActorBackgroundColor #FFFFFF
@@ -66,161 +68,251 @@ entity ":PageScope" as Scope
 entity ":AnswerResponse" as Response
 entity ":PageCitation" as Citation
 
-boundary "«external»\n:OpenRouterAPI" as OpenRouter
+boundary "«external»\n:ModelProvider" as Model
 
 activate Student
 activate Viewer
 activate Library
-Student -> Library ++ : loadMaterials()
-Library -> MaterialsDAO ++ : listMaterials(studentId)
+Student -> Library ++ : call loadMaterials()
+Library -> MaterialsDAO ++ : call listMaterials(studentId)
 loop Each authorized published material
-MaterialsDAO -> Material ++ : CourseMaterial(materialData)
-Material --> MaterialsDAO -- : material: CourseMaterial
+MaterialsDAO -> Material ++ : call CourseMaterial(materialData)
+Material -> Material ++ : CourseMaterial()
+deactivate Material
+' ReturnData: material: CourseMaterial
+Material --> MaterialsDAO -- : return material: CourseMaterial
 end
-MaterialsDAO --> Library -- : materials: CourseMaterial[]
-Library --> Student -- : materials: CourseMaterial[]
-Student -> Library ++ : openSlide(documentId)
-Library -> Viewer ++ : showPage(pageNumber)
-Viewer -> MaterialsDAO ++ : getPage(documentId, pageNumber)
-MaterialsDAO -> AccessPolicy ++ : authorizeView(studentId, documentId, pageNumber)
-AccessPolicy -> StudentRecord ++ : Student(studentData)
-StudentRecord --> AccessPolicy -- : studentRecord: Student
-AccessPolicy -> Offering ++ : CourseOffering(offeringData)
-Offering --> AccessPolicy -- : offering: CourseOffering
-AccessPolicy -> Enrollment ++ : CourseEnrollment(enrollmentData)
-Enrollment --> AccessPolicy -- : enrollment: CourseEnrollment
-AccessPolicy -> Publication ++ : DocumentPublication(publicationData)
-Publication --> AccessPolicy -- : publication: DocumentPublication
+' ReturnData: materials: CourseMaterial[]
+MaterialsDAO --> Library -- : return materials: CourseMaterial[]
+' ReturnData: materials: CourseMaterial[]
+Library --> Student -- : return materials: CourseMaterial[]
+Student -> Library ++ : call openSlide(documentId)
+Library -> Viewer ++ : call showPage(pageNumber)
+Viewer -> MaterialsDAO ++ : call renderSlide(documentId, pageNumber)
+MaterialsDAO -> AccessPolicy ++ : call authorizeView(studentId, documentId, pageNumber)
+AccessPolicy -> StudentRecord ++ : call Student(studentData)
+StudentRecord -> StudentRecord ++ : Student()
+deactivate StudentRecord
+' ReturnData: studentRecord: Student
+StudentRecord --> AccessPolicy -- : return studentRecord: Student
+AccessPolicy -> Offering ++ : call CourseOffering(offeringData)
+Offering -> Offering ++ : CourseOffering()
+deactivate Offering
+' ReturnData: offering: CourseOffering
+Offering --> AccessPolicy -- : return offering: CourseOffering
+AccessPolicy -> Enrollment ++ : call CourseEnrollment(enrollmentData)
+Enrollment -> Enrollment ++ : CourseEnrollment()
+deactivate Enrollment
+' ReturnData: enrollment: CourseEnrollment
+Enrollment --> AccessPolicy -- : return enrollment: CourseEnrollment
+AccessPolicy -> Publication ++ : call DocumentPublication(publicationData)
+Publication -> Publication ++ : DocumentPublication()
+deactivate Publication
+' ReturnData: publication: DocumentPublication
+Publication --> AccessPolicy -- : return publication: DocumentPublication
 opt Current enrollment, publication and material allow access
-AccessPolicy -> Scope ++ : PageScope(scopeData)
-Scope --> AccessPolicy -- : scope: PageScope
+AccessPolicy -> Scope ++ : call PageScope(scopeData)
+Scope -> Scope ++ : PageScope()
+deactivate Scope
+' ReturnData: scope: PageScope
+Scope --> AccessPolicy -- : return scope: PageScope
 end
-AccessPolicy --> MaterialsDAO -- : PageScope or access error
-note right of MaterialsDAO
-If authorized, load the normalized PDF page and text layer;
-package DocumentPage and an existing progress snapshot.
-On access failure return no protected content; AI never computes progress.
-end note
+' ReturnData: scope: PageScope or accessError
+AccessPolicy --> MaterialsDAO -- : return scope: PageScope or accessError
+' note right of MaterialsDAO
+' If authorized, load the normalized PDF page and text layer;
+' package DocumentPage and an existing progress snapshot.
+' On access failure return no protected content; AI never computes progress.
+' end note
 opt Authorized page and metadata available
-MaterialsDAO -> Page ++ : DocumentPage(pageData)
-Page --> MaterialsDAO -- : page: DocumentPage
-MaterialsDAO -> Progress ++ : LearningProgress(progressData)
-Progress --> MaterialsDAO -- : progress: LearningProgress
+MaterialsDAO -> Page ++ : call DocumentPage(pageData)
+Page -> Page ++ : DocumentPage()
+deactivate Page
+' ReturnData: page: DocumentPage
+Page --> MaterialsDAO -- : return page: DocumentPage
+MaterialsDAO -> Progress ++ : call LearningProgress(progressData)
+Progress -> Progress ++ : LearningProgress()
+deactivate Progress
+' ReturnData: progress: LearningProgress
+Progress --> MaterialsDAO -- : return progress: LearningProgress
 end
-MaterialsDAO --> Viewer -- : DocumentPage or access error
+' ReturnData: page: DocumentPage or accessError
+MaterialsDAO --> Viewer -- : return page: DocumentPage or accessError
 opt Authorized slide opened
-Viewer -> TutorPanel ++ : open(documentId, pageNumber)
-TutorPanel --> Viewer -- : void
+Viewer -> TutorPanel ++ : call open(documentId, pageNumber)
+' ReturnData: void
+TutorPanel --> Viewer -- : return void
 end
-Viewer --> Library -- : void - slide displayed or access error
-Library --> Student -- : void - slide displayed or access error
+' ReturnData: void - slide displayed or access error
+Viewer --> Library -- : return void - slide displayed or access error
+' ReturnData: void - slide displayed or access error
+Library --> Student -- : return void - slide displayed or access error
 deactivate Library
 opt Authorized slide opened
 opt Student opens notes
-Student -> Notes ++ : loadNote(pageNumber)
-Notes -> NotesDAO ++ : get(documentId, pageNumber)
+Student -> Notes ++ : call loadNote(pageNumber)
+Notes -> NotesDAO ++ : call get(documentId, pageNumber)
 opt Authorized personal note data available
-NotesDAO -> Note ++ : PageNote(noteData)
-Note --> NotesDAO -- : note: PageNote
+NotesDAO -> Note ++ : call PageNote(noteData)
+Note -> Note ++ : PageNote()
+deactivate Note
+' ReturnData: note: PageNote
+Note --> NotesDAO -- : return note: PageNote
 end
-NotesDAO --> Notes -- : PageNote or access error
-Notes --> Student -- : void - notes displayed or access error
+' ReturnData: note: PageNote or accessError
+NotesDAO --> Notes -- : return note: PageNote or accessError
+' ReturnData: void - notes displayed or access error
+Notes --> Student -- : return void - notes displayed or access error
 opt Student saves a note
-Student -> Notes ++ : saveNote(content)
-Notes -> NotesDAO ++ : save(documentId, pageNumber, SaveNoteRequest)
+Student -> Notes ++ : call saveNote(content)
+Notes -> NotesDAO ++ : call save(documentId, pageNumber, noteRequest)
 opt Authorized owner and valid note content
-NotesDAO -> Note ++ : PageNote(noteData)
-Note --> NotesDAO -- : note: PageNote
+NotesDAO -> Note ++ : call PageNote(noteData)
+Note -> Note ++ : PageNote()
+deactivate Note
+' ReturnData: note: PageNote
+Note --> NotesDAO -- : return note: PageNote
 end
-NotesDAO --> Notes -- : PageNote or validation/access error
-Notes --> Student -- : void - note saved or error
+' ReturnData: note: PageNote or validationOrAccessError
+NotesDAO --> Notes -- : return note: PageNote or validationOrAccessError
+' ReturnData: void - note saved or error
+Notes --> Student -- : return void - note saved or error
 end
 end
 Student ->> TutorPanel ++ : ask(question)
-TutorPanel -> Controller ++ : ask(documentId, pageNumber, PageQuestion)
-Controller -> Question ++ : PageQuestion(questionData)
-Question --> Controller -- : question: PageQuestion
-Controller -> Service ++ : ask(studentId, documentId, pageNumber, question)
-note over Controller, Service
-CourseMaterialTutorDAO waits until ask() finishes.
-Nested calls return to TutorConversationDAO before it returns AnswerResponse.
-end note
-Service -> AccessPolicy ++ : authorizeTutor(studentId, documentId, pageNumber)
-AccessPolicy --> Service -- : PageScope or access error
+TutorPanel -> Controller ++ : call ask(documentId, pageNumber, questionBody)
+Controller -> Question ++ : call PageQuestion(questionData)
+Question -> Question ++ : PageQuestion()
+deactivate Question
+' ReturnData: pageQuestion: PageQuestion
+Question --> Controller -- : return pageQuestion: PageQuestion
+' pageQuestion is the packaged DTO; its question field is the String passed to ask().
+Controller -> Service ++ : call ask(studentId, documentId, pageNumber, pageQuestion.question)
+' note over Controller, Service
+' CourseMaterialTutorDAO waits until ask() finishes.
+' Nested calls return to TutorConversationDAO before it returns AnswerResponse.
+' end note
+Service -> AccessPolicy ++ : call authorizeTutor(studentId, documentId, pageNumber)
+' ReturnData: scope: PageScope or accessError
+AccessPolicy --> Service -- : return scope: PageScope or accessError
 alt Authorized Tutor scope
-Service -> AiClient ++ : askCourseMaterial(scope, question)
-AiClient -> Pipeline ++ : run(scope, question)
+Service -> AiClient ++ : call askCourseMaterial(scope, question)
+AiClient -> Pipeline ++ : call run(scope, question)
 opt Follow-up question with authorized conversation history
-Pipeline -> OpenRouter ++ : createChatCompletion(contextRequest)
-OpenRouter --> Pipeline -- : ChatCompletionResponse
+Pipeline -> Model ++ : call createChatCompletion(contextRequest)
+' Execution: Model createChatCompletion(contextRequest)
+note right of Model
+<font size=18><b>64.</b> createChatCompletion(contextRequest)</font>
+end note
+autonumber 65
+' ReturnData: completion: ChatCompletionResponse
+Model --> Pipeline -- : return completion: ChatCompletionResponse
 end
 loop Current page, same slide, then attached sources; stop when grounded
-Pipeline -> Retriever ++ : search(scope, resolvedQuestion)
-Retriever -> Index ++ : DocumentIndex(indexData)
-Index --> Retriever -- : index: DocumentIndex
-Retriever -> OpenRouter ++ : createEmbedding(embeddingRequest)
-OpenRouter --> Retriever -- : EmbeddingResponse
-note right of Retriever
-Use the vector for hybrid search inside the current source scope.
+Pipeline -> Retriever ++ : call search(scope, resolvedQuestion)
+Retriever -> Index ++ : call DocumentIndex(indexData)
+Index -> Index ++ : DocumentIndex()
+deactivate Index
+' ReturnData: index: DocumentIndex
+Index --> Retriever -- : return index: DocumentIndex
+Retriever -> Model ++ : call createEmbedding(embeddingRequest)
+' Execution: Model createEmbedding(embeddingRequest)
+note right of Model
+<font size=18><b>71.</b> createEmbedding(embeddingRequest)</font>
 end note
+autonumber 72
+' ReturnData: embeddingResult: EmbeddingResponse
+Model --> Retriever -- : return embeddingResult: EmbeddingResponse
+' note right of Retriever
+' Use the vector for hybrid search inside the current source scope.
+' end note
 loop Each retrieved evidence row
-Retriever -> Chunk ++ : DocumentChunk(chunkData)
-Chunk --> Retriever -- : chunk: DocumentChunk
+Retriever -> Chunk ++ : call DocumentChunk(chunkData)
+Chunk -> Chunk ++ : DocumentChunk()
+deactivate Chunk
+' ReturnData: chunk: DocumentChunk
+Chunk --> Retriever -- : return chunk: DocumentChunk
 end
 opt Authorized candidate chunks available
-Retriever -> OpenRouter ++ : createChatCompletion(rerankRequest)
-OpenRouter --> Retriever -- : ChatCompletionResponse
-end
-Retriever --> Pipeline -- : EvidenceSet or no evidence
-note right of Pipeline
-Use the original question if no contextualization is needed.
-Advance source scope only when the current stage cannot answer.
-Generate an answer only from evidence; otherwise return NO_EVIDENCE.
+Retriever -> Model ++ : call createChatCompletion(rerankRequest)
+' Execution: Model createChatCompletion(rerankRequest)
+note right of Model
+<font size=18><b>77.</b> createChatCompletion(rerankRequest)</font>
 end note
+autonumber 78
+' ReturnData: completion: ChatCompletionResponse
+Model --> Retriever -- : return completion: ChatCompletionResponse
+end
+' ReturnData: evidence: EvidenceSet
+Retriever --> Pipeline -- : return evidence: EvidenceSet
+' note right of Pipeline
+' Use the original question if no contextualization is needed.
+' Advance source scope only when the current stage cannot answer.
+' Generate an answer only from evidence; otherwise return NO_EVIDENCE.
+' end note
 opt Evidence available
-Pipeline -> OpenRouter ++ : createChatCompletion(answerRequest)
-OpenRouter --> Pipeline -- : ChatCompletionResponse
-Pipeline -> Validator ++ : validate(answer, evidence)
-Validator --> Pipeline -- : ValidationResult
+Pipeline -> Model ++ : call createChatCompletion(answerRequest)
+' Execution: Model createChatCompletion(answerRequest)
+note right of Model
+<font size=18><b>81.</b> createChatCompletion(answerRequest)</font>
+end note
+autonumber 82
+' ReturnData: completion: ChatCompletionResponse
+Model --> Pipeline -- : return completion: ChatCompletionResponse
+Pipeline -> Validator ++ : call validate(answer, evidence)
+' ReturnData: validation: ValidationResult
+Validator --> Pipeline -- : return validation: ValidationResult
 end
 end
-Pipeline -> ResponseDAO ++ : createResponse(responseData)
+Pipeline -> ResponseDAO ++ : call createResponse(responseData)
 loop Each validated page citation
-ResponseDAO -> Citation ++ : PageCitation(citationData)
-Citation --> ResponseDAO -- : citation: PageCitation
+ResponseDAO -> Citation ++ : call PageCitation(citationData)
+Citation -> Citation ++ : PageCitation()
+deactivate Citation
+' ReturnData: citation: PageCitation
+Citation --> ResponseDAO -- : return citation: PageCitation
 end
-ResponseDAO -> Response ++ : AnswerResponse(responseData)
-Response --> ResponseDAO -- : response: AnswerResponse
-ResponseDAO --> Pipeline -- : response: AnswerResponse
-Pipeline --> AiClient -- : AnswerResponse
-AiClient --> Service -- : AnswerResponse
-Service -> AccessPolicy ++ : authorizeTutor(studentId, documentId, pageNumber)
-AccessPolicy --> Service -- : current PageScope or access error
-note right of Service
-Reject changed authorization/version; save only a valid conversation result.
-end note
+ResponseDAO -> Response ++ : call AnswerResponse(responseData)
+Response -> Response ++ : AnswerResponse()
+deactivate Response
+' ReturnData: response: AnswerResponse
+Response --> ResponseDAO -- : return response: AnswerResponse
+' ReturnData: response: AnswerResponse
+ResponseDAO --> Pipeline -- : return response: AnswerResponse
+' ReturnData: response: AnswerResponse
+Pipeline --> AiClient -- : return response: AnswerResponse
+' ReturnData: response: AnswerResponse
+AiClient --> Service -- : return response: AnswerResponse
+Service -> AccessPolicy ++ : call authorizeTutor(studentId, documentId, pageNumber)
+' ReturnData: currentScope: PageScope or accessError
+AccessPolicy --> Service -- : return currentScope: PageScope or accessError
+' note right of Service
+' Reject changed authorization/version; save only a valid conversation result.
+' end note
 else Access denied
-note right of Service
-Do not call AI or return protected content.
-end note
+' note right of Service
+' Do not call AI or return protected content.
+' end note
 end
-Service --> Controller -- : AnswerResponse or contract error
-Controller --> TutorPanel -- : AnswerResponse or contract error
+' ReturnData: response: AnswerResponse or contractError
+Service --> Controller -- : return response: AnswerResponse or contractError
+' ReturnData: response: AnswerResponse or contractError
+Controller --> TutorPanel -- : return response: AnswerResponse or contractError
 TutorPanel ->> Student : display answer or error
 deactivate TutorPanel
 end
 deactivate Viewer
 deactivate Student
-note right of AccessPolicy
-Check APPROVED enrollment, publication, SLIDE_PDF, READY and version.
-Scope includes only attached supporting PDFs published in the same class.
-NotesDAO performs the same access/owner checks internally for get/save.
-end note
-note right of OpenRouter
-createEmbedding: POST /embeddings.
-createChatCompletion: POST /chat/completions.
-Intent, rerank, answer, summary and Quiz use structured chat requests.
-Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
-Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
-end note
+' note right of AccessPolicy
+' Check APPROVED enrollment, publication, SLIDE_PDF, READY and version.
+' Scope includes only attached supporting PDFs published in the same class.
+' NotesDAO performs the same access/owner checks internally for get/save.
+' end note
+' note right of Model
+' createEmbedding: POST /embeddings.
+' createChatCompletion: POST /chat/completions.
+' Intent, rerank, answer, summary and Quiz use structured chat requests.
+' Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
+' Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
+' end note
 @enduml

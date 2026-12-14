@@ -1,11 +1,13 @@
 @startuml
 ' Palette: sequence; monochrome Visual Paradigm-style interaction.
 ' Monochrome: true
-' Interaction: Trợ lý tài liệu cá nhân
+' Interaction: Personal Document Assistant
 ' InteractionFrame: none
 ' ActivationPolicy: full
-' EntityPolicy: constructor-only
-' DaoScope: personal-main
+' ExecutionPolicy: provider-only
+' EntityPolicy: constructor-self-call
+' MessageNotation: call-return-self
+' DaoScope: personal-reference
 skinparam defaultFontColor #000000
 skinparam ArrowColor #000000
 skinparam ActorBackgroundColor #FFFFFF
@@ -68,181 +70,293 @@ entity ":PageCitation" as Citation
 entity ":QuizDraft" as Draft
 entity ":Quiz" as SavedQuiz
 
-boundary "«external»\n:OpenRouterAPI" as OpenRouter
+boundary "«external»\n:ModelProvider" as Model
 
 activate Student
 activate DocumentsPage
-Student -> DocumentsPage ++ : openAssistant(ids)
-DocumentsPage -> AssistantPanel ++ : open(ids)
-AssistantPanel --> DocumentsPage -- : void
-DocumentsPage --> Student -- : void - assistant displayed
+Student -> DocumentsPage ++ : call openAssistant(ids)
+DocumentsPage -> AssistantPanel ++ : call open(ids)
+' ReturnData: void
+AssistantPanel --> DocumentsPage -- : return void
+' ReturnData: void - assistant displayed
+DocumentsPage --> Student -- : return void - assistant displayed
 deactivate DocumentsPage
 Student ->> AssistantPanel ++ : submitPrompt(message)
-AssistantPanel -> Controller ++ : postMessage(conversationId, MessageRequest)
-Controller -> Request ++ : MessageRequest(requestData)
-Request --> Controller -- : request: MessageRequest
-Controller -> Service ++ : run(studentId, conversationId, request)
-Service -> ScopeService ++ : loadAuthorizedSnapshot(studentId, conversationId)
-note right of ScopeService
-Check conversation ownership and selected READY PDF versions.
-Entity constructors package the authorized rows; no per-row helper calls are expanded.
-end note
-ScopeService -> StudentRecord ++ : Student(studentData)
-StudentRecord --> ScopeService -- : studentRecord: Student
-ScopeService -> Conversation ++ : ChatConversation(conversationData)
-Conversation --> ScopeService -- : conversation: ChatConversation
+' requestBody contains the submitted message; requestData is its validated DTO data.
+AssistantPanel -> Controller ++ : call postMessage(conversationId, requestBody)
+Controller -> Request ++ : call MessageRequest(requestData)
+Request -> Request ++ : MessageRequest()
+deactivate Request
+' ReturnData: request: MessageRequest
+Request --> Controller -- : return request: MessageRequest
+Controller -> Service ++ : call run(studentId, conversationId, request)
+Service -> ScopeService ++ : call loadAuthorizedSnapshot(studentId, conversationId)
+' note right of ScopeService
+' Check conversation ownership and selected READY PDF versions.
+' Entity constructors package the authorized rows; no per-row helper calls are expanded.
+' end note
+ScopeService -> StudentRecord ++ : call Student(studentData)
+StudentRecord -> StudentRecord ++ : Student()
+deactivate StudentRecord
+' ReturnData: studentRecord: Student
+StudentRecord --> ScopeService -- : return studentRecord: Student
+ScopeService -> Conversation ++ : call ChatConversation(conversationData)
+Conversation -> Conversation ++ : ChatConversation()
+deactivate Conversation
+' ReturnData: conversation: ChatConversation
+Conversation --> ScopeService -- : return conversation: ChatConversation
 loop Each selected personal PDF
-ScopeService -> Document ++ : PersonalDocument(documentData)
-Document --> ScopeService -- : document: PersonalDocument
-ScopeService -> ConversationSource ++ : ConversationDocument(sourceData)
-ConversationSource --> ScopeService -- : conversationSource: ConversationDocument
+ScopeService -> Document ++ : call PersonalDocument(documentData)
+Document -> Document ++ : PersonalDocument()
+deactivate Document
+' ReturnData: document: PersonalDocument
+Document --> ScopeService -- : return document: PersonalDocument
+ScopeService -> ConversationSource ++ : call ConversationDocument(sourceData)
+ConversationSource -> ConversationSource ++ : ConversationDocument()
+deactivate ConversationSource
+' ReturnData: conversationSource: ConversationDocument
+ConversationSource --> ScopeService -- : return conversationSource: ConversationDocument
 end
-ScopeService --> Service -- : AuthorizedScope or access error
+' ReturnData: scope: AuthorizedScope or accessError
+ScopeService --> Service -- : return scope: AuthorizedScope or accessError
 alt Authorized scope
-Service -> AiClient ++ : runAssistant(InternalAssistantRequest)
-AiClient -> Agent ++ : run(request)
-note right of Agent
-Choose exactly one tool; unclear intent returns NEEDS_CLARIFICATION.
-Record safe AgentRun metadata internally.
+' internalRequest packages request.message, the authorized scope and allowed history.
+' askArgs, summaryArgs and quizArgs are tool argument objects, not class literals.
+Service -> AiClient ++ : call runAssistant(internalRequest)
+AiClient -> Agent ++ : call run(internalRequest)
+' note right of Agent
+' Choose exactly one tool; unclear intent returns NEEDS_CLARIFICATION.
+' Record safe AgentRun metadata internally.
+' end note
+Agent -> Model ++ : call createChatCompletion(intentRequest)
+' Execution: Model createChatCompletion(intentRequest)
+note right of Model
+<font size=18><b>28.</b> createChatCompletion(intentRequest)</font>
 end note
-Agent -> OpenRouter ++ : createChatCompletion(intentRequest)
-OpenRouter --> Agent -- : ChatCompletionResponse
-Agent -> Run ++ : AgentRun(runData)
-Run --> Agent -- : run: AgentRun
+autonumber 29
+' ReturnData: completion: ChatCompletionResponse
+Model --> Agent -- : return completion: ChatCompletionResponse
+Agent -> Run ++ : call AgentRun(runData)
+Run -> Run ++ : AgentRun()
+deactivate Run
+' ReturnData: run: AgentRun
+Run --> Agent -- : return run: AgentRun
 alt Ask PDF
-Agent -> AskTool ++ : execute(AskArgs, scope)
-AskTool -> Retriever ++ : search(scope, query)
-Retriever -> Index ++ : DocumentIndex(indexData)
-Index --> Retriever -- : index: DocumentIndex
-Retriever -> OpenRouter ++ : createEmbedding(embeddingRequest)
-OpenRouter --> Retriever -- : EmbeddingResponse
-note right of Retriever
-Use the query vector for authorized hybrid search and candidate selection.
+Agent -> AskTool ++ : call execute(askArgs, scope)
+AskTool -> Retriever ++ : call search(scope, query)
+Retriever -> Index ++ : call DocumentIndex(indexData)
+Index -> Index ++ : DocumentIndex()
+deactivate Index
+' ReturnData: index: DocumentIndex
+Index --> Retriever -- : return index: DocumentIndex
+Retriever -> Model ++ : call createEmbedding(embeddingRequest)
+' Execution: Model createEmbedding(embeddingRequest)
+note right of Model
+<font size=18><b>39.</b> createEmbedding(embeddingRequest)</font>
 end note
+autonumber 40
+' ReturnData: embeddingResult: EmbeddingResponse
+Model --> Retriever -- : return embeddingResult: EmbeddingResponse
+' note right of Retriever
+' Use the query vector for authorized hybrid search and candidate selection.
+' end note
 loop Each retrieved evidence row
-Retriever -> Chunk ++ : DocumentChunk(chunkData)
-Chunk --> Retriever -- : chunk: DocumentChunk
+Retriever -> Chunk ++ : call DocumentChunk(chunkData)
+Chunk -> Chunk ++ : DocumentChunk()
+deactivate Chunk
+' ReturnData: chunk: DocumentChunk
+Chunk --> Retriever -- : return chunk: DocumentChunk
 end
 opt Authorized candidate chunks available
-Retriever -> OpenRouter ++ : createChatCompletion(rerankRequest)
-OpenRouter --> Retriever -- : ChatCompletionResponse
-end
-Retriever --> AskTool -- : EvidenceSet
-note right of AskTool
-Generate an answer from evidence; skip generation if evidence is absent.
+Retriever -> Model ++ : call createChatCompletion(rerankRequest)
+' Execution: Model createChatCompletion(rerankRequest)
+note right of Model
+<font size=18><b>45.</b> createChatCompletion(rerankRequest)</font>
 end note
-opt Evidence available
-AskTool -> OpenRouter ++ : createChatCompletion(answerRequest)
-OpenRouter --> AskTool -- : ChatCompletionResponse
-AskTool -> Validator ++ : validate(result, evidence)
-Validator --> AskTool -- : ValidationResult
+autonumber 46
+' ReturnData: completion: ChatCompletionResponse
+Model --> Retriever -- : return completion: ChatCompletionResponse
 end
-AskTool --> Agent -- : AnswerResult or NO_EVIDENCE
+' ReturnData: evidence: EvidenceSet
+Retriever --> AskTool -- : return evidence: EvidenceSet
+' note right of AskTool
+' Generate an answer from evidence; skip generation if evidence is absent.
+' end note
+opt Evidence available
+AskTool -> Model ++ : call createChatCompletion(answerRequest)
+' Execution: Model createChatCompletion(answerRequest)
+note right of Model
+<font size=18><b>49.</b> createChatCompletion(answerRequest)</font>
+end note
+autonumber 50
+' ReturnData: completion: ChatCompletionResponse
+Model --> AskTool -- : return completion: ChatCompletionResponse
+AskTool -> Validator ++ : call validate(result, evidence)
+' ReturnData: validation: ValidationResult
+Validator --> AskTool -- : return validation: ValidationResult
+end
+' ReturnData: result: AnswerResult or NO_EVIDENCE
+AskTool --> Agent -- : return result: AnswerResult or NO_EVIDENCE
 else Summarize PDF
-Agent -> SummaryTool ++ : execute(SummaryArgs, scope)
-SummaryTool -> Retriever ++ : search(scope, query)
-Retriever --> SummaryTool -- : EvidenceSet
-note right of SummaryTool
-Load the complete authorized summary scope, then summarize it.
-A summary does not use a query-ranked subset.
-end note
+Agent -> SummaryTool ++ : call execute(summaryArgs, scope)
+SummaryTool -> Retriever ++ : call search(scope, query)
+' ReturnData: evidence: EvidenceSet
+Retriever --> SummaryTool -- : return evidence: EvidenceSet
+' note right of SummaryTool
+' Load the complete authorized summary scope, then summarize it.
+' A summary does not use a query-ranked subset.
+' end note
 opt Evidence available
-SummaryTool -> OpenRouter ++ : createChatCompletion(summaryRequest)
-OpenRouter --> SummaryTool -- : ChatCompletionResponse
-SummaryTool -> Validator ++ : validate(result, evidence)
-Validator --> SummaryTool -- : ValidationResult
+SummaryTool -> Model ++ : call createChatCompletion(summaryRequest)
+' Execution: Model createChatCompletion(summaryRequest)
+note right of Model
+<font size=18><b>58.</b> createChatCompletion(summaryRequest)</font>
+end note
+autonumber 59
+' ReturnData: completion: ChatCompletionResponse
+Model --> SummaryTool -- : return completion: ChatCompletionResponse
+SummaryTool -> Validator ++ : call validate(result, evidence)
+' ReturnData: validation: ValidationResult
+Validator --> SummaryTool -- : return validation: ValidationResult
 end
-SummaryTool --> Agent -- : SummaryResult or NO_EVIDENCE
+' ReturnData: result: SummaryResult or NO_EVIDENCE
+SummaryTool --> Agent -- : return result: SummaryResult or NO_EVIDENCE
 else Generate PDF quiz
-Agent -> QuizTool ++ : execute(QuizArgs, scope)
-QuizTool -> Retriever ++ : search(scope, query)
-Retriever -> OpenRouter ++ : createEmbedding(embeddingRequest)
-OpenRouter --> Retriever -- : EmbeddingResponse
-note right of Retriever
-Hybrid search selects candidates only inside the authorized scope.
+Agent -> QuizTool ++ : call execute(quizArgs, scope)
+QuizTool -> Retriever ++ : call search(scope, query)
+Retriever -> Model ++ : call createEmbedding(embeddingRequest)
+' Execution: Model createEmbedding(embeddingRequest)
+note right of Model
+<font size=18><b>66.</b> createEmbedding(embeddingRequest)</font>
 end note
+autonumber 67
+' ReturnData: embeddingResult: EmbeddingResponse
+Model --> Retriever -- : return embeddingResult: EmbeddingResponse
+' note right of Retriever
+' Hybrid search selects candidates only inside the authorized scope.
+' end note
 opt Authorized candidate chunks available
-Retriever -> OpenRouter ++ : createChatCompletion(rerankRequest)
-OpenRouter --> Retriever -- : ChatCompletionResponse
-end
-Retriever --> QuizTool -- : EvidenceSet
-note right of QuizTool
-Generate 4-option MCQ_SINGLE with one correct answer and citations.
-Package a QuizDraft only after validation; never accept it automatically.
+Retriever -> Model ++ : call createChatCompletion(rerankRequest)
+' Execution: Model createChatCompletion(rerankRequest)
+note right of Model
+<font size=18><b>69.</b> createChatCompletion(rerankRequest)</font>
 end note
+autonumber 70
+' ReturnData: completion: ChatCompletionResponse
+Model --> Retriever -- : return completion: ChatCompletionResponse
+end
+' ReturnData: evidence: EvidenceSet
+Retriever --> QuizTool -- : return evidence: EvidenceSet
+' note right of QuizTool
+' Generate 4-option MCQ_SINGLE with one correct answer and citations.
+' Package a QuizDraft only after validation; never accept it automatically.
+' end note
 opt Evidence available
-QuizTool -> OpenRouter ++ : createChatCompletion(quizRequest)
-OpenRouter --> QuizTool -- : ChatCompletionResponse
-QuizTool -> Validator ++ : validate(result, evidence)
-Validator --> QuizTool -- : ValidationResult
-opt Valid grounded Quiz data
-QuizTool -> DraftDAO ++ : createDraft(generatedData)
-DraftDAO -> Draft ++ : QuizDraft(generatedData)
-Draft --> DraftDAO -- : draft: QuizDraft
-DraftDAO --> QuizTool -- : draft: QuizDraft
-end
-end
-QuizTool --> Agent -- : QuizDraft or NO_EVIDENCE
-else Intent unclear
-note right of Agent
-No PDF tool is executed; prepare a clarification question.
+QuizTool -> Model ++ : call createChatCompletion(quizRequest)
+' Execution: Model createChatCompletion(quizRequest)
+note right of Model
+<font size=18><b>73.</b> createChatCompletion(quizRequest)</font>
 end note
+autonumber 74
+' ReturnData: completion: ChatCompletionResponse
+Model --> QuizTool -- : return completion: ChatCompletionResponse
+QuizTool -> Validator ++ : call validate(result, evidence)
+' ReturnData: validation: ValidationResult
+Validator --> QuizTool -- : return validation: ValidationResult
+opt Valid grounded Quiz data
+QuizTool -> DraftDAO ++ : call createDraft(generatedData)
+DraftDAO -> Draft ++ : call QuizDraft(generatedData)
+Draft -> Draft ++ : QuizDraft()
+deactivate Draft
+' ReturnData: draft: QuizDraft
+Draft --> DraftDAO -- : return draft: QuizDraft
+' ReturnData: draft: QuizDraft
+DraftDAO --> QuizTool -- : return draft: QuizDraft
 end
-Agent -> ResponseDAO ++ : createResponse(responseData)
+end
+' ReturnData: draft: QuizDraft or NO_EVIDENCE
+QuizTool --> Agent -- : return draft: QuizDraft or NO_EVIDENCE
+else Intent unclear
+' note right of Agent
+' No PDF tool is executed; prepare a clarification question.
+' end note
+end
+Agent -> ResponseDAO ++ : call createResponse(responseData)
 loop Each validated page citation
-ResponseDAO -> Citation ++ : PageCitation(citationData)
-Citation --> ResponseDAO -- : citation: PageCitation
+ResponseDAO -> Citation ++ : call PageCitation(citationData)
+Citation -> Citation ++ : PageCitation()
+deactivate Citation
+' ReturnData: citation: PageCitation
+Citation --> ResponseDAO -- : return citation: PageCitation
 end
-ResponseDAO -> Response ++ : AssistantResponse(responseData)
-Response --> ResponseDAO -- : response: AssistantResponse
-ResponseDAO --> Agent -- : response: AssistantResponse
-Agent --> AiClient -- : AssistantResponse
-AiClient --> Service -- : AssistantResponse
-Service -> ScopeService ++ : validateResult(scope, response)
-ScopeService --> Service -- : void or access/citation error
+ResponseDAO -> Response ++ : call AssistantResponse(responseData)
+Response -> Response ++ : AssistantResponse()
+deactivate Response
+' ReturnData: response: AssistantResponse
+Response --> ResponseDAO -- : return response: AssistantResponse
+' ReturnData: response: AssistantResponse
+ResponseDAO --> Agent -- : return response: AssistantResponse
+' ReturnData: response: AssistantResponse
+Agent --> AiClient -- : return response: AssistantResponse
+' ReturnData: response: AssistantResponse
+AiClient --> Service -- : return response: AssistantResponse
+Service -> ScopeService ++ : call validateResult(scope, response)
+' ReturnData: void or accessOrCitationError
+ScopeService --> Service -- : return void or accessOrCitationError
 opt Result passes current authorization and citation checks
 opt Valid result contains a QuizDraft
-Service -> QuizStore ++ : saveDraft(studentId, scope, response.quizDraft)
-QuizStore -> SavedQuiz ++ : Quiz(quizData)
-SavedQuiz --> QuizStore -- : savedQuiz: Quiz
-QuizStore --> Service -- : quiz: Quiz
+Service -> QuizStore ++ : call saveDraft(studentId, scope, response.quizDraft)
+QuizStore -> SavedQuiz ++ : call Quiz(quizData)
+SavedQuiz -> SavedQuiz ++ : Quiz()
+deactivate SavedQuiz
+' ReturnData: savedQuiz: Quiz
+SavedQuiz --> QuizStore -- : return savedQuiz: Quiz
+' ReturnData: quiz: Quiz
+QuizStore --> Service -- : return quiz: Quiz
 end
-Service -> Message ++ : ChatMessage(messageData)
-Message --> Service -- : message: ChatMessage
+Service -> Message ++ : call ChatMessage(messageData)
+Message -> Message ++ : ChatMessage()
+deactivate Message
+' ReturnData: message: ChatMessage
+Message --> Service -- : return message: ChatMessage
 end
-note right of Service
-Save valid messages and link any saved REVIEW_REQUIRED quiz.
-On access/citation errors, save no protected result and return the error.
-end note
+' note right of Service
+' Save valid messages and link any saved REVIEW_REQUIRED quiz.
+' On access/citation errors, save no protected result and return the error.
+' end note
 else Access denied
-note right of Service
-Do not call AI or save generated content.
-end note
+' note right of Service
+' Do not call AI or save generated content.
+' end note
 end
-Service --> Controller -- : AssistantResponse or contract error
-Controller --> AssistantPanel -- : AssistantResponse or contract error
+' ReturnData: response: AssistantResponse or contractError
+Service --> Controller -- : return response: AssistantResponse or contractError
+' ReturnData: response: AssistantResponse or contractError
+Controller --> AssistantPanel -- : return response: AssistantResponse or contractError
 AssistantPanel ->> Student : display result or clarification
 opt Student opens a citation
 Student ->> AssistantPanel : openCitation(citation)
-AssistantPanel -> CitationPanel ++ : open(citation)
-CitationPanel --> AssistantPanel -- : void
+AssistantPanel -> CitationPanel ++ : call open(citation)
+' ReturnData: void
+CitationPanel --> AssistantPanel -- : return void
 end
 opt Valid QuizDraft available
-AssistantPanel -> QuizReview ++ : showDraft(response.quizDraft)
-QuizReview --> AssistantPanel -- : void
+AssistantPanel -> QuizReview ++ : call showDraft(response.quizDraft)
+' ReturnData: void
+QuizReview --> AssistantPanel -- : return void
 end
 deactivate AssistantPanel
 deactivate Student
-note right of Retriever
-OpenRouter calls for embedding and reranking are explicit above.
-Index loading and hybrid database search remain grouped in search().
-All steps retain the authorized document/version/page scope.
-end note
-note right of OpenRouter
-createEmbedding: POST /embeddings.
-createChatCompletion: POST /chat/completions.
-Intent, rerank, answer, summary and Quiz use structured chat requests.
-Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
-Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
-end note
+' note right of Retriever
+' OpenRouter calls for embedding and reranking are explicit above.
+' Index loading and hybrid database search remain grouped in search().
+' All steps retain the authorized document/version/page scope.
+' end note
+' note right of Model
+' createEmbedding: POST /embeddings.
+' createChatCompletion: POST /chat/completions.
+' Intent, rerank, answer, summary and Quiz use structured chat requests.
+' Only Python sends provider credentials; Frontend and Java do not call OpenRouter.
+' Provider failure is an API error, not NO_EVIDENCE or a fabricated answer.
+' end note
 @enduml
