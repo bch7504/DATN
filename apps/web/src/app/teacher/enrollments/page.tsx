@@ -65,12 +65,16 @@ export default function TeacherEnrollmentsPage(): React.JSX.Element {
   };
 
   const handleReject = async (enrollmentId: string) => {
-    const reason = prompt("Nhập lý do từ chối (tùy chọn):", "Không thuộc danh sách lớp");
+    const reason = prompt("Nhập lý do từ chối ghi danh:");
     if (reason === null) return;
+    if (!reason.trim()) {
+      alert("Vui lòng nhập lý do từ chối.");
+      return;
+    }
 
     setProcessingId(enrollmentId);
     try {
-      await teacherApi.rejectEnrollment(enrollmentId, reason);
+      await teacherApi.rejectEnrollment(enrollmentId, reason.trim());
       await loadData();
     } catch (err: unknown) {
       alert("Lỗi khi từ chối: " + (err instanceof Error ? err.message : ""));

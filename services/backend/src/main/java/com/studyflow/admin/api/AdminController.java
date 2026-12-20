@@ -143,6 +143,12 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Args: Admin, LOCKED/ARCHIVED Offering UUID and trace. Output: 200 ACTIVE Offering; join stays disabled.
+     * Errors: 404 COURSE_NOT_FOUND, 409 COURSE_ALREADY_ACTIVE. */
+    @PostMapping("/course-offerings/{id}/reopen")
+    public AdminModels.Offering reopen(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+            HttpServletRequest request) { return service.reopenOffering(actor(jwt), id, trace(request)); }
+
     /** Args: optional status and bounded page/size. Output: 200 feedback page. Errors: 422. */
     @GetMapping("/feedback-reports")
     public AdminModels.Page<AdminModels.Feedback> feedback(@RequestParam(required = false) String status,

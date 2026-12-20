@@ -112,12 +112,13 @@ export default function StudentDashboardPage(): React.JSX.Element {
 
   /**
    * Args: form submit event.
-   * Input: positive Student-selected targets.
+   * Input: non-negative integer targets with at least one positive value.
    * Output: void; replaces displayed goal with Java's computed response.
    * Errors: keeps the modal open and shows the returned API message.
    */
   async function saveGoal(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (targetPages + targetQuiz + targetTasks === 0) return;
     setIsSavingGoal(true);
     setLoadError(null);
     try {
@@ -233,15 +234,15 @@ export default function StudentDashboardPage(): React.JSX.Element {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby="goal-dialog-title">
           <form onSubmit={saveGoal} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <h2 id="goal-dialog-title" className="text-lg font-extrabold text-slate-900">Cấu hình mục tiêu ngày</h2>
-            <p className="mt-1 text-xs text-slate-500">Bạn đặt mục tiêu; hệ thống tính kết quả từ hoạt động học thực tế.</p>
+            <p className="mt-1 text-xs text-slate-500">Đặt ít nhất một chỉ tiêu lớn hơn 0. Tối đa 100 trang, 200 câu và 50 nhiệm vụ.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
-              <GoalInput label="Trang PDF" value={targetPages} onChange={setTargetPages} />
-              <GoalInput label="Câu trắc nghiệm" value={targetQuiz} onChange={setTargetQuiz} />
-              <GoalInput label="Nhiệm vụ" value={targetTasks} onChange={setTargetTasks} />
+              <GoalInput label="Trang PDF" max={100} value={targetPages} onChange={setTargetPages} />
+              <GoalInput label="Câu trắc nghiệm" max={200} value={targetQuiz} onChange={setTargetQuiz} />
+              <GoalInput label="Nhiệm vụ" max={50} value={targetTasks} onChange={setTargetTasks} />
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setIsGoalModalOpen(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">Hủy</button>
-              <button type="submit" disabled={isSavingGoal} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{isSavingGoal ? "Đang lưu..." : "Lưu mục tiêu"}</button>
+              <button type="submit" disabled={isSavingGoal || targetPages + targetQuiz + targetTasks === 0} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{isSavingGoal ? "Đang lưu..." : "Lưu mục tiêu"}</button>
             </div>
           </form>
         </div>
@@ -275,12 +276,13 @@ function GoalLine({ label, actual, target, percentage }: GoalLineProps): React.J
 }
 
 interface GoalInputProps {
+  max: number;
   label: string;
   value: number;
   onChange: (value: number) => void;
 }
 
-/** Args: goal label/value/change handler. Input: positive integer field. Output: controlled input. Errors: browser validation rejects values below one. */
-function GoalInput({ label, value, onChange }: GoalInputProps): React.JSX.Element {
-  return <label className="text-xs font-bold text-slate-700">{label}<input required type="number" min={1} value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal outline-none focus:border-red-500" /></label>;
+/** Args: goal label/value/change handler. Input: bounded non-negative integer field. Output: controlled input. Errors: browser validation enforces the limits of each metric. */
+function GoalInput({ label, value, max, onChange }: GoalInputProps): React.JSX.Element {
+  return <label className="text-xs font-bold text-slate-700">{label}<input required type="number" min={0} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal outline-none focus:border-red-500" /></label>;
 }

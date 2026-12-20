@@ -113,20 +113,20 @@ public class QuizAttemptService {
                     .map(e -> e.getStatus() == EnrollmentStatus.APPROVED)
                     .orElse(false);
             if (!approved && !quiz.getCreatedBy().equals(studentId)) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Bn khA'ng cA3 quy?n lAm quiz nAy");
+                throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Bạn không có quyền làm quiz này.");
             }
         } else if (!quiz.getCreatedBy().equals(studentId)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz cA nhAn khA'ng thuTc v? bn");
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz cá nhân không thuộc về bạn.");
         }
         requirePersonalQuizOwner(quiz, studentId);
 
         if (!quiz.canAttempt()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "QUIZ_NOT_READY", "Quiz cha s_n sAng ` lAm bAi");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "QUIZ_NOT_READY", "Quiz chưa sẵn sàng để làm bài.");
         }
 
         List<QuizQuestion> questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(quizId);
         if (questions.isEmpty()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_QUIZ", "Quiz khA'ng cA3 cAu h?i");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EMPTY_QUIZ", "Quiz không có câu hỏi.");
         }
 
         Instant now = Instant.now(clock);
@@ -186,10 +186,10 @@ public class QuizAttemptService {
     /** Args: typed command and trusted assignment flag. Output: score and completion event. Errors: owner/kind/state checks before writes. */
     private SubmitQuizAttemptResult submitAttempt(SubmitQuizAttemptCommand command, boolean assignmentContext) {
         QuizAttempt attempt = quizAttemptRepository.findById(command.attemptId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ATTEMPT_NOT_FOUND", "KhA'ng tAm thy lt lAm bAi"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ATTEMPT_NOT_FOUND", "Không tìm thấy lượt làm bài."));
 
         if (!attempt.getStudentId().equals(command.studentId())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ATTEMPT", "Lt lAm bAi khA'ng thuTc v? bn");
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_ATTEMPT", "Lượt làm bài không thuộc về bạn.");
         }
         Quiz quiz = requireQuiz(attempt.getQuizId());
         requirePersonalQuizOwner(quiz, command.studentId());
@@ -203,7 +203,7 @@ public class QuizAttemptService {
         }
 
         if (attempt.getStatus() != QuizAttemptStatus.IN_PROGRESS) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ATTEMPT_ALREADY_SUBMITTED", "BAi quiz `A `c nTp tr>c `A3");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ATTEMPT_ALREADY_SUBMITTED", "Bài quiz đã được nộp trước đó.");
         }
 
         List<QuizQuestion> questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(attempt.getQuizId());

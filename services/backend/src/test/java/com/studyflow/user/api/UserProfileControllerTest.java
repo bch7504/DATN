@@ -26,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -51,6 +52,9 @@ import org.springframework.web.bind.annotation.RestController;
         "studyflow.auth.mail-from=no-reply@ptit.edu.vn"
 })
 class UserProfileControllerTest {
+
+    @MockBean
+    private JdbcTemplate jdbcTemplate;
 
     private static final UUID USER_ID = UUID.fromString("4a754e8d-70ae-4ba9-af24-85d4e5506e65");
 

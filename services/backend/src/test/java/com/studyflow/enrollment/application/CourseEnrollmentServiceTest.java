@@ -3,6 +3,7 @@ package com.studyflow.enrollment.application;
 import com.studyflow.common.exception.ConflictException;
 import com.studyflow.common.exception.ForbiddenException;
 import com.studyflow.common.exception.ResourceNotFoundException;
+import com.studyflow.common.exception.ValidationException;
 import com.studyflow.common.util.JoinCodeUtils;
 import com.studyflow.courseoffering.domain.CourseOffering;
 import com.studyflow.courseoffering.domain.CourseOfferingRepository;
@@ -15,6 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -228,5 +232,54 @@ class CourseEnrollmentServiceTest {
         assertEquals(EnrollmentStatus.APPROVED, enr1.getStatus());
         assertEquals(EnrollmentStatus.APPROVED, enr2.getStatus());
         verify(enrollmentRepository, times(1)).saveAll(any());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void invalidCodeDoesNotQueryOrNotify(String code) {
+        assertThrows(ValidationException.class, () -> enrollmentService.joinByCode(STUDENT_ID, code));
+        verifyNoInteractions(offeringRepository, enrollmentRepository, notifications);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LOCKED", "ARCHIVED"})
+    void inactiveClassRejectsRequestsBeforeWriting(String status) {
+        if (status.equals("LOCKED")) mockOffering.lock();
+        else mockOffering.archive();
+        when(offeringRepository.findByJoinCodeHash(codeHash)).thenReturn(Optional.of(mockOffering));
+        assertThrows(ConflictException.class, () -> enrollmentService.joinByCode(STUDENT_ID, rawCode));
+        verifyNoInteractions(enrollmentRepository, notifications);
+    }
+
+    @Test
+    void pendingRetryWithSpacesAndLowercaseDoesNotSendAnotherNotice() {
+        var pending = new CourseEnrollment(ENROLLMENT_ID, OFFERING_ID, STUDENT_ID);
+        when(offeringRepository.findByJoinCodeHash(codeHash)).thenReturn(Optional.of(mockOffering));
+        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(OFFERING_ID, STUDENT_ID))
+                .thenReturn(Optional.of(pending));
+        assertSame(pending, enrollmentService.joinByCode(STUDENT_ID, "  int1340-abcd12  "));
+        verify(enrollmentRepository, never()).save(any());
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void removedStudentReappliesWithoutRestoringOldApproval() {
+        var removed = new CourseEnrollment(ENROLLMENT_ID, OFFERING_ID, STUDENT_ID);
+        removed.approve(TEACHER_ID);
+        removed.remove(TEACHER_ID, "Removed");
+        when(offeringRepository.findByJoinCodeHash(codeHash)).thenReturn(Optional.of(mockOffering));
+        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(OFFERING_ID, STUDENT_ID))
+                .thenReturn(Optional.of(removed));
+        when(enrollmentRepository.save(removed)).thenReturn(removed);
+        var result = enrollmentService.joinByCode(STUDENT_ID, rawCode);
+        assertEquals(ENROLLMENT_ID, result.getId());
+        assertEquals(EnrollmentStatus.PENDING, result.getStatus());
+        assertNull(result.getDecidedAt());
+        assertNull(result.getRemovedAt());
+        assertNull(result.getDecidedBy());
+        assertNull(result.getDecisionNote());
+        verify(notifications).createTeacherEnrollmentRequestedIfAbsent(
+                TEACHER_ID, ENROLLMENT_ID, mockOffering.getName(), result.getRequestedAt());
     }
 }

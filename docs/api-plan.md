@@ -424,6 +424,9 @@ Web nhập/hiển thị lịch theo `timeZone` IANA của tài khoản, không d
 - `GET /api/v1/review/course-offerings`: danh sách Course Offering được phép cùng `quizCount`, `averageScore`, `latestAttemptAt`.
 - `GET /api/v1/review/course-offerings/{id}`: overview, Quiz READY/history, attempt history và review items từ câu sai.
 - `GET /api/v1/review/personal-quizzes`: Quiz có `courseOfferingId=null` của current Student.
+- `GET /api/v1/review/attempts?courseOfferingId={id}` (bỏ tham số = Quiz cá nhân): lịch sử lượt làm **đã chấm** của current Student, mới nhất trước; mỗi phần tử `{attemptId,quizId,quizTitle,teacherQuiz,attemptNumber,score(0–100),correctAnswersCount,totalQuestionsCount,submittedAt}`. Với lớp, gồm Quiz tự luyện đã lưu vào lớp và Quiz giảng viên đã làm qua bài tập. Lỗi `403 FORBIDDEN_OFFERING` khi enrollment chưa `APPROVED`. Read-only.
+- `GET /api/v1/review/attempts/{attemptId}`: xem lại một lượt đã chấm, cùng shape với kết quả submit (đáp án đã chọn, đáp án đúng, giải thích, citation `documentId+pageNumber+excerpt`, ảnh câu hỏi). Lỗi `404 ATTEMPT_NOT_FOUND`, `403 FORBIDDEN_ATTEMPT|FORBIDDEN_QUIZ`, `422 ATTEMPT_NOT_SCORED`. Read-only.
+- "Nội dung cần ôn lại" và tổng quan `GET /review/course-offerings` tính cả câu sai/lượt làm của Quiz giảng viên làm qua bài tập (Quiz giảng viên vẫn chỉ bắt đầu được từ bài tập).
 - Review item có `{questionId,wrongCount,contentLabel,sources:[{documentId,documentName,location}]}`; chỉ tổng hợp từ answer sai và question source, không gọi AI suy đoán Topic Mastery.
 - Start attempt luôn tạo record mới; submit không overwrite attempt `COMPLETED` và trả chuỗi kết quả để UI so sánh.
 
@@ -610,6 +613,7 @@ Mọi route dưới `/api/v1/admin/**` yêu cầu JWT role `ADMIN`, trả `401 U
 | POST | `/api/v1/admin/course-offerings/{id}/lock` | `200` Offering; `ACTIVE → LOCKED`, tắt mã tham gia | `404 COURSE_NOT_FOUND`, `409 COURSE_NOT_ACTIVE` |
 | POST | `/api/v1/admin/course-offerings/{id}/archive` | `200` Offering; `ACTIVE → ARCHIVED`, tắt mã tham gia | `404 COURSE_NOT_FOUND`, `409 COURSE_NOT_ACTIVE` |
 | DELETE | `/api/v1/admin/course-offerings/{id}` | `204`; xóa mềm mọi trạng thái, lặp an toàn; ẩn lớp và giữ lịch sử | `401/403`, `404 COURSE_NOT_FOUND` |
+| POST | `/api/v1/admin/course-offerings/{id}/reopen` | `200` Offering; `LOCKED|ARCHIVED → ACTIVE`, xóa `lockedAt/archivedAt`, **mã mời vẫn tắt** để giảng viên tự bật; ghi audit `COURSE_REOPENED` | `404 COURSE_NOT_FOUND`, `409 COURSE_ALREADY_ACTIVE`, `409 COURSE_DELETED` (lớp đã xóa mềm) |
 | GET | `/api/v1/admin/feedback-reports?status=&page=&size=` | `200` page `{id,reporterId,type,title,content,status,resolution,createdAt,updatedAt}` | `422 INVALID_FILTER` |
 | PATCH | `/api/v1/admin/feedback-reports/{id}` | `{status:"OPEN"|"RESOLVED",resolution?}`; `200` report | `404 FEEDBACK_NOT_FOUND`, `422 INVALID_FEEDBACK_UPDATE` |
 | GET | `/api/v1/admin/system-logs?page=&size=` | `200` page `{id,actorId,action,targetType,targetId,status,traceId,createdAt}`; không trả token/prompt/nội dung tài liệu | — |

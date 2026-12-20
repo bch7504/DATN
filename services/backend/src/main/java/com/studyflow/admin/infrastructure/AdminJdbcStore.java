@@ -255,6 +255,16 @@ public class AdminJdbcStore {
         return count("SELECT count(*) FROM app.course_offerings WHERE id=?",id)>0;
     }
 
+    /** Args: Offering UUID and time. Output: changed row count, zero unless LOCKED or ARCHIVED and not soft-deleted.
+     * Errors: database failures. Side effect: ACTIVE again, clears lock/archive timestamps; join code stays disabled. */
+    public int reopenOffering(UUID id, Instant now) {
+        return jdbc.update("""
+                UPDATE app.course_offerings SET status='ACTIVE', join_enabled=FALSE,
+                    locked_at=NULL, archived_at=NULL, updated_at=?
+                WHERE id=? AND status IN ('LOCKED','ARCHIVED') AND deleted_at IS NULL
+                """, Timestamp.from(now), id);
+    }
+
     /** Args: authenticated reporter, validated report and time. Output: void; saves OPEN report. Errors: database failures. */
     public void insertFeedback(AdminModels.Feedback report, Instant now) {
         jdbc.update("""

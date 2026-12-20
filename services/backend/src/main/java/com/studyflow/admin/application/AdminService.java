@@ -214,6 +214,24 @@ public class AdminService {
         }
     }
 
+    /** Args: Admin, LOCKED or ARCHIVED Offering UUID and trace. Output: ACTIVE Offering with join code still
+     * disabled (the Teacher re-enables it). Errors: 404 COURSE_NOT_FOUND, 409 COURSE_ALREADY_ACTIVE,
+     * 409 COURSE_DELETED when a database rule keeps the class closed (e.g. soft-deleted classes). Side effect: audit. */
+    public AdminModels.Offering reopenOffering(UUID actor, UUID id, String traceId) {
+        store.offering(id).orElseThrow(() -> missing("COURSE_NOT_FOUND", "Không tìm thấy lớp học phần."));
+        int changed;
+        try {
+            changed = store.reopenOffering(id, clock.instant());
+        } catch (org.springframework.dao.DataIntegrityViolationException rejected) {
+            throw conflict("COURSE_DELETED", "Lớp học phần đã bị xóa nên không thể mở lại.");
+        }
+        if (changed == 0) {
+            throw conflict("COURSE_ALREADY_ACTIVE", "Lớp học phần đang hoạt động, không cần mở lại.");
+        }
+        audit(actor, "COURSE_REOPENED", "COURSE_OFFERING", id, traceId);
+        return offering(id);
+    }
+
     /** Args: authenticated Student/Teacher, validated report. Output: new OPEN report; side effect insert.
      * Errors: 422 INVALID_FEEDBACK. No report content is written to audit. */
     public AdminModels.Feedback submitFeedback(UUID reporter, AdminModels.FeedbackInput input) {

@@ -41,6 +41,7 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
   const [isLoading, setIsLoading] = useState(true);
   const [joinCode, setJoinCode] = useState("");
   const [isJoining, setIsJoining] = useState(false);
+  const [joinSent, setJoinSent] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"APPROVED" | "PENDING" | "ARCHIVED">("APPROVED");
   const [collapsedSemesters, setCollapsedSemesters] = useState<Set<string>>(new Set());
@@ -181,13 +182,15 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!joinCode.trim()) return;
+    if (isJoining || !joinCode.trim()) return;
 
     setIsJoining(true);
+    setJoinSent(false);
     setJoinError(null);
 
     try {
       await studentApi.joinCourse(joinCode.trim());
+      setJoinSent(true);
       setJoinCode("");
       await loadData();
       setActiveTab("PENDING");
@@ -276,8 +279,14 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
             <input
               type="text"
               value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Nhập mã tham gia (VD: AI2026PTIT)"
+              aria-label="Mã mời tham gia lớp"
+              disabled={isJoining}
+              onChange={(e) => {
+                setJoinSent(false);
+                setJoinError(null);
+                setJoinCode(e.target.value.toUpperCase());
+              }}
+              placeholder="Nhập mã tham gia (VD: KTS-7K2M9P)"
               className="w-full pl-3 pr-3 py-2 text-xs font-mono font-bold tracking-wider uppercase border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-white"
             />
           </div>
@@ -297,6 +306,11 @@ function CourseOfferingsContent({ offeringId }: { offeringId?: string }): React.
         </form>}
       </div>
 
+      {joinSent && !selectedOfferingId && activeTab === "PENDING" && (
+        <p role="status" className="text-sm text-emerald-700">
+          Đã gửi yêu cầu tham gia. Vui lòng chờ giảng viên duyệt.
+        </p>
+      )}
       {joinError && (
         <ErrorAlert message={joinError} onRetry={() => setJoinError(null)} />
       )}

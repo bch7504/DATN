@@ -2,6 +2,7 @@ package com.studyflow.review.presentation;
 
 import com.studyflow.common.exception.ApiException;
 import com.studyflow.review.application.QuizAttemptService;
+import com.studyflow.review.application.QuizAttemptHistoryItemDTO;
 import com.studyflow.review.application.QuizReviewService;
 import com.studyflow.review.application.QuizSummaryDTO;
 import com.studyflow.review.application.StartQuizAttemptResult;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -122,5 +124,32 @@ public class StudentQuizReviewController {
         UUID studentId = userId(jwt);
         List<CourseOfferingReviewSummaryDTO> summaries = quizReviewService.getEnrolledCourseOfferingsReview(studentId);
         return ResponseEntity.ok(summaries);
+    }
+
+    /**
+     * Args: Student JWT; optional courseOfferingId (omitted = personal Quizzes).
+     * Output: 200 scored attempts newest first ({attemptId, quizId, quizTitle, teacherQuiz, attemptNumber,
+     * score 0-100, correctAnswersCount, totalQuestionsCount, submittedAt}).
+     * Errors: 403 FORBIDDEN_OFFERING when the enrollment is not APPROVED.
+     */
+    @GetMapping("/attempts")
+    public ResponseEntity<List<QuizAttemptHistoryItemDTO>> getAttemptHistory(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(name = "courseOfferingId", required = false) UUID courseOfferingId
+    ) {
+        return ResponseEntity.ok(quizReviewService.getAttemptHistory(courseOfferingId, userId(jwt)));
+    }
+
+    /**
+     * Args: Student JWT and attempt UUID. Output: 200 the stored scored result with per-question answers,
+     * explanations and citations (same shape as submit). Errors: 404 ATTEMPT_NOT_FOUND, 403 FORBIDDEN_ATTEMPT
+     * or FORBIDDEN_QUIZ, 422 ATTEMPT_NOT_SCORED. Read-only.
+     */
+    @GetMapping("/attempts/{id}")
+    public ResponseEntity<SubmitQuizAttemptResult> getScoredAttempt(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") UUID attemptId
+    ) {
+        return ResponseEntity.ok(quizAttemptService.getScoredAttempt(attemptId, userId(jwt)));
     }
 }

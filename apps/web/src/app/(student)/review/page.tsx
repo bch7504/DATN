@@ -147,7 +147,7 @@ export default function StudentReviewLevel1Page(): React.ReactElement {
                     ) : (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-semibold flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Đã vững kiến thức</span>
+                        <span>Đã có bài kiểm tra</span>
                       </span>
                     )}
                   </div>
@@ -182,7 +182,7 @@ export default function StudentReviewLevel1Page(): React.ReactElement {
                         Điểm trung bình
                       </div>
                       <div className="text-sm font-extrabold text-slate-800 mt-0.5">
-                        {summary.averageScore === null ? "Chưa có dữ liệu" : `${summary.averageScore.toFixed(1)}/10`}
+                        {summary.averageScore === null ? "Chưa có dữ liệu" : `${summary.averageScore.toFixed(1)}/100`}
                       </div>
                     </div>
                   </div>
@@ -193,7 +193,7 @@ export default function StudentReviewLevel1Page(): React.ReactElement {
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                   {hasQuizData ? (
                     <span className="text-xs text-slate-400">
-                      {summary.totalAttempts ?? 0} lượt làm · {summary.reviewItemsCount ?? 0} câu cần ôn
+                      {summary.latestAttemptAt ? `Làm gần nhất ${new Date(summary.latestAttemptAt).toLocaleDateString("vi-VN")}` : "Chưa làm bài nào"}
                     </span>
                   ) : (
                     <span className="text-xs text-slate-400">Tính năng Quiz chưa khả dụng</span>

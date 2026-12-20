@@ -285,8 +285,8 @@ export default function ReviewWorkspace({ courseId, section = "QUIZZES" }: { cou
                         <tr>
                           <th className="py-3 px-4">Lần làm</th>
                           <th className="py-3 px-4">Tên bài Quiz</th>
-                          <th className="py-3 px-4">Điểm số</th>
-                          <th className="py-3 px-4">Tỷ lệ</th>
+                          <th className="py-3 px-4">Số câu đúng</th>
+                          <th className="py-3 px-4">Điểm (thang 100)</th>
                           <th className="py-3 px-4">Thời gian hoàn thành</th>
                         </tr>
                       </thead>
@@ -314,7 +314,7 @@ export default function ReviewWorkspace({ courseId, section = "QUIZZES" }: { cou
                                     : "bg-red-100 text-red-800"
                                 }`}
                               >
-                                {att.percentage}%
+                                {att.percentage}/100
                               </span>
                             </td>
                             <td className="py-3 px-4 text-slate-400">

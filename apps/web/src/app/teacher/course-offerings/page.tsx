@@ -216,6 +216,7 @@ export default function TeacherCourseOfferingsPage(): React.JSX.Element {
                   </span>
                   <button
                     type="button"
+                    disabled={offering.status !== "ACTIVE"}
                     onClick={() =>
                       handleToggleJoin(offering.id, offering.joinCodeEnabled)
                     }
@@ -241,13 +242,14 @@ export default function TeacherCourseOfferingsPage(): React.JSX.Element {
                         if (offering.joinCode) {
                           handleCopyCode(offering.joinCode);
                         } else {
-                          alert("Mã tham gia đầy đủ đã được ẩn vì bảo mật. Vui lòng bấm vào nút Sinh lại mã bên cạnh (biểu tượng xoay vòng) để nhận mã mới.");
+                          void handleRegenerateCode(offering);
                         }
                       }}
                       className="pointer-events-auto px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-1 shadow-sm transition"
-                      title={offering.joinCode ? "Sao chép mã" : "Mã đã ẩn, bấm sinh lại để lấy mã mới"}
+                      disabled={offering.status !== "ACTIVE"}
+                      title={offering.joinCode ? "Sao chép mã" : "Tạo mã mới và vô hiệu hóa mã cũ"}
                     >
-                      {copiedCode === offering.joinCode ? (
+                      {offering.joinCode && copiedCode === offering.joinCode ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
                           <span className="text-emerald-700">Đã chép</span>
@@ -255,18 +257,19 @@ export default function TeacherCourseOfferingsPage(): React.JSX.Element {
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Sao chép</span>
+                          <span>{offering.joinCode ? "Sao chép" : "Lấy mã mới"}</span>
                         </>
                       )}
                     </button>
-                    <button
+                    {offering.joinCode && <button
                       type="button"
                       onClick={() => handleRegenerateCode(offering)}
                       className="pointer-events-auto p-2 rounded-lg bg-white border border-slate-200 text-slate-500 shadow-sm transition"
+                      disabled={offering.status !== "ACTIVE"}
                       title="Tạo lại mã tham gia mới"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>

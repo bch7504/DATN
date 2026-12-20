@@ -146,4 +146,56 @@ class AdminServiceTest {
         verify(store,never()).updateAiAccess(any(),org.mockito.ArgumentMatchers.anyBoolean(),any());
         verify(store,never()).audit(any(),any(),any(),any(),any(),any(),any());
     }
+
+    /** Args: none. Input: LOCKED/ARCHIVED class. Output: ACTIVE class and COURSE_REOPENED audit. */
+    @Test
+    void reopensLockedOrArchivedOfferingAndAudits() {
+        AdminModels.Offering offering = new AdminModels.Offering(TARGET, "KTS-01", "Kỹ thuật số", "KTS", "HK1",
+                ADMIN, "GV", "ACTIVE", 3, NOW);
+        when(store.offering(TARGET)).thenReturn(Optional.of(offering));
+        when(store.reopenOffering(TARGET, NOW)).thenReturn(1);
+
+        AdminModels.Offering result = service.reopenOffering(ADMIN, TARGET, "req_reopen");
+
+        assertThat(result.status()).isEqualTo("ACTIVE");
+        verify(store).reopenOffering(TARGET, NOW);
+        verify(store).audit(ADMIN, "COURSE_REOPENED", "COURSE_OFFERING", TARGET, "SUCCESS", "req_reopen", NOW);
+    }
+
+    /** Args: none. Input: class already ACTIVE (no row changed). Output: 409 COURSE_ALREADY_ACTIVE, no audit. */
+    @Test
+    void reopeningActiveOfferingIsConflictWithoutAudit() {
+        when(store.offering(TARGET)).thenReturn(Optional.of(new AdminModels.Offering(TARGET, "KTS-01", "Kỹ thuật số",
+                "KTS", "HK1", ADMIN, "GV", "ACTIVE", 0, NOW)));
+        when(store.reopenOffering(TARGET, NOW)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.reopenOffering(ADMIN, TARGET, "req_reopen"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code()).isEqualTo("COURSE_ALREADY_ACTIVE"));
+        verify(store, never()).audit(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    /** Args: none. Input: unknown class id. Output: 404 COURSE_NOT_FOUND before any update. */
+    @Test
+    void reopeningMissingOfferingIsNotFound() {
+        when(store.offering(TARGET)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.reopenOffering(ADMIN, TARGET, "req_reopen"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code()).isEqualTo("COURSE_NOT_FOUND"));
+        verify(store, never()).reopenOffering(any(), any());
+    }
+
+    /** Args: none. Input: database rejects reopening (soft-deleted class). Output: 409 COURSE_DELETED, no audit. */
+    @Test
+    void reopeningDeletedOfferingIsConflict() {
+        when(store.offering(TARGET)).thenReturn(Optional.of(new AdminModels.Offering(TARGET, "KTS-01", "Kỹ thuật số",
+                "KTS", "HK1", ADMIN, "GV", "LOCKED", 0, NOW)));
+        when(store.reopenOffering(TARGET, NOW)).thenThrow(new org.springframework.dao.DataIntegrityViolationException("deleted"));
+
+        assertThatThrownBy(() -> service.reopenOffering(ADMIN, TARGET, "req_reopen"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code()).isEqualTo("COURSE_DELETED"));
+        verify(store, never()).audit(any(), any(), any(), any(), any(), any(), any());
+    }
 }

@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Comparator;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 public final class GlobalExceptionHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /** Args: missing required query parameter and HTTP context. Input: rejected framework binding.
      * Output: 422 standard field error. Errors/side effects: none; no controller mutation executes. */
@@ -172,6 +175,8 @@ public final class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorEnvelope> handleUnexpected(Exception exception, HttpServletRequest request) {
+        // Log server-side only (with trace id) so 500s can be diagnosed; the client still gets the generic envelope.
+        LOG.error("Unhandled exception for {} {} [{}]", request.getMethod(), request.getRequestURI(), requestId(request), exception);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ErrorEnvelope(
                 "INTERNAL_ERROR",
                 "Hệ thống không thể xử lý yêu cầu",

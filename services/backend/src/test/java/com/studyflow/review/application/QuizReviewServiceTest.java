@@ -224,4 +224,75 @@ class QuizReviewServiceTest {
         verifyNoMoreInteractions(quizRepository, quizAttemptRepository);
         verifyNoInteractions(enrollmentRepository);
     }
+
+    private QuizAttempt scoredAttempt(UUID quizId, String submittedAt, int correct) {
+        Instant at = Instant.parse(submittedAt);
+        return new QuizAttempt(UUID.randomUUID(), quizId, STUDENT_ID, QuizAttemptStatus.SCORED,
+                BigDecimal.valueOf(correct * 20L).setScale(2), correct, 5, at, at, at, at);
+    }
+
+    private void approveEnrollment() {
+        CourseEnrollment enrollment = new CourseEnrollment(UUID.randomUUID(), OFFERING_ID, STUDENT_ID);
+        enrollment.approve(UUID.randomUUID());
+        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(OFFERING_ID, STUDENT_ID)).thenReturn(Optional.of(enrollment));
+    }
+
+    @Test
+    @DisplayName("getAttemptHistory numbers scored attempts per Quiz, skips in-progress and includes Teacher assignment Quizzes")
+    void attemptHistoryIncludesTeacherQuizAndSkipsInProgress() {
+        UUID teacherQuizId = UUID.fromString("66666666-6666-6666-6666-666666666666");
+        Quiz own = new Quiz(QUIZ_ID, STUDENT_ID, QuizCreatorRole.STUDENT, OFFERING_ID, "Tự luyện", null, null,
+                QuizGenerationType.PERSONAL_STUDENT, QuizStatus.READY, 5, null, Instant.now(fixedClock), Instant.now(fixedClock));
+        Quiz teacher = new Quiz(teacherQuizId, UUID.randomUUID(), QuizCreatorRole.TEACHER, OFFERING_ID, "Bài tập GV", null, null,
+                QuizGenerationType.PERSONAL_STUDENT, QuizStatus.PUBLISHED, 5, null, Instant.now(fixedClock), Instant.now(fixedClock));
+        QuizAttempt first = scoredAttempt(QUIZ_ID, "2026-10-20T08:00:00Z", 2);
+        QuizAttempt second = scoredAttempt(QUIZ_ID, "2026-10-21T08:00:00Z", 4);
+        QuizAttempt teacherAttempt = scoredAttempt(teacherQuizId, "2026-10-21T09:00:00Z", 1);
+        QuizAttempt inProgress = QuizAttempt.start(UUID.randomUUID(), QUIZ_ID, STUDENT_ID, 5, Instant.parse("2026-10-22T07:00:00Z"));
+        approveEnrollment();
+        when(quizRepository.findByCourseOfferingIdAndCreatedByAndCreatorRoleAndStatusOrderByCreatedAtDesc(
+                OFFERING_ID, STUDENT_ID, QuizCreatorRole.STUDENT, QuizStatus.READY)).thenReturn(List.of(own));
+        when(quizRepository.findByCourseOfferingIdAndStatusInOrderByCreatedAtDesc(eq(OFFERING_ID), any()))
+                .thenReturn(List.of(teacher));
+        when(quizAttemptRepository.findByQuizIdInAndStudentIdOrderByCreatedAtDesc(any(), eq(STUDENT_ID)))
+                .thenReturn(List.of(inProgress, teacherAttempt, second, first));
+
+        List<QuizAttemptHistoryItemDTO> history = service.getAttemptHistory(OFFERING_ID, STUDENT_ID);
+
+        assertThat(history).extracting(QuizAttemptHistoryItemDTO::attemptId)
+                .containsExactly(teacherAttempt.getId(), second.getId(), first.getId());
+        assertThat(history.get(0).teacherQuiz()).isTrue();
+        assertThat(history.get(0).attemptNumber()).isEqualTo(1);
+        assertThat(history.get(1).attemptNumber()).isEqualTo(2);
+        assertThat(history.get(1).score()).isEqualByComparingTo("80");
+        assertThat(history.get(2).attemptNumber()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("getAttemptHistory for a class requires an APPROVED enrollment")
+    void attemptHistoryRejectsUnapprovedStudent() {
+        when(enrollmentRepository.findByCourseOfferingIdAndStudentId(OFFERING_ID, STUDENT_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getAttemptHistory(OFFERING_ID, STUDENT_ID))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).code()).isEqualTo("FORBIDDEN_OFFERING"));
+    }
+
+    @Test
+    @DisplayName("getAttemptHistory without a class returns only personal Quiz attempts")
+    void personalAttemptHistory() {
+        Quiz personal = new Quiz(QUIZ_ID, STUDENT_ID, QuizCreatorRole.STUDENT, null, "Cá nhân", null, null,
+                QuizGenerationType.PERSONAL_STUDENT, QuizStatus.READY, 5, null, Instant.now(fixedClock), Instant.now(fixedClock));
+        QuizAttempt attempt = scoredAttempt(QUIZ_ID, "2026-10-20T08:00:00Z", 3);
+        when(quizRepository.findByCreatedByAndCourseOfferingIdIsNullOrderByCreatedAtDesc(STUDENT_ID)).thenReturn(List.of(personal));
+        when(quizAttemptRepository.findByQuizIdInAndStudentIdOrderByCreatedAtDesc(any(), eq(STUDENT_ID))).thenReturn(List.of(attempt));
+
+        List<QuizAttemptHistoryItemDTO> history = service.getAttemptHistory(null, STUDENT_ID);
+
+        assertThat(history).singleElement().satisfies(item -> {
+            assertThat(item.quizTitle()).isEqualTo("Cá nhân");
+            assertThat(item.teacherQuiz()).isFalse();
+            assertThat(item.correctAnswersCount()).isEqualTo(3);
+        });
+    }
 }

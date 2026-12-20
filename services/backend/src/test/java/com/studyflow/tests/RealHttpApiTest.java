@@ -602,6 +602,52 @@ class RealHttpApiTest {
     }
 
     @Test
+    void repeatedJoinKeepsOnePendingRequestAndReviewRequiresApproval() throws Exception {
+        JsonNode course = createCourse();
+        String id = course.path("id").asText();
+        String join = "/api/v1/student/course-enrollments/join";
+        var request = Map.of("joinCode", "  " + course.path("rawJoinCode").asText().toLowerCase(java.util.Locale.ROOT) + "  ");
+        JsonNode pending = expect(send("POST", join, student, request), 201);
+        assertThat(pending.path("status").asText()).isEqualTo("PENDING");
+        String enrollmentId = pending.path("id").asText();
+        assertThat(expect(send("POST", join, student, request), 201).path("id").asText()).isEqualTo(enrollmentId);
+        String history = "/api/v1/review/attempts?courseOfferingId=" + id;
+        expect(send("GET", history, student, null), 403);
+        expect(send("POST", "/api/v1/teacher/enrollments/" + enrollmentId + "/approve", teacher, null), 200);
+        expect(send("POST", join, student, request), 409);
+        assertThat(expect(send("GET", history, student, null), 200).isEmpty()).isTrue();
+        expect(send("GET", history, otherStudent, null), 403);
+    }
+
+    @Test
+    void reopenRequiresAdminAndKeepsInvitationsDisabled() throws Exception {
+        JsonNode course = createCourse();
+        String id = course.path("id").asText();
+        String path = "/api/v1/admin/course-offerings/" + id;
+        var request = Map.of("joinCode", course.path("rawJoinCode").asText());
+        String join = "/api/v1/student/course-enrollments/join";
+        expect(send("POST", path + "/lock", admin, null), 200);
+        expect(send("POST", join, student, request), 409);
+        expect(send("POST", path + "/reopen", teacher, null), 403);
+        assertThat(expect(send("POST", path + "/reopen", admin, null), 200).path("status").asText()).isEqualTo("ACTIVE");
+        expect(send("POST", path + "/reopen", admin, null), 409);
+        expect(send("POST", join, student, request), 409);
+        expect(send("PATCH", "/api/v1/teacher/course-offerings/" + id + "/join-code", teacher, Map.of("enabled", true)), 200);
+        expect(send("POST", join, student, request), 201);
+    }
+
+    @Test
+    void dailyGoalUsesWebFieldsAndPreservesConfigAfterInvalidUpdates() throws Exception {
+        String path = "/api/v1/student/daily-goal";
+        var valid = Map.of("targetPages", 0, "targetQuizQuestions", 200, "targetTasks", 50);
+        expect(send("PUT", path, student, valid), 200);
+        expect(send("PUT", path, student, Map.of("targetPages", 0, "targetQuizQuestions", 0, "targetTasks", 0)), 422);
+        expect(send("PUT", path, student, Map.of("targetPages", 101, "targetQuizQuestions", 1, "targetTasks", 1)), 422);
+        JsonNode saved = expect(send("GET", path, student, null), 200);
+        valid.forEach((key, value) -> assertThat(saved.path(key).asInt(-1)).isEqualTo(value.intValue()));
+    }
+
+    @Test
     void implementedEnrollmentDecisionAndToggleRoutes() throws Exception {
         JsonNode course = createCourse();
         String offering = course.path("id").asText();

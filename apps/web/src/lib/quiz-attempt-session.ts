@@ -14,7 +14,7 @@ const sessionSchema = z.object({
   answers: z.record(z.string(), z.number().int().min(0).max(3)),
 });
 export type QuizAttemptSession = z.infer<typeof sessionSchema>;
-const resultSchema = z.object({ ownerId: z.string(), courseId: z.string(), quizTitle: z.string(), result: z.object({ attemptId: z.string(), quizId: z.string(), score: z.number(), correctAnswersCount: z.number(), totalQuestionsCount: z.number(), completedAt: z.string() }) });
+const resultSchema = z.object({ ownerId: z.string(), courseId: z.string(), quizTitle: z.string(), result: z.object({ attemptId: z.string(), quizId: z.string(), score: z.number(), correctAnswersCount: z.number(), totalQuestionsCount: z.number(), submittedAt: z.string() }) });
 export type QuizResultSession = z.infer<typeof resultSchema>;
 const takingMemory = new Map<string, QuizAttemptSession>();
 const resultMemory = new Map<string, QuizResultSession>();

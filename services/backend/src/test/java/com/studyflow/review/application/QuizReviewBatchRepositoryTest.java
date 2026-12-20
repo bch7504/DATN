@@ -6,6 +6,9 @@ import com.studyflow.enrollment.domain.CourseEnrollment;
 import com.studyflow.enrollment.domain.EnrollmentStatus;
 import com.studyflow.courseoffering.domain.CourseOffering;
 import com.studyflow.review.domain.Quiz;
+import com.studyflow.review.domain.QuizAttempt;
+import com.studyflow.review.domain.QuizAttemptStatus;
+import java.math.BigDecimal;
 import com.studyflow.review.domain.QuizCreatorRole;
 import com.studyflow.review.domain.QuizGenerationType;
 import com.studyflow.review.domain.QuizRepository;
@@ -26,13 +29,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class QuizReviewBatchRepositoryTest {
     @Container static final PostgreSQLContainer<?> DATABASE = new PostgreSQLContainer<>("postgres:16-alpine");
 
-    /** No args; validates batch scope excludes another owner, pending/revoked enrollment and non-READY/Teacher quizzes. */
+    /** No args; validates batch scope excludes another owner, pending/revoked enrollment and teacher quizzes without a scored attempt. */
     @Test
     void filtersCurrentEnrollmentOwnerAndQuizLifecycleInOneQuery() {
         new JdbcTemplate(new DriverManagerDataSource(DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword()))
                 .execute("CREATE SCHEMA app");
         var configuration = new Configuration()
-                .addAnnotatedClass(Quiz.class).addAnnotatedClass(CourseEnrollment.class).addAnnotatedClass(CourseOffering.class)
+                .addAnnotatedClass(QuizAttempt.class).addAnnotatedClass(Quiz.class).addAnnotatedClass(CourseEnrollment.class).addAnnotatedClass(CourseOffering.class)
                 .setProperty("hibernate.connection.url", DATABASE.getJdbcUrl())
                 .setProperty("hibernate.connection.username", DATABASE.getUsername())
                 .setProperty("hibernate.connection.password", DATABASE.getPassword())
@@ -50,6 +53,12 @@ class QuizReviewBatchRepositoryTest {
             session.persist(new CourseEnrollment(UUID.randomUUID(), pendingClass, student));
             var allowed = quiz(student, approvedClass, QuizCreatorRole.STUDENT, QuizStatus.READY);
             session.persist(allowed);
+            var assigned = quiz(UUID.randomUUID(), approvedClass, QuizCreatorRole.TEACHER, QuizStatus.PUBLISHED);
+            session.persist(assigned);
+            var now = Instant.parse("2030-01-02T00:00:00Z");
+            session.persist(QuizAttempt.start(UUID.randomUUID(), assigned.getId(), student, 4, now));
+            session.persist(new QuizAttempt(UUID.randomUUID(), assigned.getId(), UUID.randomUUID(),
+                    QuizAttemptStatus.SCORED, BigDecimal.TEN, 1, 4, now, now, now, now));
             session.persist(quiz(UUID.randomUUID(), approvedClass, QuizCreatorRole.STUDENT, QuizStatus.READY));
             session.persist(quiz(student, approvedClass, QuizCreatorRole.TEACHER, QuizStatus.READY));
             session.persist(quiz(student, approvedClass, QuizCreatorRole.STUDENT, QuizStatus.REVIEW_REQUIRED));
@@ -61,6 +70,12 @@ class QuizReviewBatchRepositoryTest {
             var repository = new JpaRepositoryFactory(session).getRepository(QuizRepository.class);
             assertThat(repository.findEnrolledPracticeQuizzes(student)).extracting(Quiz::getId).containsExactly(allowed.getId());
             assertThat(repository.findEnrolledPracticeQuizzes(UUID.randomUUID())).isEmpty();
+            session.persist(new QuizAttempt(UUID.randomUUID(), assigned.getId(), student,
+                    QuizAttemptStatus.SCORED, new BigDecimal("75.00"), 3, 4, now, now, now, now));
+            session.flush();
+            session.clear();
+            assertThat(repository.findEnrolledPracticeQuizzes(student)).extracting(Quiz::getId)
+                    .containsExactlyInAnyOrder(allowed.getId(), assigned.getId());
             session.createNativeMutationQuery("UPDATE app.course_offerings SET deleted_at = now() WHERE id = :id")
                     .setParameter("id", approvedClass).executeUpdate();
             session.clear();

@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(NotificationController.class)
@@ -48,6 +49,9 @@ import org.springframework.test.web.servlet.MockMvc;
         "studyflow.auth.mail-from=no-reply@ptit.edu.vn"
 })
 class NotificationControllerTest {
+
+    @MockBean
+    private JdbcTemplate jdbcTemplate;
 
     private static final UUID STUDENT_ID = UUID.fromString("81c138cf-49a3-44dd-8497-ec8684ee79d7");
     private static final UUID TEACHER_ID = UUID.fromString("59db68bd-d2c0-460c-a23c-fb00fa89a5fa");

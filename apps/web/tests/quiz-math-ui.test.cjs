@@ -24,9 +24,10 @@ test("Quiz math rendering is safe and shared by Student and Teacher flows", asyn
     assert.match(studentQuizCreate, /<AssistantMessageContent text=\{question\.explanation\}/);
   });
 
-  await t.test("Teacher assignment and draft views use the shared renderer and scale score to ten", () => {
+  await t.test("Teacher assignment and draft views use the shared renderer and show the Java score on the 0-100 scale", () => {
     assert.match(teacherAssignments, /<MathText text=\{entry\.questionText\}|<MathText text=\{review\.questionText\}/);
-    assert.match(teacherAssignments, /quizDetail\.result\.score \/ 10/);
+    assert.match(teacherAssignments, /Number\(quizDetail\.result\.score\)\.toFixed\(1\)\}\/100/);
+    assert.doesNotMatch(teacherAssignments, /score \/ 10/);
     assert.match(teacherQuizCreate, /<MathText text=\{question\.questionText\}/);
   });
 });

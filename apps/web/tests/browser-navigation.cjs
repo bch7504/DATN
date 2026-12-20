@@ -200,7 +200,7 @@ function fixture(endpoint, method, body) {
   if (/^\/review\/quizzes\/[^/]+\/accept$/.test(endpoint)) return { id: "q1", title: "Fixture Quiz", courseOfferingId: body.courseOfferingId || null, status: "READY" };
   if (endpoint === "/teacher/quizzes/q1/publish") return { ...draft, status: "PUBLISHED" };
   if (/^\/review\/quizzes\/[^/]+\/attempts$/.test(endpoint)) { starts += 1; return { attemptId: "attempt1", quizId: "q1", quizTitle: "Fixture Quiz", startedAt: timestamp, totalQuestions: 1, questions: [{ id: "qst1", questionOrder: 1, questionText: "Fixture question", options: [0, 1, 2, 3].map((index) => ({ index, text: `Option ${index}` })) }] }; }
-  if (endpoint === "/review/attempts/attempt1/submit") return { attemptId: "attempt1", quizId: "q1", score: 100, correctAnswersCount: 1, totalQuestionsCount: 1, completedAt: timestamp };
+  if (endpoint === "/review/attempts/attempt1/submit") return { attemptId: "attempt1", quizId: "q1", score: 100, correctAnswersCount: 1, totalQuestionsCount: 1, submittedAt: timestamp };
   if (/^\/review\/quizzes\/[^/]+$/.test(endpoint)) return quizGenerationOnly ? { ...draft, questions: Array.from({length:12},(_,i)=>({...question,id:`q${i}`,questionText:`Synthetic question ${i+1}: $2^2$`,explanation:'**Synthetic reasoning** with $2^2=4$. 【chunk:15】'})) } : draft;
   if (endpoint === "/review/personal-quizzes") return [{ id: "q1", title: "Fixture Quiz", questionCount: 1, createdAt: timestamp, attemptCount: 0, highestScore: null }];
   if (endpoint === "/review/course-offerings/off1") return { courseOfferingId: "off1", quizzes: [], reviewItems: [], attempts: [] };

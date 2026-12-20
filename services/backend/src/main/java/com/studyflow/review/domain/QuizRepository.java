@@ -12,13 +12,20 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface QuizRepository extends JpaRepository<Quiz, UUID> {
     /** Args: required authenticated studentId. Input: current APPROVED enrollment checked in this query.
-     * Output: only that Student's READY practice quizzes across enrolled offerings, newest first.
+     * Output: own practice quizzes and scored teacher quizzes across enrolled offerings, newest first.
      * Errors: database failures propagate; no writes, cache or per-offering queries. */
     @Query("""
             SELECT q FROM Quiz q
-            WHERE q.createdBy = :studentId
-              AND q.creatorRole = com.studyflow.review.domain.QuizCreatorRole.STUDENT
-              AND q.status = com.studyflow.review.domain.QuizStatus.READY
+            WHERE (
+                (q.createdBy = :studentId
+                 AND q.creatorRole = com.studyflow.review.domain.QuizCreatorRole.STUDENT
+                 AND q.status = com.studyflow.review.domain.QuizStatus.READY)
+                OR (q.creatorRole = com.studyflow.review.domain.QuizCreatorRole.TEACHER
+                    AND q.status = com.studyflow.review.domain.QuizStatus.PUBLISHED
+                    AND EXISTS (SELECT a.id FROM QuizAttempt a
+                        WHERE a.quizId = q.id AND a.studentId = :studentId
+                          AND a.status = com.studyflow.review.domain.QuizAttemptStatus.SCORED))
+              )
               AND EXISTS (SELECT e.id FROM CourseEnrollment e, CourseOffering o
                   WHERE o.id = e.courseOfferingId AND e.courseOfferingId = q.courseOfferingId AND e.studentId = :studentId
                     AND e.status = com.studyflow.enrollment.domain.EnrollmentStatus.APPROVED)

@@ -8,6 +8,7 @@ import com.studyflow.review.domain.QuizAnswer;
 import com.studyflow.review.domain.QuizAnswerRepository;
 import com.studyflow.review.domain.QuizAttempt;
 import com.studyflow.review.domain.QuizAttemptRepository;
+import com.studyflow.review.domain.QuizAttemptStatus;
 import com.studyflow.review.domain.QuizCreatorRole;
 import com.studyflow.review.domain.QuizQuestion;
 import com.studyflow.review.domain.QuizQuestionRepository;
@@ -71,10 +72,10 @@ public class QuizReviewService {
     @Transactional
     public void acceptQuiz(UUID quizId, UUID studentId, UUID targetCourseOfferingId) {
         Quiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUIZ_NOT_FOUND", "KhA'ng tAm thy bAi quiz"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUIZ_NOT_FOUND", "Không tìm thấy bài quiz."));
 
         if (!quiz.getCreatedBy().equals(studentId)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz khA'ng thuTc v? bn");
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz không thuộc về bạn.");
         }
 
         if (targetCourseOfferingId != null) {
@@ -83,7 +84,7 @@ public class QuizReviewService {
                     .map(e -> e.getStatus() == EnrollmentStatus.APPROVED)
                     .orElse(false);
             if (!approved) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_OFFERING", "Bn cha tham gia l>p h?c ph n nAy");
+                throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_OFFERING", "Bạn chưa tham gia lớp học phần này.");
             }
         }
 
@@ -97,10 +98,10 @@ public class QuizReviewService {
     @Transactional
     public void rejectQuiz(UUID quizId, UUID studentId) {
         Quiz quiz = quizRepository.findById(quizId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUIZ_NOT_FOUND", "KhA'ng tAm thy bAi quiz"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUIZ_NOT_FOUND", "Không tìm thấy bài quiz."));
 
         if (!quiz.getCreatedBy().equals(studentId)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz khA'ng thuTc v? bn");
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_QUIZ", "Quiz không thuộc về bạn.");
         }
 
         quiz.reject(Instant.now(clock));
@@ -126,7 +127,7 @@ public class QuizReviewService {
                 .map(e -> e.getStatus() == EnrollmentStatus.APPROVED)
                 .orElse(false);
         if (!approved) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_OFFERING", "Bn cha tham gia l>p h?c ph n nAy");
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN_OFFERING", "Bạn chưa tham gia lớp học phần này.");
         }
 
         List<Quiz> quizzes = ownPracticeQuizzes(courseOfferingId, studentId);
@@ -139,7 +140,7 @@ public class QuizReviewService {
      */
     @Transactional(readOnly = true)
     public List<WrongAnswerReviewItemDTO> getWrongAnswerReviewItems(UUID courseOfferingId, UUID studentId) {
-        List<Quiz> quizzes = ownPracticeQuizzes(courseOfferingId, studentId);
+        List<Quiz> quizzes = reviewableQuizzes(courseOfferingId, studentId);
         if (quizzes.isEmpty()) {
             return List.of();
         }
@@ -188,7 +189,7 @@ public class QuizReviewService {
             if (q == null) continue;
 
             QuizAnswer a = entry.getValue();
-            String studentSelectedText = a.getSelectedOptionIndex() != null ? q.getOption(a.getSelectedOptionIndex()) : "KhA'ng ch?n";
+            String studentSelectedText = a.getSelectedOptionIndex() != null ? q.getOption(a.getSelectedOptionIndex()) : "Không chọn";
             String correctOptionText = q.getOption(q.getCorrectOptionIndex());
 
             List<QuizCitationSourceDTO> citations = sourcesByQuestion.getOrDefault(q.getId(), List.of()).stream()
@@ -242,7 +243,7 @@ public class QuizReviewService {
         }).toList();
     }
 
-    /** Args: required authenticated studentId. Input: current approved enrollment and own READY quizzes.
+    /** Args: required authenticated studentId. Input: approved classes, own READY quizzes and scored teacher quizzes.
      * Output: quiz count, mean non-null attempt score (2 decimals) and latest attempt per offering;
      * empty offerings omitted. Reads quizzes and attempts in two batches; no state changes.
      * Errors: persistence failures propagate to the existing API error handler. */
@@ -287,9 +288,53 @@ public class QuizReviewService {
         return result;
     }
 
-    /** Args: offeringId and authenticated studentId, both required UUIDs.
-     * Input: current approved enrollment. Output: own READY Student quizzes only.
-     * Errors: FORBIDDEN_OFFERING when enrollment is not approved; persistence errors propagate. */
+    /**
+     * Args: courseOfferingId (null = the Student's personal Quizzes) and studentId, both UUIDs.
+     * Input: for a class, an APPROVED enrollment; covers own practice Quizzes and the class's published
+     * Teacher Quizzes taken through assignments.
+     * Output: the Student's scored attempts, newest first, each numbered chronologically per Quiz.
+     * Errors: 403 FORBIDDEN_OFFERING when the enrollment is not approved; side effects none.
+     */
+    @Transactional(readOnly = true)
+    public List<QuizAttemptHistoryItemDTO> getAttemptHistory(UUID courseOfferingId, UUID studentId) {
+        List<Quiz> quizzes = courseOfferingId == null
+                ? quizRepository.findByCreatedByAndCourseOfferingIdIsNullOrderByCreatedAtDesc(studentId)
+                : reviewableQuizzes(courseOfferingId, studentId);
+        if (quizzes.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Quiz> quizById = quizzes.stream().collect(Collectors.toMap(Quiz::getId, quiz -> quiz, (a, b) -> a));
+        List<QuizAttempt> scored = quizAttemptRepository
+                .findByQuizIdInAndStudentIdOrderByCreatedAtDesc(quizById.keySet(), studentId).stream()
+                .filter(attempt -> attempt.getStatus() == QuizAttemptStatus.SCORED)
+                .sorted(Comparator.comparing(QuizAttempt::getSubmittedAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        Map<UUID, Integer> counters = new java.util.HashMap<>();
+        List<QuizAttemptHistoryItemDTO> history = new ArrayList<>();
+        for (QuizAttempt attempt : scored) {
+            Quiz quiz = quizById.get(attempt.getQuizId());
+            int number = counters.merge(attempt.getQuizId(), 1, Integer::sum);
+            history.add(new QuizAttemptHistoryItemDTO(attempt.getId(), attempt.getQuizId(), quiz.getTitle(),
+                    quiz.getCreatorRole() == QuizCreatorRole.TEACHER, number, attempt.getScore(),
+                    attempt.getCorrectAnswersCount(), attempt.getTotalQuestionsCount(), attempt.getSubmittedAt()));
+        }
+        java.util.Collections.reverse(history);
+        return history;
+    }
+
+    /** Args: class id. Output: the class's published Teacher Quizzes (taken only through assignments). */
+    private List<Quiz> teacherQuizzes(UUID offeringId) {
+        return quizRepository.findByCourseOfferingIdAndStatusInOrderByCreatedAtDesc(offeringId, List.of(QuizStatus.PUBLISHED))
+                .stream().filter(quiz -> quiz.getCreatorRole() == QuizCreatorRole.TEACHER).toList();
+    }
+
+    /** Args: class and Student. Output: own practice Quizzes plus Teacher Quizzes; 403 if not APPROVED. */
+    private List<Quiz> reviewableQuizzes(UUID offeringId, UUID studentId) {
+        List<Quiz> quizzes = new ArrayList<>(ownPracticeQuizzes(offeringId, studentId));
+        quizzes.addAll(teacherQuizzes(offeringId));
+        return quizzes;
+    }
+
     private List<Quiz> ownPracticeQuizzes(UUID offeringId, UUID studentId) {
         boolean approved = enrollmentRepository.findByCourseOfferingIdAndStudentId(offeringId, studentId)
                 .map(enrollment -> enrollment.getStatus() == EnrollmentStatus.APPROVED).orElse(false);

@@ -121,7 +121,7 @@ export interface SubmitAttemptResponse {
   score: number;
   correctAnswersCount: number;
   totalQuestionsCount: number;
-  completedAt: string;
+  submittedAt: string;
   questionReviews: QuizQuestionReviewDTO[];
 }
 

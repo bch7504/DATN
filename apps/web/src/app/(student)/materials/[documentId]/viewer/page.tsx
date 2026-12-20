@@ -138,6 +138,9 @@ export default function CourseMaterialViewerPage(): JSX.Element {
     const query = new URLSearchParams(window.location.search);
     const courseId = query.get("courseId");
     const offeringId = query.get("offeringId");
+    // Optional 1-based ?page= deep link (e.g. from a Quiz citation).
+    const requestedPage = Number(query.get("page"));
+    if (Number.isInteger(requestedPage) && requestedPage >= 1) setPageNumber(requestedPage);
     setBackHref(courseId ? `/course-offerings/${encodeURIComponent(courseId)}` : offeringId ? `/materials/class/${encodeURIComponent(offeringId)}` : "/materials");
   }, []);
 
@@ -236,6 +239,14 @@ export default function CourseMaterialViewerPage(): JSX.Element {
       if (active) setIsNoteLoading(false);
     });
     return () => { active = false; };
+  }, [document, pageNumber]);
+
+  /** Ghi nhận sự kiện xem slide (VIEW_PAGE) phục vụ tích lũy Daily Goal và Study Streak trên Backend */
+  useEffect(() => {
+    if (!document || !pageNumber || document.materialType !== "SLIDE_PDF") return;
+    materialApi.recordPageView(document.id, pageNumber).catch(() => {
+      // Ghi nhận ngầm; không làm gián đoạn trải nghiệm đọc slide của sinh viên
+    });
   }, [document, pageNumber]);
 
   /**

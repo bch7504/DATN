@@ -711,6 +711,24 @@ export const materialApi = {
         });
     },
     /**
+     * Records a verified page view event to accrue Daily Goal and Study Streak in Java backend.
+     * @param documentId required Course Material identifier
+     * @param pageNumber required 1-based page viewed by Student
+     */
+    recordPageView(documentId: string, pageNumber: number): Promise<void> {
+        if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+            return Promise.resolve();
+        }
+        // Local calendar date (en-CA = YYYY-MM-DD) so the key rolls over at local midnight, matching Java activity dates.
+        const idempotencyKey = `view-${documentId}-${pageNumber}-${new Date().toLocaleDateString("en-CA")}`;
+        return apiFetch<void>(`/student/materials/${encodeURIComponent(documentId)}/pages/${pageNumber}/view-events`, {
+            method: "POST",
+            headers: {
+                "Idempotency-Key": idempotencyKey
+            }
+        });
+    },
+    /**
      * Sends one page-aware question to Java. Java validates enrollment/publication
      * before forwarding the authorized scope to the Python AI service.
      *
@@ -1117,6 +1135,11 @@ export const adminApi = {
         return apiFetch<AdminOffering>(`/admin/course-offerings/${adminId(id)}/lock`, { method: "POST" });
     },
     /** Args: active Offering ID. Output: archived Offering. Errors: missing/non-active Offering or HTTP. */
+    /** Args: LOCKED/ARCHIVED class id. Output: ACTIVE class; join code stays disabled for the Teacher to re-enable.
+     * Errors: ApiClientError 404 COURSE_NOT_FOUND, 409 COURSE_ALREADY_ACTIVE|COURSE_DELETED. */
+    reopenOffering(id: string): Promise<AdminOffering> {
+        return apiFetch<AdminOffering>(`/admin/course-offerings/${adminId(id)}/reopen`, { method: "POST" });
+    },
     archiveOffering(id: string): Promise<AdminOffering> {
         return apiFetch<AdminOffering>(`/admin/course-offerings/${adminId(id)}/archive`, { method: "POST" });
     },
@@ -1337,6 +1360,35 @@ export const quizApi = {
  * Review Hub & Learning Progress API (docs/frontend-implementation-plan.md Section 2 & 4)
  * Client never infers review items or computes Streak/Topic Mastery.
  */
+/** One scored attempt returned by GET /review/attempts (score on the Java 0-100 scale). */
+interface AttemptHistoryItem {
+    attemptId: string;
+    quizId: string;
+    quizTitle: string;
+    teacherQuiz: boolean;
+    attemptNumber: number;
+    score: number;
+    correctAnswersCount: number;
+    totalQuestionsCount: number;
+    submittedAt: string;
+}
+/** Args: scope "PERSONAL" or a Course Offering UUID. Output: QuizAttempt rows (score/maxScore = correct/total,
+ * percentage = Java score 0-100). Errors: ApiClientError for unapproved class or backend failure. */
+async function fetchAttemptHistory(scope: string): Promise<QuizAttempt[]> {
+    const query = scope === "PERSONAL" ? "" : `?courseOfferingId=${encodeURIComponent(scope)}`;
+    const items = await apiFetch<AttemptHistoryItem[]>(`/review/attempts${query}`);
+    return items.map((item) => ({
+        id: item.attemptId,
+        quizId: item.quizId,
+        quizTitle: item.teacherQuiz ? `${item.quizTitle} (bài tập)` : item.quizTitle,
+        attemptNumber: item.attemptNumber,
+        score: item.correctAnswersCount,
+        maxScore: item.totalQuestionsCount,
+        percentage: Math.round(Number(item.score) * 10) / 10,
+        completedAt: item.submittedAt,
+        answers: []
+    }));
+}
 export const reviewApi = {
     /** Args: none. Input: authenticated Student session.
      * Output: personal Quiz group plus only Course Offerings containing the current Student's READY Quiz.
@@ -1384,8 +1436,19 @@ export const reviewApi = {
      * Output: authorized persisted Quiz workspace and wrong-answer review items from Java.
      * Errors: ApiClientError for a missing/unapproved Course Offering or backend failure; no local fallback.
      */
+    /** Args: "PERSONAL" or a Course Offering UUID. Output: the Student's scored attempts, newest first. */
+    getAttemptHistory(scope: string): Promise<QuizAttempt[]> {
+        return fetchAttemptHistory(scope);
+    },
+    /** Args: attemptId of the current Student. Output: stored scored result with per-question answers,
+     * explanations and citations. Errors: ApiClientError 403/404/422 from Java. */
+    getAttemptResult(attemptId: string): Promise<SubmitAttemptResponse> {
+        return apiFetch<SubmitAttemptResponse>(`/review/attempts/${encodeURIComponent(attemptId)}`);
+    },
     async getCourseWorkspace(courseOfferingId: string): Promise<CourseReviewWorkspace> {
         if (courseOfferingId === "PERSONAL") {
+            // History is supplementary: an older backend without GET /review/attempts must not break the workspace.
+            const personalAttempts = fetchAttemptHistory("PERSONAL").catch((): QuizAttempt[] => []);
             const quizzesRaw = await apiFetch<Array<{
                 id: string;
                 title: string;
@@ -1406,7 +1469,7 @@ export const reviewApi = {
                     attemptCount: quiz.attemptCount,
                     highestScore: quiz.highestScore
                 })),
-                attempts: [],
+                attempts: await personalAttempts,
                 reviewItems: [],
                 quizDataAvailable: true
             };
@@ -1463,7 +1526,7 @@ export const reviewApi = {
                 attemptCount: quiz.attemptCount,
                 highestScore: quiz.highestScore
             })),
-            attempts: [],
+            attempts: await fetchAttemptHistory(courseOfferingId).catch((): QuizAttempt[] => []),
             reviewItems,
             quizDataAvailable: true
         };

@@ -91,7 +91,7 @@ test("result navigation preserves the exact Java scoring response across reload 
   const records = new Map();
   const storage = { getItem: (key) => records.get(key) ?? null, setItem: (key, value) => records.set(key, value), removeItem: (key) => records.delete(key) };
   const api = loadModule("quiz-attempt-session.ts", { sessionStorage: storage });
-  const result = { attemptId: "a1", quizId: "q1", score: 75, correctAnswersCount: 3, totalQuestionsCount: 4, completedAt: "2030-01-01T00:00:00Z" };
+  const result = { attemptId: "a1", quizId: "q1", score: 75, correctAnswersCount: 3, totalQuestionsCount: 4, submittedAt: "2030-01-01T00:00:00Z" };
   api.saveQuizResultSession("student1", "PERSONAL", "Synthetic Quiz", result);
   const reloaded = loadModule("quiz-attempt-session.ts", { sessionStorage: storage });
   assert.deepEqual(JSON.parse(JSON.stringify(reloaded.readQuizResultSession("student1", "PERSONAL", "a1").result)), result);
