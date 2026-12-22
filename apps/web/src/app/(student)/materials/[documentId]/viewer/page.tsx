@@ -22,6 +22,7 @@ import { CourseMaterialTutorHistory, CourseMaterialTutorResponse, SlideTextLayer
 import { composeTutorQuestion } from "@/lib/slide-tutor-selection";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
+import { SourceCitation } from "@/components/ui/source-citation";
 import { AssistantMessageContent } from "@/components/personal-documents/assistant-message-content";
 import { SlideCanvas } from "@/components/materials/slide-canvas";
 import { useAuth } from "@/context/auth-context";
@@ -415,11 +416,15 @@ export default function CourseMaterialViewerPage(): JSX.Element {
                   </p>
                   <div className="text-sm leading-6 text-slate-800"><AssistantMessageContent text={entry.response.answer ?? "Không tìm thấy nội dung phù hợp trong phạm vi tài liệu được phép."} /></div>
                   {entry.response.citations.length > 0 && (
-                    <div className="flex flex-wrap gap-2 border-t border-red-100 pt-3">
+                    <div className="min-w-0 space-y-3">
                       {entry.response.citations.map((citation, index) => (
-                        <span key={`${citation.documentId}-${citation.pageNumber}-${index}`} className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 shadow-sm" title={citation.excerpt}>
-                          {citation.sourceRole === "SUPPORTING" ? "Tài liệu hỗ trợ" : "Slide"}: {citation.documentName ?? "Tài liệu"} · trang {citation.pageNumber}
-                        </span>
+                        <SourceCitation
+                          key={citation.documentId + "-" + citation.pageNumber + "-" + index}
+                          label={citation.sourceRole === "SUPPORTING" ? "Tài liệu hỗ trợ" : "Slide"}
+                          documentName={citation.documentName}
+                          pageNumber={citation.pageNumber}
+                          excerpt={citation.excerpt}
+                        />
                       ))}
                     </div>
                   )}

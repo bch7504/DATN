@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, Download, Paperclip, Upload } from "lucide-react";
 import { assignmentApi, type CourseAssignment } from "@/lib/api-client";
+import { QuizReviewCard } from "@/components/quiz/quiz-review-card";
 import { MathText } from "@/components/quiz/math-text";
 import { QuizQuestionImage } from "@/components/quiz/quiz-question-image";
 import type { StartQuizAttemptResponse, SubmitAttemptResponse } from "@/types/quiz";
@@ -92,7 +93,7 @@ export default function StudentAssignmentDetailPage(): ReactElement {
     try {
       const result = await assignmentApi.submitQuiz(item.id, quizAttempt.attemptId, quizAnswers);
       setQuizResult(result);
-      setSuccess(`Đã nộp bài. Điểm của bạn: ${Number(result.score).toFixed(1)}/100.`);
+      setSuccess("Đã nộp bài thành công.");
       await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Nộp bài trắc nghiệm chưa thành công."); }
     finally { setBusy(false); }
@@ -110,11 +111,27 @@ export default function StudentAssignmentDetailPage(): ReactElement {
     {!loading && item && <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">{item.title}</h2><p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{item.description}</p></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${prior ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{status}</span></div>
       <p className="text-sm text-slate-500">Hạn nộp: {new Date(item.dueAt).toLocaleString("vi-VN")}</p>
-      {prior && <div className="rounded-xl bg-slate-50 p-4 text-sm"><p className="font-semibold text-slate-700">Bài đã nộp {prior.submittedAt ? `lúc ${new Date(prior.submittedAt).toLocaleString("vi-VN")}` : ""}</p>{item.type === "QUIZ" && (typeof prior.score === "number" && Number.isFinite(prior.score) ? <p className="mt-2 text-lg font-extrabold text-red-700">Điểm: {Number(prior.score).toFixed(1)}/100</p> : <p className="mt-2 text-slate-500">Chưa có điểm</p>)}{prior.answerText && <p className="mt-2 whitespace-pre-wrap">{prior.answerText}</p>}{prior.attachments?.map((file) => <button key={file.id} type="button" onClick={() => void download(file.id, file.fileName)} className="mt-2 mr-3 inline-flex items-center gap-1 text-red-700 hover:underline"><Download className="h-4 w-4" />{file.fileName}</button>)}</div>}
+      {prior && <div className="rounded-xl bg-slate-50 p-4 text-sm"><p className="font-semibold text-slate-700">Bài đã nộp {prior.submittedAt ? `lúc ${new Date(prior.submittedAt).toLocaleString("vi-VN")}` : ""}</p>{item.type === "QUIZ" && !quizResult && (typeof prior.score === "number" && Number.isFinite(prior.score) ? <p className="mt-2 text-lg font-extrabold text-red-700">Điểm: {Number(prior.score).toFixed(1)}/100</p> : <p className="mt-2 text-slate-500">Chưa có điểm</p>)}{prior.answerText && <p className="mt-2 whitespace-pre-wrap">{prior.answerText}</p>}{prior.attachments?.map((file) => <button key={file.id} type="button" onClick={() => void download(file.id, file.fileName)} className="mt-2 mr-3 inline-flex items-center gap-1 text-red-700 hover:underline"><Download className="h-4 w-4" />{file.fileName}</button>)}</div>}
       {item.type === "QUIZ" ? <div className="space-y-4">
+        {!quizAttempt && prior?.quizAttemptId && (
+          <Link className="mr-4 inline-flex font-semibold text-red-700 hover:underline"
+            href={`/review/${encodeURIComponent(item.courseOfferingId)}/attempts/${encodeURIComponent(prior.quizAttemptId)}/result`}>
+            Xem đáp án và lời giải
+          </Link>
+        )}
         {!quizAttempt && <button type="button" disabled={busy} onClick={() => void startQuiz()} className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "Đang mở đề..." : prior ? "Làm lượt mới" : "Bắt đầu làm Quiz"}</button>}
         {quizAttempt && !quizResult && <><div className="space-y-4">{quizAttempt.questions.map((question, index) => <fieldset key={question.id} className="rounded-xl border border-slate-200 p-4"><legend className="px-1 font-bold text-slate-900">Câu {index + 1}. <MathText text={question.questionText} /></legend>{question.image && <QuizQuestionImage image={question.image} />}<div className="mt-3 grid gap-2">{question.options.map((option) => <label key={option.index} className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 text-sm"><input type="radio" name={question.id} checked={quizAnswers[question.id] === option.index} onChange={() => setQuizAnswers((current) => ({ ...current, [question.id]: option.index }))} /><span>{String.fromCharCode(65 + option.index)}. <MathText text={option.text} /></span></label>)}</div></fieldset>)}</div><button type="button" disabled={busy} onClick={() => void submitQuiz()} className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "Đang chấm..." : "Nộp bài trắc nghiệm"}</button></>}
-        {quizResult && <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-lg font-extrabold text-emerald-800">{Number(quizResult.score).toFixed(1)}/100 · đúng {quizResult.correctAnswersCount}/{quizResult.totalQuestionsCount} câu</p>{quizResult.questionReviews.map((review) => <div key={review.questionId} className="rounded-lg bg-white p-3 text-sm"><p className="font-bold">Câu {review.questionOrder}: {review.isCorrect ? "Đúng" : "Sai"}</p>{review.image && <QuizQuestionImage image={review.image} />}<MathText text={review.explanation} className="mt-1 text-slate-600" />{review.citations.map((citation) => <p key={`${citation.documentId}-${citation.pageNumber}`} className="mt-1 text-xs text-slate-500">Nguồn trang {citation.pageNumber}: <MathText text={citation.excerpt} /></p>)}</div>)}</div>}
+        {quizResult && (
+          <section className="space-y-4" aria-label="Kết quả trắc nghiệm">
+            <h3 className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 pb-3 font-bold text-slate-800">
+              <span>Đúng {quizResult.correctAnswersCount}/{quizResult.totalQuestionsCount} câu</span>
+              <span className="text-xl text-red-700">{Number(quizResult.score).toFixed(1)}/100 điểm</span>
+            </h3>
+            {quizResult.questionReviews.map((review, index) => (
+              <QuizReviewCard key={review.questionId} review={review} number={index + 1} />
+            ))}
+          </section>
+        )}
       </div> : <><label className="block text-sm font-semibold text-slate-700">Câu trả lời <span className="font-normal text-slate-400">(không bắt buộc nếu có đính kèm)</span><textarea value={answer} onChange={(event) => setAnswer(event.target.value)} rows={3} maxLength={20000} className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100" placeholder="Nhập câu trả lời của bạn..." /></label>
       <div><label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Paperclip className="h-4 w-4" />Chọn ảnh / tệp<input type="file" disabled={busy} multiple accept={ACCEPTED} className="sr-only" onChange={(event) => { selectFiles(Array.from(event.target.files || [])); event.target.value = ""; }} /></label><p className="mt-2 text-xs text-slate-500">Tối đa 5 tệp cho cả bài nộp, 10 MB mỗi tệp, 25 MB tổng. PDF, ảnh PNG/JPG, DOCX, XLSX hoặc PPTX. Tệp mới được thêm vào bài nộp hiện tại.</p>{files.map((file) => <p key={`${file.name}-${file.size}`} className="mt-1 text-sm text-slate-600">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p>)}</div>
       <button type="button" disabled={busy} onClick={() => void submit()} className="inline-flex items-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"><Upload className="h-4 w-4" />{busy ? "Đang nộp..." : prior ? "Cập nhật bài nộp" : "Nộp bài"}</button></>}

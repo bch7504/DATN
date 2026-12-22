@@ -14,6 +14,7 @@ function loadComponent(relativePath) {
   const compiled = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
   const exports = {};
   vm.runInNewContext(compiled, {exports,require(name) {
+    if (name === './assistant-message-content') return loadComponent('src/components/personal-documents/assistant-message-content.tsx');
     if (name === '@/components/quiz/math-text') return loadComponent('src/components/quiz/math-text.tsx');
     if (['react/jsx-runtime','katex'].includes(name)) return require(name);
     throw new Error(`Unexpected import: ${name}`);
@@ -105,4 +106,13 @@ test('Citation removes an exact repeated passage separated by a glued page foote
   assert.ok(distinct.includes('Đoạn thứ hai có nội dung khác.'));
   assert.equal((distinct.match(/Trọng số của mô phỏng/g)||[]).length,2);
   assert.equal(cleanExcerptText('Học viện PTIT có dữ liệu mô phỏng.'),'Học viện PTIT có dữ liệu mô phỏng.');
+});
+
+test("Personal citations keep the table, equation, and verbatim source available", () => {
+  const text = "## Kết quả\nCổng | Đầu ra\n--- | ---\nAND | $A \\cdot B$\n\n- **Đọc lại**";
+  const html = renderToStaticMarkup(React.createElement(CitationExcerpt, { text }));
+  assert.match(html, /<table /);
+  assert.match(html, /class="katex"/);
+  assert.match(html, /<strong>Đọc lại<\/strong>/);
+  assert.ok(html.includes(text));
 });

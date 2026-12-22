@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { AssistantMessageContent } from "./assistant-message-content";
 
 // Conservative vocabulary: accented Vietnamese syllables only, so ASCII math variables are not joined.
 const DISPLAY_WORDS = [
@@ -68,12 +69,14 @@ export function excerptParagraphs(text: string): string[] {
 /** Args: required authorized excerpt string. Output: cleaned readable quote plus expandable verbatim text.
  * Original text remains intact; model/PDF HTML stays escaped. Errors: empty excerpt shows an explicit message. */
 export function CitationExcerpt({ text }: { text: string }): ReactElement {
-  const paragraphs = excerptParagraphs(text);
+  // Preserve Markdown line boundaries and formula whitespace instead of reflowing structured sources.
+  const structured = /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|\||\x60{3})|\*\*|__|\$|\\[[(]|^.*\|.*\r?\n\s*:?-+:?\s*\|/m.test(text);
+  const display = structured ? text : excerptParagraphs(text).join("\n\n");
   return <div className="space-y-5">
-    <blockquote aria-label="Đoạn trích từ tài liệu" className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 font-sans text-base font-normal leading-8 tracking-normal text-slate-800 sm:p-6">
-      {paragraphs.length ? paragraphs.map((paragraph, index) => <p key={index} className="break-words">{paragraph}</p>) : <p className="text-slate-500">Nguồn này chưa có đoạn trích văn bản.</p>}
+    <blockquote aria-label="Đoạn trích từ tài liệu" className="min-w-0 overflow-x-auto [overflow-wrap:anywhere] space-y-5 rounded-2xl border border-slate-200 bg-white p-4 font-sans text-base font-normal leading-8 tracking-normal text-slate-800 sm:p-6">
+      {display.trim() ? <AssistantMessageContent text={display} /> : <p className="text-slate-500">Nguồn này chưa có đoạn trích văn bản.</p>}
     </blockquote>
-    <p className="text-xs leading-5 text-slate-500">Đã chuẩn hóa khoảng tách chữ và ngắt dòng để dễ đọc. Có thể mở bản trích xuất gốc bên dưới để đối chiếu.</p>
+    <p className="text-xs leading-5 text-slate-500">Bạn có thể đối chiếu nội dung trên với bản trích xuất gốc bên dưới.</p>
     <details className="rounded-xl border border-slate-200 bg-slate-50 p-4">
       <summary className="cursor-pointer text-sm font-semibold text-slate-700">Văn bản trích xuất gốc</summary>
       <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-600">{text}</p>

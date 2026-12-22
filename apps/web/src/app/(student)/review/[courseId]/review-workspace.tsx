@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { SourceExcerpt } from "@/components/ui/source-citation";
+import { QuizExplanation } from "@/components/quiz/quiz-review-card";
+import { MathText } from "@/components/quiz/math-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
@@ -362,7 +365,7 @@ export default function ReviewWorkspace({ courseId, section = "QUIZZES" }: { cou
                           Từ bài Quiz: {item.quizTitle}
                         </span>
                         <h4 className="font-bold text-slate-900 text-sm mt-0.5">
-                          {item.questionText}
+                          <MathText text={item.questionText} />
                         </h4>
                       </div>
                       <span className="px-2 py-0.5 rounded-full bg-red-50 text-ptit-red text-[11px] font-bold border border-red-200 flex-shrink-0">
@@ -377,7 +380,7 @@ export default function ReviewWorkspace({ courseId, section = "QUIZZES" }: { cou
                           <X className="w-3.5 h-3.5" /> Đáp án bạn đã chọn (Sai):
                         </div>
                         <p className="font-semibold line-through decoration-red-500">
-                          {item.wrongOptionText}
+                          <MathText text={item.wrongOptionText} />
                         </p>
                       </div>
 
@@ -385,15 +388,11 @@ export default function ReviewWorkspace({ courseId, section = "QUIZZES" }: { cou
                         <div className="text-[10px] font-bold uppercase text-emerald-600 flex items-center gap-1">
                           <Check className="w-3.5 h-3.5" /> Đáp án chính xác:
                         </div>
-                        <p className="font-semibold">{item.correctOptionText}</p>
+                        <p className="font-semibold"><MathText text={item.correctOptionText} /></p>
                       </div>
                     </div>
 
-                    {/* Explanation */}
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
-                      <span className="font-bold text-slate-800">Giải thích chi tiết: </span>
-                      {item.explanation}
-                    </div>
+                    <QuizExplanation text={item.explanation} />
 
                     {/* Source Link Jump Button */}
                     {item.citation && (
@@ -425,11 +424,7 @@ export default function ReviewWorkspace({ courseId, section = "QUIZZES" }: { cou
                         )}
                       </div>
                     )}
-                    {item.citation?.excerpt && (
-                      <div className="p-2.5 bg-amber-50/70 rounded-xl border border-amber-200/60 text-[11px] text-amber-900 italic">
-                        &ldquo;{item.citation.excerpt}&rdquo;
-                      </div>
-                    )}
+                    {item.citation?.excerpt?.trim() && <SourceExcerpt text={item.citation.excerpt} />}
                   </div>
                 ))
               )}

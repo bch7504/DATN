@@ -9,6 +9,7 @@ import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
 import { MathText } from "@/components/quiz/math-text";
 import { QuizQuestionImage } from "@/components/quiz/quiz-question-image";
+import { SourceCitation } from "@/components/ui/source-citation";
 import { AssistantMessageContent } from "@/components/personal-documents/assistant-message-content";
 
 const statusLabels: Record<QuizDraft["status"], string> = { GENERATING: "Đang sinh câu hỏi", REVIEW_REQUIRED: "Chờ duyệt", READY: "Sẵn sàng", PUBLISHED: "Đã công bố", REJECTED: "Đã từ chối", GENERATION_FAILED: "Sinh câu hỏi thất bại" };
@@ -54,7 +55,13 @@ export default function StudentQuizDraftPage(): ReactElement {
           <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-emerald-800">Đáp án và giải thích</summary>
           <div className="space-y-2 border-t border-emerald-200 px-4 py-3 text-sm">
             <p className="font-semibold text-emerald-900">Đáp án đúng: {question.correctOptionId}. <MathText text={question.options.find((option) => option.id === question.correctOptionId)?.text ?? ""} /></p>
-            <div className="text-slate-700"><p className="mb-2 font-semibold">Vì sao chọn đáp án này:</p><AssistantMessageContent text={question.explanation} /></div>
+            {question.explanation?.trim() && (
+              <div className="min-w-0 overflow-x-auto rounded-xl bg-white p-3 leading-6 text-slate-700 [overflow-wrap:anywhere]">
+                <p className="mb-2 font-semibold">Vì sao chọn đáp án này:</p>
+                <AssistantMessageContent text={question.explanation} />
+              </div>
+            )}
+            {question.citation && <SourceCitation {...question.citation} />}
           </div>
         </details>
       </article>)}

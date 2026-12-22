@@ -444,14 +444,16 @@ export function PersonalDocumentAssistant({ onBackToLibrary }: { onBackToLibrary
                       {item.role === "assistant" ? <AssistantMessageContent text={item.content} /> : <p className="whitespace-pre-line">{item.content}</p>}
                       {item.citations && item.citations.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                          {item.citations.map((source) => (
+                          {item.citations.map((source, index) => (
                             <button
                               type="button"
-                              key={`${item.id}-${source.documentId}-${source.pageNumber}`}
+                              key={`${item.id}-${source.documentId}-${source.pageNumber}-${index}`}
                               onClick={() => setCitation(source)}
                               className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-ptit-red"
                             >
-                              <FileText className="h-3.5 w-3.5" /> Trang {source.pageNumber}
+                              <FileText className="h-3.5 w-3.5 shrink-0" />
+                              {item.citations && item.citations.length > 1 && <span className="max-w-48 truncate">{source.documentName}</span>}
+                              <span className="shrink-0">Trang {source.pageNumber}</span>
                             </button>
                           ))}
                         </div>

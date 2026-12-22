@@ -9,8 +9,7 @@ import { readQuizResultSession } from "@/lib/quiz-attempt-session";
 import type { SubmitAttemptResponse } from "@/types/quiz";
 import { ErrorAlert } from "@/components/ui/error-states";
 import { LoadingSpinner } from "@/components/ui/loading-states";
-import { MathText } from "@/components/quiz/math-text";
-import { QuizQuestionImage } from "@/components/quiz/quiz-question-image";
+import { QuizReviewCard } from "@/components/quiz/quiz-review-card";
 
 interface ResultHeader {
   quizTitle: string;
@@ -78,34 +77,9 @@ export default function QuizAttemptResultPage(): ReactElement {
     {loading && header && <LoadingSpinner text="Đang tải chi tiết từng câu..." />}
     {detail && <section className="space-y-4" aria-labelledby="review-title">
       <h2 id="review-title" className="text-lg font-bold text-slate-900">Chi tiết từng câu</h2>
-      {detail.questionReviews.map((review, index) => <article key={review.questionId} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-bold text-slate-900">Câu {index + 1}. <MathText text={review.questionText} /></h3>
-          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${review.isCorrect ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{review.isCorrect ? "Đúng" : "Sai"}</span>
-        </div>
-        {review.image && <QuizQuestionImage image={review.image} />}
-        <ul className="space-y-2 text-sm">
-          {review.options.map((option) => {
-            const isCorrect = option.index === review.correctOptionIndex;
-            const isChosen = option.index === review.selectedOptionIndex;
-            return <li key={option.index} className={`flex gap-2 rounded-xl border p-3 ${isCorrect ? "border-emerald-200 bg-emerald-50" : isChosen ? "border-rose-200 bg-rose-50" : "border-slate-200"}`}>
-              <strong>{String.fromCharCode(65 + option.index)}.</strong>
-              <span className="flex-1"><MathText text={option.text} /></span>
-              {isCorrect && <span className="text-xs font-bold text-emerald-700">Đáp án đúng</span>}
-              {isChosen && !isCorrect && <span className="text-xs font-bold text-rose-700">Bạn chọn</span>}
-            </li>;
-          })}
-        </ul>
-        {review.selectedOptionIndex === null && <p className="text-xs font-semibold text-amber-700">Bạn chưa chọn đáp án cho câu này.</p>}
-        {review.explanation && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><strong>Giải thích: </strong><MathText text={review.explanation} /></p>}
-        {review.citations.map((citation, citationIndex) => <div key={`${citation.documentId}-${citation.pageNumber}-${citationIndex}`} className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-blue-800">
-            <span>Nguồn: trang {citation.pageNumber}</span>
-            <Link href={`/materials/${encodeURIComponent(citation.documentId)}/viewer?page=${citation.pageNumber}`} className="text-red-700 hover:underline">Mở trang nguồn</Link>
-          </div>
-          {citation.excerpt && <p className="mt-2 line-clamp-4 whitespace-pre-line text-xs text-slate-600">{citation.excerpt}</p>}
-        </div>)}
-      </article>)}
+      {detail.questionReviews.map((review, index) => (
+        <QuizReviewCard key={review.questionId} review={review} number={index + 1} />
+      ))}
     </section>}
   </main>;
 }

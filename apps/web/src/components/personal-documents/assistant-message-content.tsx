@@ -19,6 +19,23 @@ function inline(text: string, depth = 0): ReactNode {
   });
 }
 
+// Split only structural pipes. Keep absolute values in formulas and literal pipes in code.
+function cells(line: string): string[] {
+  return line.trim().replace(/^\||(?<!\\)\|$/g, "")
+    .split(/(\$[^$\n]+\$|`[^`\n]+`|\\\||\|)/g)
+    .reduce<string[]>((row, token) => {
+      if (token === "|") row.push("");
+      else row[row.length - 1] += token === "\\|" ? "|" : token;
+      return row;
+    }, [""]).map(cell => cell.trim());
+}
+
+function startsTable(lines: string[], index: number): boolean {
+  const separator = lines[index + 1];
+  return !!separator && lines[index].includes("|") && separator.includes("|")
+    && /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/.test(separator);
+}
+
 /** Args: required answer text; input is untrusted assistant output, not executable HTML.
  * Output: headings, paragraphs, lists, code and delimited LaTeX; internal chunk markers hidden.
  * Citation buttons remain rendered from Java's structured citations by the parent.
@@ -52,6 +69,32 @@ export function AssistantMessageContent({ text }: { text: string }): ReactElemen
       blocks.push(<div key={blocks.length} className="max-w-full overflow-x-auto"><MathText text={math.join("\n")} /></div>);
       continue;
     }
+    if (startsTable(lines, cursor)) {
+      const headers = cells(line);
+      const rows: string[][] = [];
+      cursor += 2;
+      while (cursor < lines.length && lines[cursor].includes("|")) {
+        const row = cells(lines[cursor]);
+        if (row.length !== headers.length) break;
+        rows.push(row);
+        cursor++;
+      }
+      blocks.push(
+        <div key={blocks.length} className="max-w-full overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-100 text-slate-900">
+              <tr>{headers.map((cell, i) => <th key={i} scope="col" className="min-w-24 px-3 py-2">{inline(cell)}</th>)}</tr>
+            </thead>
+            <tbody>{rows.map((row, i) => (
+              <tr key={i} className="border-t border-slate-200 even:bg-slate-50">
+                {row.map((cell, j) => <td key={j} className="px-3 py-2 align-top">{inline(cell)}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (heading) {
       const Heading = `h${Math.min(heading[1].length + 1, 6)}` as "h2" | "h3" | "h4" | "h5" | "h6";
@@ -73,7 +116,7 @@ export function AssistantMessageContent({ text }: { text: string }): ReactElemen
       continue;
     }
     const paragraph = [lines[cursor++]];
-    while (cursor < lines.length && lines[cursor].trim() && !/^(#{1,6}\s|```|\$\$|[-+*]\s|\d+[.)]\s)/.test(lines[cursor].trim())) paragraph.push(lines[cursor++]);
+    while (cursor < lines.length && lines[cursor].trim() && !startsTable(lines, cursor) && !/^(#{1,6}\s|```|\$\$|[-+*]\s|\d+[.)]\s)/.test(lines[cursor].trim())) paragraph.push(lines[cursor++]);
     blocks.push(<p key={blocks.length} className="whitespace-pre-line">{inline(paragraph.join("\n"))}</p>);
   }
   return <div className="min-w-0 space-y-3 break-words">{blocks}</div>;

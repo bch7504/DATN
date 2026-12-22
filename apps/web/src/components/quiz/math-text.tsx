@@ -35,8 +35,7 @@ export function MathText({ text, className = "" }: MathTextProps): ReactElement 
           trust: false,
         });
 
-        const Element = isDisplay ? "div" : "span";
-        return <Element key={index} className={isDisplay ? "my-2 overflow-x-auto" : ""} dangerouslySetInnerHTML={{ __html: html }} />;
+        return <span key={index} className={isDisplay ? "my-2 block overflow-x-auto" : ""} dangerouslySetInnerHTML={{ __html: html }} />;
       })}
     </span>
   );
