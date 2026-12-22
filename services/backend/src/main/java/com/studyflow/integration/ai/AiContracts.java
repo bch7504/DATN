@@ -29,18 +29,34 @@ public final class AiContracts {
     public enum QuizGenerationStatus { DRAFT_CREATED, NO_EVIDENCE }
     public enum QuizDraftSource { PDF_GROUNDED, IMPORTED_TEXT }
 
-    /** One PDF/version/page scope already authorized by Java business services. */
+    /** Authorized PDF scope; optional names/page count are descriptive, not authorization. */
     public record AuthorizedDocument(
             UUID documentId,
             int documentVersion,
             UUID ownerId,
             SourceType sourceType,
-            List<Integer> allowedPages
+            List<Integer> allowedPages,
+            String displayName,
+            String fileName,
+            Integer pageCount
     ) {
+        /** Existing callers may omit descriptive metadata. */
+        public AuthorizedDocument(UUID documentId, int documentVersion, UUID ownerId,
+                                  SourceType sourceType, List<Integer> allowedPages) {
+            this(documentId, documentVersion, ownerId, sourceType, allowedPages, null, null, null);
+        }
+
         public AuthorizedDocument {
             Objects.requireNonNull(documentId, "documentId");
             Objects.requireNonNull(sourceType, "sourceType");
             if (documentVersion < 1) throw new IllegalArgumentException("documentVersion must be positive");
+            if (pageCount != null && pageCount < 1) {
+                throw new IllegalArgumentException("pageCount must be positive");
+            }
+            if ((displayName != null && (displayName.isBlank() || displayName.length() > 500))
+                    || (fileName != null && (fileName.isBlank() || fileName.length() > 500))) {
+                throw new IllegalArgumentException("document names must contain 1 to 500 characters");
+            }
             if (sourceType == SourceType.PERSONAL_PDF && ownerId == null) {
                 throw new IllegalArgumentException("Personal PDF requires ownerId");
             }

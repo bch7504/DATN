@@ -37,6 +37,9 @@ class AuthorizedDocumentRequest(WireModel):
     owner_id: UUID | None = None
     source_type: SourceType
     allowed_pages: tuple[int, ...] | None = None
+    display_name: str | None = Field(default=None, min_length=1, max_length=500)
+    file_name: str | None = Field(default=None, min_length=1, max_length=500)
+    page_count: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def validate_document(self) -> "AuthorizedDocumentRequest":
@@ -63,6 +66,9 @@ class AuthorizedDocumentRequest(WireModel):
             owner_id=self.owner_id,
             source_type=self.source_type,
             allowed_pages=self.allowed_pages,
+            display_name=self.display_name,
+            file_name=self.file_name,
+            page_count=self.page_count,
         )
 
 

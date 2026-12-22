@@ -10,9 +10,11 @@ from app.schemas.orchestration import (
     AssistantRunStatus,
     AssistantTool,
     ConversationTurn,
+    SummaryTargetKind,
 )
 from app.services.grounded_generation import GroundedAnswerService, GroundedQuizService
 from app.services.imported_quiz import ImportedQuizService
+from app.services.summary_scope import explicit_narrowing_requested
 
 
 class PersonalAssistantOrchestrator:
@@ -137,15 +139,36 @@ class PersonalAssistantOrchestrator:
                 quiz=quiz,
             )
 
-        operation = (
-            self._answer_service.summarize
-            if decision.selected_tool is AssistantTool.SUMMARIZE_DOCUMENT
-            else self._answer_service.answer
-        )
-        answer_result = await operation(
-            instruction=contextual_message,
-            scope=scope,
-        )
+        if decision.selected_tool is AssistantTool.SUMMARIZE_DOCUMENT:
+            target_scope = (
+                self._answer_service.resolve_summary_target(
+                    target=decision.summary_args, scope=scope
+                )
+                if decision.summary_args is not None
+                and not (
+                    decision.summary_args.kind is SummaryTargetKind.ALL_SELECTED
+                    and explicit_narrowing_requested(normalized_message)
+                )
+                else None
+            )
+            if target_scope is None:
+                return AssistantRunResult(
+                    selected_tool=AssistantTool.NEEDS_CLARIFICATION,
+                    status=AssistantRunStatus.NEEDS_CLARIFICATION,
+                    clarification_question=(
+                        "Bạn muốn tóm tắt toàn bộ, PDF nào, chương nào hay phạm vi trang nào? "
+                        "Hãy chỉ rõ phạm vi trong các tài liệu đã chọn."
+                    ),
+                )
+            answer_result = await self._answer_service.summarize(
+                instruction=contextual_message,
+                scope=target_scope,
+            )
+        else:
+            answer_result = await self._answer_service.answer(
+                instruction=contextual_message,
+                scope=scope,
+            )
         if answer_result.status is AnswerStatus.NO_EVIDENCE:
             return AssistantRunResult(
                 selected_tool=decision.selected_tool,

@@ -38,6 +38,9 @@ class AuthorizedDocument(GroundingModel):
     owner_id: UUID | None = None
     source_type: SourceType
     allowed_pages: tuple[int, ...] | None = None
+    display_name: str | None = Field(default=None, min_length=1, max_length=500)
+    file_name: str | None = Field(default=None, min_length=1, max_length=500)
+    page_count: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def require_personal_owner(self) -> "AuthorizedDocument":

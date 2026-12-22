@@ -127,7 +127,9 @@ public class PersonalAssistantService {
                     conversationId,
                     scope.stream().map(document -> new AiContracts.AuthorizedDocument(
                             document.getId(), document.getDocumentVersion(), document.getOwnerId(),
-                            AiContracts.SourceType.PERSONAL_PDF, null)).toList(),
+                            AiContracts.SourceType.PERSONAL_PDF, null,
+                            document.getDisplayName(), document.getFileName(),
+                            document.getPageCount())).toList(),
                     history,
                     normalized), requestId).result();
         } catch (AiServiceException exception) {

@@ -26,6 +26,8 @@ from app.schemas.orchestration import (
     ConversationRole,
     ConversationTurn,
     IntentDecision,
+    SummaryTarget,
+    SummaryTargetKind,
 )
 from app.services.grounded_generation import GroundedAnswerService, GroundedQuizService
 from app.services.imported_quiz import ImportedQuizService
@@ -118,6 +120,12 @@ class FakeChunkRepository:
 
     def collect(self, *, scope: AuthorizedScope, limit: int) -> tuple[RetrievedEvidence, ...]:
         """Return synthetic chunks. Args: scope, limit. Returns: evidence. Raises: none."""
+        return self._evidence[:limit]
+
+    def summary_page_heads(
+        self, *, scope: AuthorizedScope, limit: int
+    ) -> tuple[RetrievedEvidence, ...]:
+        """Return synthetic previews; RetrievalService still checks authorization."""
         return self._evidence[:limit]
 
 
@@ -796,6 +804,7 @@ async def test_orchestrator_routes_summary_to_grounded_answer_tool() -> None:
             IntentDecision(
                 selected_tool=AssistantTool.SUMMARIZE_DOCUMENT,
                 confidence=0.95,
+                summary_args=SummaryTarget(kind=SummaryTargetKind.ALL_SELECTED),
             )
         ),
         answer_service=GroundedAnswerService(
@@ -821,6 +830,61 @@ async def test_orchestrator_routes_summary_to_grounded_answer_tool() -> None:
     assert result.selected_tool is AssistantTool.SUMMARIZE_DOCUMENT
     assert result.status is AssistantRunStatus.SUMMARIZED
     assert result.citations[0].document_id == document_id
+
+
+@pytest.mark.anyio
+async def test_summary_target_narrows_before_fifty_chunk_limit() -> None:
+    """Five selected PDFs may exceed 50 chunks while the requested chapter fits."""
+    owner = uuid4()
+    documents = tuple(
+        AuthorizedDocument(
+            document_id=uuid4(), document_version=1, owner_id=owner,
+            source_type=SourceType.PERSONAL_PDF, display_name=f"Chương {n}", page_count=20,
+        )
+        for n in range(1, 6)
+    )
+    evidence = tuple(
+        _evidence(
+            document_id=doc.document_id, owner_id=owner,
+            evidence_id=f"chunk:{doc.document_id}:{index}", page_number=index + 1,
+        )
+        for doc in documents
+        for index in range(20)
+    )
+
+    class ScopedRepository(FakeChunkRepository):
+        """Synthetic repository respecting the authorized document subset."""
+
+        def collect(self, *, scope: AuthorizedScope, limit: int) -> tuple[RetrievedEvidence, ...]:
+            """Return exactly the selected scope, bounded by the repository limit."""
+            self.selected = tuple(doc.document_id for doc in scope.documents)
+            return tuple(
+                item for item in evidence if item.document_id in self.selected
+            )[:limit]
+
+    repo = ScopedRepository(evidence)
+    retrieval = RetrievalService(
+        embedding_client=FakeEmbeddingClient(), chunk_repository=repo
+    )
+    client = FakeAnswerClient(
+        GeneratedAnswer(answer="Tóm tắt chương 1", cited_evidence_ids=(evidence[0].evidence_id,))
+    )
+    orchestrator = PersonalAssistantOrchestrator(
+        intent_client=FakeIntentClient(IntentDecision(
+            selected_tool=AssistantTool.SUMMARIZE_DOCUMENT, confidence=0.99,
+            summary_args=SummaryTarget(kind=SummaryTargetKind.CHAPTER, chapter_number=1),
+        )),
+        answer_service=GroundedAnswerService(retrieval_service=retrieval, generation_client=client),
+        quiz_service=GroundedQuizService(
+            retrieval_service=retrieval, generation_client=FakeQuizClient(_unused_generated_quiz())
+        ),
+    )
+    scope = AuthorizedScope(actor_id=owner, documents=documents)
+    result = await orchestrator.run(message="Tóm tắt chương 1", scope=scope)
+    assert result.status is AssistantRunStatus.SUMMARIZED
+    assert repo.selected == (documents[0].document_id,)
+    assert result.citations[0].document_id == documents[0].document_id
+    assert client.call_count == 1
 
 
 @pytest.mark.anyio

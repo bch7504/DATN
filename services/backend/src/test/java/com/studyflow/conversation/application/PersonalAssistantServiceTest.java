@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 
 /** Verifies Java rejects malformed Personal Assistant output before persisting conversation history. */
@@ -98,6 +99,24 @@ class PersonalAssistantServiceTest {
         assertThat(response.status()).isEqualTo("ANSWERED");
         assertThat(response.citations()).hasSize(1);
         assertThat(response.citations().get(0).pageNumber()).isEqualTo(2);
+        var capture = ArgumentCaptor.forClass(AiContracts.PersonalAssistantRunRequest.class);
+        verify(ai).runPersonalAssistant(capture.capture(), eq("request-1"));
+        var sent = capture.getValue().documents().get(0);
+        assertThat(sent.documentId()).isEqualTo(document.getId());
+        assertThat(sent.ownerId()).isEqualTo(studentId);
+        assertThat(sent.displayName()).isEqualTo("Personal PDF");
+        assertThat(sent.fileName()).isEqualTo("personal.pdf");
+        assertThat(sent.pageCount()).isEqualTo(5);
+        assertThat(sent.allowedPages()).isNull();
+    }
+
+    /** Descriptive metadata is validated at the internal wire boundary. */
+    @Test
+    void rejectsInvalidSummaryMetadata() {
+        assertThatThrownBy(() -> new AiContracts.AuthorizedDocument(
+                document.getId(), 1, studentId, AiContracts.SourceType.PERSONAL_PDF,
+                null, "PDF", "pdf.pdf", 0))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     /** ANSWERED without evidence violates the structured contract and must not be saved. */

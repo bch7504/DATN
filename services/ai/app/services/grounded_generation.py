@@ -14,8 +14,9 @@ from app.schemas.grounding import (
     QuizQuestionDraft,
     RetrievedEvidence,
 )
-from app.schemas.orchestration import ConversationTurn
+from app.schemas.orchestration import ConversationTurn, SummaryTarget
 from app.services.retrieval import RetrievalService
+from app.services.summary_scope import resolve_summary_scope
 
 
 class InvalidGenerationOutput(RuntimeError):
@@ -105,6 +106,21 @@ class GroundedAnswerService:
                 citations=citations,
             )
         return GroundedAnswerResult(status=AnswerStatus.NO_EVIDENCE)
+
+    def resolve_summary_target(
+        self, *, target: SummaryTarget, scope: AuthorizedScope
+    ) -> AuthorizedScope | None:
+        """Resolve the requested chapter/PDF/page subset before loading summary chunks.
+
+        Args: target: structured user intent; scope: immutable Java authorization.
+        Returns: Narrowed authorized scope or None when clarification is necessary.
+        Raises: database errors if authorized previews cannot be loaded.
+        """
+        return resolve_summary_scope(
+            target=target,
+            scope=scope,
+            page_heads=self._retrieval_service.summary_page_heads,
+        )
 
     async def summarize(self, *, instruction: str, scope: AuthorizedScope) -> GroundedAnswerResult:
         """Summarize every chunk in the bounded scope, preserving source citations.

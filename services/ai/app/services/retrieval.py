@@ -103,6 +103,18 @@ class RetrievalService:
             limit=limit,
         )
 
+    def summary_page_heads(self, *, scope: AuthorizedScope) -> tuple[RetrievedEvidence, ...]:
+        """Preview permitted page headings without embedding or top-k search.
+
+        Args: scope: Java-authorized document/page subset.
+        Returns: At most 5000 authorized page previews for chapter detection.
+        Raises: ValueError when the preview scope is too large.
+        """
+        previews = self._chunk_repository.summary_page_heads(scope=scope, limit=5001)
+        if len(previews) > 5000:
+            raise ValueError("summary chapter scope exceeds page preview budget")
+        return tuple(item for item in previews if _is_authorized(item, scope.documents))
+
     def collect_for_summary(
         self, *, scope: AuthorizedScope, max_chunks: int = 50
     ) -> tuple[RetrievedEvidence, ...]:

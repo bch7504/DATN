@@ -44,6 +44,16 @@ class ChunkRepository(Protocol):
         Raises: ValueError for limits; database errors for unavailable storage.
         """
 
+    def summary_page_heads(
+        self, *, scope: AuthorizedScope, limit: int
+    ) -> tuple[RetrievedEvidence, ...]:
+        """Read first-chunk previews inside scope for chapter identification.
+
+        Args: Java authorization and positive page limit (at most 5001).
+        Returns: Ordered page previews, not generation evidence.
+        Raises: ValueError for limits; database errors for unavailable storage.
+        """
+
 
 class PgVectorChunkRepository:
     """SQLAlchemy implementation that applies scope before vector ranking."""
@@ -287,4 +297,67 @@ class PgVectorChunkRepository:
                 relevance_score=1.0,
             )
             for chunk in rows
+        )
+
+    def summary_page_heads(
+        self, *, scope: AuthorizedScope, limit: int
+    ) -> tuple[RetrievedEvidence, ...]:
+        """Read first 500 characters of each permitted page's first chunk.
+
+        Args: scope: authorized versions/owners/pages; limit: maximum preview rows.
+        Returns: Bounded ordered page previews, not summary-generation evidence.
+        Raises: ValueError for limits; SQLAlchemyError on database failure.
+        """
+        if not 1 <= limit <= 5001:
+            raise ValueError("page preview limit must be between 1 and 5001")
+        clauses = []
+        for document in scope.documents:
+            clause = and_(
+                DocumentChunk.document_id == document.document_id,
+                DocumentChunk.document_version == document.document_version,
+                DocumentChunk.source_type == document.source_type.value,
+            )
+            if document.owner_id is not None:
+                clause = and_(clause, DocumentChunk.owner_id == document.owner_id)
+            if document.allowed_pages is not None:
+                clause = and_(clause, DocumentChunk.page_number.in_(document.allowed_pages))
+            clauses.append(clause)
+        rows = self._session.execute(
+            select(
+                DocumentChunk.id,
+                DocumentChunk.document_id,
+                DocumentChunk.document_version,
+                DocumentChunk.owner_id,
+                DocumentChunk.source_type,
+                DocumentChunk.page_number,
+                DocumentChunk.chunk_index,
+                func.substr(DocumentChunk.content, 1, 500).label("excerpt"),
+            )
+            .join(DocumentIndex, DocumentChunk.index_id == DocumentIndex.id)
+            .where(
+                DocumentIndex.status == IndexStatus.ACTIVE.value,
+                DocumentIndex.embedding_model == self._embedding_model,
+                DocumentIndex.embedding_dimensions == self._embedding_dimensions,
+                or_(*clauses),
+            )
+            .distinct(DocumentChunk.document_id, DocumentChunk.page_number)
+            .order_by(
+                DocumentChunk.document_id, DocumentChunk.page_number, DocumentChunk.chunk_index
+            )
+            .limit(limit)
+        ).all()
+        return tuple(
+            RetrievedEvidence(
+                evidence_id=f"chunk:{row.id}",
+                document_id=row.document_id,
+                document_version=row.document_version,
+                owner_id=row.owner_id,
+                source_type=row.source_type,
+                page_number=row.page_number,
+                chunk_index=row.chunk_index,
+                excerpt=row.excerpt,
+                relevance_score=1.0,
+            )
+            for row in rows
+            if row.excerpt.strip()
         )

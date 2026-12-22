@@ -78,6 +78,7 @@ async def test_pdf_to_grounded_http_result(
                 "quizArgs": {"questionCount": 1, "difficulty": "EASY", "topic": "Atomicity"}
                 if flow == "GENERATE_QUIZ"
                 else None,
+                "summaryArgs": {"kind": "ALL_SELECTED"} if flow == "SUMMARIZE_DOCUMENT" else None,
                 "clarificationQuestion": None,
             }
         else:

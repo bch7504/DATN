@@ -51,12 +51,56 @@ class ContextualizedQuery(OrchestrationModel):
     query: str = Field(min_length=1, max_length=2000)
 
 
+class SummaryTargetKind(StrEnum):
+    """Requested scope, never an authorization grant."""
+
+    ALL_SELECTED = "ALL_SELECTED"
+    DOCUMENT = "DOCUMENT"
+    CHAPTER = "CHAPTER"
+    PAGE_RANGE = "PAGE_RANGE"
+    UNRESOLVED = "UNRESOLVED"
+
+
+class SummaryTarget(OrchestrationModel):
+    """Structured request to narrow an already-authorized summary scope."""
+
+    kind: SummaryTargetKind
+    document_names: tuple[str, ...] = Field(default=(), max_length=10)
+    chapter_number: int | None = Field(default=None, ge=1, le=999)
+    chapter_title: str | None = Field(default=None, min_length=1, max_length=300)
+    start_page: int | None = Field(default=None, ge=1, le=5000)
+    end_page: int | None = Field(default=None, ge=1, le=5000)
+
+    @model_validator(mode="after")
+    def validate_target(self) -> "SummaryTarget":
+        """Check target shape; return validated intent or raise ValueError."""
+        if any(not name.strip() or len(name) > 500 for name in self.document_names):
+            raise ValueError("invalid summary document name")
+        if self.kind is SummaryTargetKind.CHAPTER:
+            if self.chapter_number is None and self.chapter_title is None:
+                raise ValueError("chapter target needs a number or title")
+        elif self.chapter_number is not None or self.chapter_title is not None:
+            raise ValueError("chapter fields require CHAPTER")
+        if self.kind is SummaryTargetKind.PAGE_RANGE:
+            if self.start_page is None or self.end_page is None or self.end_page < self.start_page:
+                raise ValueError("page range requires ordered start and end")
+        elif self.start_page is not None or self.end_page is not None:
+            raise ValueError("page fields require PAGE_RANGE")
+        if self.kind is SummaryTargetKind.DOCUMENT and not self.document_names:
+            raise ValueError("document target requires names")
+        if self.kind in {SummaryTargetKind.ALL_SELECTED, SummaryTargetKind.UNRESOLVED}:
+            if self.document_names:
+                raise ValueError("all-selected/unresolved target cannot name documents")
+        return self
+
+
 class IntentDecision(OrchestrationModel):
     """Provider decision that remains subject to deterministic validation."""
 
     selected_tool: AssistantTool
     confidence: float = Field(ge=0.0, le=1.0)
     quiz_args: QuizGenerationArgs | None = None
+    summary_args: SummaryTarget | None = None
     clarification_question: str | None = Field(default=None, min_length=1, max_length=300)
 
     @model_validator(mode="after")
@@ -76,6 +120,12 @@ class IntentDecision(OrchestrationModel):
 
         if self.selected_tool is not AssistantTool.GENERATE_QUIZ and self.quiz_args is not None:
             raise ValueError("quiz_args is only valid for GENERATE_QUIZ")
+
+        if (
+            self.selected_tool is not AssistantTool.SUMMARIZE_DOCUMENT
+            and self.summary_args is not None
+        ):
+            raise ValueError("summary_args is only valid for SUMMARIZE_DOCUMENT")
 
         if self.selected_tool is AssistantTool.NEEDS_CLARIFICATION:
             if self.clarification_question is None:
