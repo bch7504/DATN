@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { AssistantMessageContent } from "./assistant-message-content";
 
-// Conservative vocabulary: accented Vietnamese syllables only, so ASCII math variables are not joined.
+// Curated Vietnamese words only; arbitrary ASCII variables and unknown fragments are not joined.
 const DISPLAY_WORDS = [
   "chương", "hệ", "đếm", "giới", "thiệu", "thập", "phân", "nhị", "bát", "lục",
   "của", "là", "chỉ", "nên", "rất", "dễ", "thể", "hiện", "bằng", "các", "thiết", "bị",
@@ -15,6 +15,9 @@ const DISPLAY_WORDS = [
   "vị", "trí", "mỗi", "này", "tăng", "dần", "phải", "trái", "gọi", "bất", "kỳ", "bằng",
   "độ", "có", "không", "nhận", "thành", "lượng", "nhất", "nhỏ", "lớn", "phần", "âm",
   "tài", "liệu", "nội", "dung", "định", "nghĩa", "khái", "niệm", "mô", "phỏng", "thức",
+  "cứ", "đặc", "chức", "năng", "loại", "chính", "tổ", "hợp", "tuần", "trình", "bày",
+  "đầu", "vào", "ổn", "cấu", "trúc", "trong", "xét", "phụ", "thuộc", "tín", "dùng",
+  "để", "phương", "pháp", "hàm", "bảng", "kiểm", "tra", "giải", "mã", "cổng", "nhị",
 ];
 const SPLIT_WORD = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${[...new Set(DISPLAY_WORDS)]
   .sort((left, right) => right.length - left.length).map((word) => [...word].join("[ \\t]*")).join("|")})(?![\\p{L}\\p{N}_])`, "giu");
@@ -72,9 +75,12 @@ export function CitationExcerpt({ text }: { text: string }): ReactElement {
   // Preserve Markdown line boundaries and formula whitespace instead of reflowing structured sources.
   const structured = /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|\||\x60{3})|\*\*|__|\$|\\[[(]|^.*\|.*\r?\n\s*:?-+:?\s*\|/m.test(text);
   const display = structured ? text : excerptParagraphs(text).join("\n\n");
+  const startsMidSentence = !structured && /^\p{Ll}/u.test(display);
+  const endsMidSentence = !structured && !!display && !/[.!?…]$/u.test(display);
+  const visible = `${startsMidSentence ? "… " : ""}${display}${endsMidSentence ? " …" : ""}`;
   return <div className="space-y-5">
     <blockquote aria-label="Đoạn trích từ tài liệu" className="min-w-0 overflow-x-auto [overflow-wrap:anywhere] space-y-5 rounded-2xl border border-slate-200 bg-white p-4 font-sans text-base font-normal leading-8 tracking-normal text-slate-800 sm:p-6">
-      {display.trim() ? <AssistantMessageContent text={display} /> : <p className="text-slate-500">Nguồn này chưa có đoạn trích văn bản.</p>}
+      {visible.trim() ? <AssistantMessageContent text={visible} /> : <p className="text-slate-500">Nguồn này chưa có đoạn trích văn bản.</p>}
     </blockquote>
     <p className="text-xs leading-5 text-slate-500">Bạn có thể đối chiếu nội dung trên với bản trích xuất gốc bên dưới.</p>
     <details className="rounded-xl border border-slate-200 bg-slate-50 p-4">

@@ -34,6 +34,7 @@ from app.services.grounded_generation import (
     GroundedAnswerService,
     GroundedQuizService,
     InvalidGenerationOutput,
+    _citation_excerpt,
 )
 from app.services.imported_quiz import ImportedQuizService
 from app.services.orchestrator import PersonalAssistantOrchestrator
@@ -476,6 +477,15 @@ async def test_retrieval_post_filter_blocks_wrong_owner_and_disallowed_page() ->
     )
 
     assert tuple(item.evidence_id for item in result) == ("allowed",)
+
+
+def test_long_citation_ends_at_sentence_or_word_boundary() -> None:
+    """Shared citation creation must avoid clipping the last source word."""
+    source = "Cổng logic xử lý tín hiệu đầu vào. " * 60
+    excerpt = _citation_excerpt(source)
+    assert len(excerpt) <= 1200
+    assert excerpt.endswith(". …")
+    assert excerpt[:-2] in source
 
 
 @pytest.mark.anyio

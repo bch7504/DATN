@@ -62,6 +62,25 @@ test('Assistant supports alternate math delimiters and malformed/empty input wit
   assert.doesNotThrow(()=>render(''));
 });
 
+test('Assistant renders a compact Markdown truth table as table cells', () => {
+  const html=render('Bảng trạng thái của cổng NOT là:\n| $A$ | $f$ |\n|--|--|\n| 0 | 1 |\n| 1 | 0 |');
+  assert.match(html,/<table/);
+  assert.match(html,/<thead/);
+  assert.match(html,/<th[^>]*scope="col"/);
+  assert.equal((html.match(/<tr/g)||[]).length,3);
+  assert.match(html,/<td[^>]*>0<\/td>/);
+  assert.match(html,/<td[^>]*>1<\/td>/);
+  assert.match(html,/katex/);
+  assert.doesNotMatch(html,/\|--\|--\|/);
+});
+
+test('Assistant escapes untrusted HTML inside Markdown table cells', () => {
+  const html=render('| Tên | Giá trị |\n|---|---|\n| <img src=x onerror=alert(1)> | 1 |');
+  assert.match(html,/<table/);
+  assert.match(html,/&lt;img/);
+  assert.doesNotMatch(html,/<img/);
+});
+
 test('De Morgan Tutor answer renders both overline formulas and preserves separated numbered list starts',()=>{
   const answer='Định lý De Morgan gồm hai quy tắc:\n\n1. Phủ định của một tích logic:\n$$\\overline{A\\cdot B}=\\overline{A}+\\overline{B}$$\n\n2. Phủ định của một tổng logic:\n$$\\overline{A+B}=\\overline{A}\\cdot\\overline{B}$$\n\nĐổi **AND thành OR** và **OR thành AND**.';
   const html=render(answer);
@@ -95,6 +114,17 @@ test('Citation display joins known Vietnamese PDF fragments but preserves math a
   const html=renderToStaticMarkup(React.createElement(CitationExcerpt,{text:original}));
   assert.match(html,/Trọng số tương ứng/);
   assert.ok(html.includes(original),'Verbatim source must remain in the expandable original');
+});
+
+test('Citation marks a cut-off source and joins verified PDF word fragments',()=>{
+  const original='ịnh tuyến trong việc truyền dẫn. Căn c ứ vào đ ặc điểm và ch ức năng của mạch t ổ hợp';
+  const cleaned=cleanExcerptText(original);
+  assert.match(cleaned,/Căn cứ vào đặc điểm và chức năng của mạch tổ hợp/);
+  assert.ok(cleaned.startsWith('ịnh tuyến'));
+  const html=renderToStaticMarkup(React.createElement(CitationExcerpt,{text:original}));
+  assert.match(html,/… ịnh tuyến/);
+  assert.match(html,/hợp …/);
+  assert.ok(html.includes(original),'The expandable original remains unchanged');
 });
 
 test('Citation removes an exact repeated passage separated by a glued page footer, not similar unique sentences',()=>{

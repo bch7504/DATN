@@ -1,5 +1,7 @@
 """Grounded answer, summary, and quiz generation services."""
 
+import re
+
 from app.clients.protocols import AnswerGenerationClient, QuizGenerationClient
 from app.repositories.models import SourceType
 from app.schemas.grounding import (
@@ -404,12 +406,40 @@ def _citations_from_ids(
                 document_id=item.document_id,
                 document_version=item.document_version,
                 page_number=item.page_number,
-                excerpt=item.excerpt[:1200],
+                excerpt=_citation_excerpt(item.excerpt),
             )
         )
     if not citations:
         raise InvalidGenerationOutput("provider output must cite at least one evidence chunk")
     return tuple(citations)
+
+
+def _citation_excerpt(source: str) -> str:
+    """Bound a trusted source excerpt without cutting its last word.
+
+    Args:
+        source: Non-empty text of one authorized retrieved chunk.
+
+    Returns:
+        Original source text up to 1,200 characters, ending at a sentence or
+        word boundary where possible; an ellipsis marks truncation.
+
+    Raises:
+        None. The source was validated by RetrievedEvidence.
+    """
+    text = source.strip()
+    if len(text) <= 1200:
+        return text
+    limit = 1198
+    sentence_ends = tuple(
+        match.end() for match in re.finditer(r"[.!?](?=\s|$)", text[:limit])
+        if match.end() >= limit // 2
+    )
+    if sentence_ends:
+        end = sentence_ends[-1]
+    else:
+        end = max((index for index in range(limit) if text[index].isspace()), default=limit)
+    return text[:end].rstrip() + " …"
 
 
 def _image_reference_from_id(

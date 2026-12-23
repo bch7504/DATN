@@ -2,12 +2,14 @@
 
 from io import BytesIO
 
+import pymupdf
 import pytest
 from pypdf import PdfWriter
 from reportlab.pdfgen import canvas
 
 from app.pipelines.chunking import chunk_pages
 from app.pipelines.parsers.pdf import PdfProcessingError, _normalize_text, extract_pdf_pages
+from app.pipelines.parsers.pdf_layout import _repair_inferred_spaces, extract_page_layout
 from app.schemas.documents import ExtractedPage
 
 
@@ -119,3 +121,43 @@ def test_chunk_pages_keeps_chunks_inside_source_page() -> None:
     assert [chunk.chunk_index for chunk in chunks] == list(range(len(chunks)))
     assert {chunk.page_number for chunk in chunks} == {1, 2}
     assert all(("alpha" in chunk.text) ^ ("beta" in chunk.text) for chunk in chunks)
+
+
+def test_overlap_starts_at_complete_words_and_prefers_complete_sentences() -> None:
+    """New evidence must not begin with a fragment from the overlap offset."""
+    sentences = [f"Câu {index} giải thích nội dung trang tài liệu." for index in range(10)]
+    source = " ".join(sentences)
+    chunks = chunk_pages(
+        (ExtractedPage(page_number=1, text=source),),
+        max_characters=130,
+        overlap_characters=37,
+    )
+    assert len(chunks) > 2
+    assert all(chunk.text.startswith("Câu ") for chunk in chunks)
+    assert all(len(chunk.text) <= 130 for chunk in chunks)
+
+
+def test_pdf_spacing_repair_uses_only_inferred_gaps() -> None:
+    """Fix split Vietnamese syllables without joining genuine PDF word spaces."""
+    raw = "Đ ặc điểm của mạch tr ong số. Cổng logic có A + B.\n"
+    literal = "Đặc điểm của mạch trong số. Cổng logic có A + B.\n"
+    assert _repair_inferred_spaces(raw, literal) == literal
+    assert _repair_inferred_spaces("cổng logic", "cổnglogic") == "cổng logic"
+    assert _repair_inferred_spaces("A + B = C", "A+B=C") == "A + B = C"
+    assert _repair_inferred_spaces(
+        "Trong phép cộng, m a là ký hiệu.", "Trong phép cộng, ma là ký hiệu."
+    ) == "Trong phép cộng, m a là ký hiệu."
+    assert _repair_inferred_spaces("Đ ặc điểm", "Đặc điễm") == "Đ ặc điểm"
+
+
+def test_layout_repairs_inferred_letter_gap_but_preserves_real_spaces() -> None:
+    """A synthetic text-layer PDF reproduces the split citation source."""
+    output = BytesIO()
+    document = canvas.Canvas(output)
+    document.drawString(50, 700, "D")
+    document.drawString(61, 700, "ébut de chapitre")
+    document.showPage()
+    document.save()
+    with pymupdf.open(stream=output.getvalue(), filetype="pdf") as source:
+        layout = extract_page_layout(source[0], page_number=1)
+    assert layout.text == "Début de chapitre"

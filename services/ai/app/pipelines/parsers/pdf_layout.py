@@ -1,10 +1,24 @@
 """Deterministic page layout and Markdown table extraction with PyMuPDF."""
 
+import re
 from dataclasses import dataclass
 
 import pymupdf
 
 from app.pipelines.parsers.pdf import PdfProcessingError, _normalize_text
+
+VIETNAMESE_ONSETS = frozenset(
+    (
+        "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m",
+        "n", "ng", "ngh", "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+    )
+)
+MARKED_VOWELS = (
+    "áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩị"
+    "óòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
+)
+VOWEL_START = re.compile(f"^[aăâeêioôơuưy{MARKED_VOWELS}]", re.IGNORECASE)
+VIETNAMESE_MARK = re.compile(f"[ăâêôơưđ{MARKED_VOWELS}]", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -52,14 +66,24 @@ def extract_page_layout(
         )
 
     table_rectangles = tuple(pymupdf.Rect(table.bbox) for table in table_objects)
+    # Compare ordinary text with extraction that suppresses inferred spaces.
+    # Using TEXT_INHIBIT_SPACES alone would also join separately positioned words.
+    raw_blocks = page.get_text("blocks", sort=True)
+    literal_blocks = page.get_text(
+        "blocks", sort=True,
+        flags=pymupdf.TEXTFLAGS_BLOCKS | pymupdf.TEXT_INHIBIT_SPACES,
+    )
     blocks = tuple(
-        block
-        for block in page.get_text("blocks", sort=True)
+        block for block in raw_blocks
         if len(block) > 6 and block[6] == 0 and _normalize_text(str(block[4]))
     )
     text_parts = tuple(
-        _normalize_text(str(block[4]))
-        for block in blocks
+        _normalize_text(_repair_inferred_spaces(str(block[4]), str(literal_blocks[index][4])))
+        if index < len(literal_blocks) and len(literal_blocks[index]) > 6
+        and block[:4] == literal_blocks[index][:4]
+        else _normalize_text(str(block[4]))
+        for index, block in enumerate(raw_blocks)
+        if len(block) > 6 and block[6] == 0 and _normalize_text(str(block[4]))
         if not _mostly_inside_any_table(pymupdf.Rect(block[:4]), table_rectangles)
     )
 
@@ -90,6 +114,56 @@ def extract_page_layout(
         table_count=len(table_markdown),
         table_cell_count=table_cell_count,
     )
+
+
+def _repair_inferred_spaces(raw: str, literal: str) -> str:
+    """Remove only likely intra-syllable spaces inferred from PDF glyph positions.
+
+    Args:
+        raw: Ordinary PyMuPDF block text with inferred and literal spaces.
+        literal: The same block extracted with inferred spaces inhibited.
+
+    Returns:
+        Source text with likely split Vietnamese syllables rejoined. Real PDF
+        spaces, equations, line breaks, and uncertain gaps stay unchanged.
+
+    Raises:
+        None. Mismatched extraction passes through unchanged.
+    """
+    if "".join(raw.split()) != "".join(literal.split()):
+        return raw
+    literal_gaps: set[int] = set()
+    position = 0
+    for char in literal:
+        if char.isspace():
+            if char == " ":
+                literal_gaps.add(position)
+        else:
+            position += 1
+
+    result: list[str] = []
+    position = 0
+    lines = raw.splitlines(keepends=True)
+    for line in lines:
+        has_vietnamese = bool(VIETNAMESE_MARK.search(line))
+        for index, char in enumerate(line):
+            if char != " ":
+                result.append(char)
+                if not char.isspace():
+                    position += 1
+                continue
+            prefix = line[:index].split()
+            suffix = line[index + 1:].split()
+            onset = prefix[-1].lower() if prefix else ""
+            vowel = suffix[0] if suffix else ""
+            inferred_split = (
+                has_vietnamese and position not in literal_gaps
+                and onset in VIETNAMESE_ONSETS and bool(VOWEL_START.match(vowel))
+                and (len(onset) > 1 or bool(VIETNAMESE_MARK.search(vowel)))
+            )
+            if not inferred_split:
+                result.append(char)
+    return "".join(result)
 
 
 def _mostly_inside_any_table(block: pymupdf.Rect, tables: tuple[pymupdf.Rect, ...]) -> bool:

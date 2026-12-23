@@ -1,5 +1,7 @@
 """Deterministic page-bounded text chunking."""
 
+import re
+
 from app.schemas.documents import ExtractedPage, TextChunk
 
 
@@ -41,8 +43,12 @@ def chunk_pages(
             hard_end = min(start + max_characters, len(page.text))
             end = hard_end
             if hard_end < len(page.text):
-                preferred_break = page.text.rfind(" ", start, hard_end)
-                if preferred_break > start + max_characters // 2:
+                preferred_break = max(
+                    (index for index in range(start + max_characters // 2, hard_end)
+                     if page.text[index].isspace()),
+                    default=-1,
+                )
+                if preferred_break >= 0:
                     end = preferred_break
             chunk_text = page.text[start:end].strip()
             if chunk_text:
@@ -55,6 +61,16 @@ def chunk_pages(
                 )
             if end >= len(page.text):
                 break
-            # Continue from the actual word boundary, not the original hard limit.
-            start = max(end - overlap_characters, start + 1)
+            # The overlap may land inside a word. Move forward to its next
+            # boundary so a retrieved chunk never starts with half a word.
+            next_start = max(end - overlap_characters, start + 1)
+            if overlap_characters:
+                sentence_break = re.search(r"[.!?](?:[ \t]+|\n+)", page.text[next_start:end])
+                if sentence_break and next_start + sentence_break.end() < end:
+                    next_start += sentence_break.end()
+            while next_start < end and not page.text[next_start - 1].isspace():
+                next_start += 1
+            while next_start < len(page.text) and page.text[next_start].isspace():
+                next_start += 1
+            start = next_start
     return tuple(chunks)
