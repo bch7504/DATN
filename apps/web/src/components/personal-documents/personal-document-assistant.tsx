@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import {
   AlertCircle,
-  ArrowRight,
   Bot,
   BookOpen,
   Check,
@@ -272,7 +271,17 @@ export function PersonalDocumentAssistant({ onBackToLibrary }: { onBackToLibrary
       setActiveConversation((current) =>
         current?.id === conversation.id ? { ...current, messages: [...current.messages, response] } : current,
       );
-      setTimeout(() => { const panel = messagesScrollRef.current; panel?.scrollTo({ top: panel.scrollHeight, behavior: "smooth" }); }, 50);
+      // Keep this exchange in view: a long answer must not scroll its question away.
+      setTimeout(() => {
+        const panel = messagesScrollRef.current;
+        const question = panel?.querySelector<HTMLElement>(
+          `[data-message-id="${optimisticMessage.id}"]`,
+        );
+        if (!panel || !question) return;
+        const top = panel.scrollTop + question.getBoundingClientRect().top
+          - panel.getBoundingClientRect().top - 12;
+        panel.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      }, 50);
     } catch (reason: unknown) {
       if (controller.signal.aborted || requestRef.current !== controller) return;
       setError(
@@ -428,7 +437,7 @@ export function PersonalDocumentAssistant({ onBackToLibrary }: { onBackToLibrary
               </div>
             ) : (
               activeConversation.messages.map((item) => (
-                <div key={item.id} className={`flex gap-3 ${item.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div key={item.id} data-message-id={item.id} className={`flex gap-3 ${item.role === "user" ? "justify-end" : "justify-start"}`}>
                   {item.role === "assistant" && (
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-ptit-red">
                       <Bot className="h-4 w-4" />
@@ -460,35 +469,6 @@ export function PersonalDocumentAssistant({ onBackToLibrary }: { onBackToLibrary
                       )}
                     </div>
 
-                    {item.status === "NEEDS_CLARIFICATION" && (
-                      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                        <div className="grid gap-3 sm:grid-cols-3">
-                          <label className="text-xs font-bold text-slate-700">
-                            Số câu
-                            <input className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2" defaultValue="15" />
-                          </label>
-                          <label className="text-xs font-bold text-slate-700">
-                            Phạm vi
-                            <select className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2" defaultValue="all">
-                              <option value="all">Toàn bộ tài liệu</option>
-                              <option value="range">Chọn khoảng trang</option>
-                            </select>
-                          </label>
-                          <label className="text-xs font-bold text-slate-700">
-                            Độ khó
-                            <select className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2" defaultValue="mixed">
-                              <option value="mixed">Hỗn hợp</option>
-                              <option value="easy">Dễ</option>
-                              <option value="hard">Khó</option>
-                            </select>
-                          </label>
-                        </div>
-                        <button type="button" onClick={() => void sendMessage("Tạo 15 câu trắc nghiệm mức độ hỗn hợp từ toàn bộ tài liệu đã chọn.")} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-ptit-red px-4 text-xs font-bold text-white">
-                          Tiếp tục <ArrowRight className="h-4 w-4" />
-                        </button>
-                      </div>
-                    )}
-
                     {item.quizDraft && (
                       <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
                         <div className="flex items-start gap-3">
@@ -498,7 +478,7 @@ export function PersonalDocumentAssistant({ onBackToLibrary }: { onBackToLibrary
                             <p className="mt-1 text-xs text-slate-600">{item.quizDraft.questionCount} câu · {item.quizDraft.difficulty ?? "Hỗn hợp"} · REVIEW_REQUIRED</p>
                           </div>
                         </div>
-                        <Link href="/review" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-ptit-red px-4 text-xs font-bold text-white">
+                        <Link href={`/quiz/drafts/${encodeURIComponent(item.quizDraft.quizId)}`} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-ptit-red px-4 text-xs font-bold text-white">
                           Xem và duyệt Quiz <ChevronRight className="h-4 w-4" />
                         </Link>
                       </div>
