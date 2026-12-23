@@ -9,6 +9,7 @@ from app.schemas.grounding import (
     QuizGenerationArgs,
     RerankDecision,
     RetrievedEvidence,
+    SummaryPart,
 )
 from app.schemas.orchestration import ConversationTurn, IntentDecision
 
@@ -75,6 +76,24 @@ class AnswerGenerationClient(Protocol):
 
         Raises:
             RuntimeError: If provider generation or schema validation fails.
+        """
+
+    async def merge_summaries(
+        self, *, instruction: str, parts: tuple[SummaryPart, ...]
+    ) -> GeneratedAnswer:
+        """Combine intermediate summaries without adding facts or citing new sources.
+
+        Args:
+            instruction: Original summary request.
+            parts: 2..8 validated derived summaries with unique service-owned part IDs.
+
+        Returns:
+            Structured answer and the cited part IDs in cited_evidence_ids;
+            these are resolved to original PDF evidence by the caller.
+
+        Raises:
+            ValueError: Invalid request or part bounds.
+            RuntimeError: Provider generation or schema validation failure.
         """
 
     async def contextualize_query(

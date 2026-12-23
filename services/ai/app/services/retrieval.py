@@ -7,6 +7,8 @@ from app.repositories.chunk_repository import ChunkRepository
 from app.schemas.grounding import AuthorizedDocument, AuthorizedScope, RetrievedEvidence
 from app.services.reranking import LangChainEvidenceReranker
 
+SUMMARY_BATCH_CHUNKS = 50
+
 
 class RetrievalService:
     """Retrieve evidence and reject repository results outside Java's scope."""
@@ -115,26 +117,36 @@ class RetrievalService:
             raise ValueError("summary chapter scope exceeds page preview budget")
         return tuple(item for item in previews if _is_authorized(item, scope.documents))
 
-    def collect_for_summary(
-        self, *, scope: AuthorizedScope, max_chunks: int = 50
-    ) -> tuple[RetrievedEvidence, ...]:
-        """Read the full bounded scope; never label top-k content a full summary.
+    def collect_for_summary(self, *, scope: AuthorizedScope) -> tuple[RetrievedEvidence, ...]:
+        """Count and read the complete summary scope in a single ordered SELECT.
 
-        Args: scope: Java-approved pages; max_chunks: 1..200 context safety cap.
-        Returns: All scoped evidence when it fits the cap, otherwise no partial output.
-        Raises: ValueError if limits invalid or the user must narrow the page scope.
+        Args:
+            scope: Java-approved documents, versions and pages.
+
+        Returns:
+            All authorized chunks in stable page order, or empty if a selected
+            document has no usable indexed evidence. No vector search or Top K.
+
+        Raises:
+            ValueError: Changed scope or unauthorized/duplicate rows.
+            SQLAlchemyError: Database failure; never returns a partial summary.
         """
-        if not 1 <= max_chunks <= 200:
-            raise ValueError("summary chunk limit must be between 1 and 200")
-        chunks = self._chunk_repository.collect(scope=scope, limit=max_chunks + 1)
-        if len(chunks) > max_chunks:
-            raise ValueError("summary scope exceeds context budget; select fewer PDF pages")
-        authorized = tuple(item for item in chunks if _is_authorized(item, scope.documents))
-        if authorized and {item.document_id for item in authorized} != {
+        count = self._chunk_repository.count_for_summary(scope=scope)
+        # A single ordered read avoids mixing active index generations across
+        # multiple OFFSET queries at READ COMMITTED. One extra row detects growth.
+        chunks = self._chunk_repository.collect(scope=scope, limit=count + 1)
+        if len(chunks) != count or self._chunk_repository.count_for_summary(scope=scope) != count:
+            raise ValueError("summary index changed while collecting chunks; retry request")
+        seen: set[str] = set()
+        for item in chunks:
+            if not _is_authorized(item, scope.documents) or item.evidence_id in seen:
+                raise ValueError("summary collection returned invalid or duplicate evidence")
+            seen.add(item.evidence_id)
+        if {item.document_id for item in chunks} != {
             document.document_id for document in scope.documents
         }:
-            raise ValueError("Not all selected documents have readable indexed text")
-        return authorized
+            return ()
+        return chunks
 
 
 def _is_authorized(

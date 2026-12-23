@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.repositories.models import DocumentChunk, DocumentIndex, IndexStatus
@@ -36,12 +36,22 @@ class ChunkRepository(Protocol):
             sqlalchemy.exc.SQLAlchemyError: If PostgreSQL search fails.
         """
 
-    def collect(self, *, scope: AuthorizedScope, limit: int) -> tuple[RetrievedEvidence, ...]:
-        """Read authorized chunks in page order for summaries.
+    def count_for_summary(self, *, scope: AuthorizedScope) -> int:
+        """Count active chunks in the authorized scope; no content is returned.
 
-        Args: scope: Java's allow-list; limit: positive maximum chunk count.
-        Returns: Ordered chunks without semantic top-k truncation.
-        Raises: ValueError for limits; database errors for unavailable storage.
+        Args: scope: Java's immutable authorized document and page allow-list.
+        Returns: Nonnegative chunk count for the same filter used by collect.
+        Raises: Database errors for unavailable storage.
+        """
+
+    def collect(
+        self, *, scope: AuthorizedScope, limit: int, offset: int = 0
+    ) -> tuple[RetrievedEvidence, ...]:
+        """Read one ordered batch of authorized chunks without semantic ranking.
+
+        Args: scope: Java's allow-list; limit: positive row count; offset: nonnegative offset.
+        Returns: Ordered evidence for this slice of the full scope.
+        Raises: ValueError for invalid bounds; database errors for unavailable storage.
         """
 
     def summary_page_heads(
@@ -251,13 +261,13 @@ class PgVectorChunkRepository:
             for chunk in (entry["chunk"],)
         )
 
-    def collect(self, *, scope: AuthorizedScope, limit: int) -> tuple[RetrievedEvidence, ...]:
-        """Read pages sequentially. Args: scope and positive limit. Returns: chunks.
+    def _summary_chunks(self, *, scope: AuthorizedScope) -> Select[tuple[DocumentChunk]]:
+        """Build the common query for counting and reading authorized summary chunks.
 
-        Raises: ValueError for invalid limits; SQLAlchemyError on database failure.
+        Args: scope: Immutable Java authorization for documents, versions and pages.
+        Returns: An unbounded SELECT filtered to the active compatible indexes.
+        Raises: None; execution is performed by the count/collect callers.
         """
-        if not 1 <= limit <= 201:
-            raise ValueError("collection limit must be between 1 and 201")
         clauses = []
         for document in scope.documents:
             clause = and_(
@@ -270,7 +280,7 @@ class PgVectorChunkRepository:
             if document.allowed_pages is not None:
                 clause = and_(clause, DocumentChunk.page_number.in_(document.allowed_pages))
             clauses.append(clause)
-        rows = self._session.scalars(
+        return (
             select(DocumentChunk)
             .join(DocumentIndex, DocumentChunk.index_id == DocumentIndex.id)
             .where(
@@ -279,10 +289,42 @@ class PgVectorChunkRepository:
                 DocumentIndex.embedding_dimensions == self._embedding_dimensions,
                 or_(*clauses),
             )
+        )
+
+    def count_for_summary(self, *, scope: AuthorizedScope) -> int:
+        """Count active authorized chunks.
+
+        Args: scope: Java-authorized documents and pages.
+        Returns: Total number of matching chunks before any batching.
+        Raises: SQLAlchemyError for database failures.
+        """
+        statement = self._summary_chunks(scope=scope).with_only_columns(
+            func.count(DocumentChunk.id)
+        )
+        return int(self._session.scalar(statement) or 0)
+
+    def collect(
+        self, *, scope: AuthorizedScope, limit: int, offset: int = 0
+    ) -> tuple[RetrievedEvidence, ...]:
+        """Read an ordered slice using one consistent database statement.
+
+        Args: scope: Java authorization; limit: positive row count; offset: nonnegative offset.
+        Returns: Ordered chunks for this batch with original evidence identifiers.
+        Raises: ValueError for invalid bounds; SQLAlchemyError on database failure.
+        """
+        if limit < 1 or offset < 0:
+            raise ValueError("collection limit must be positive and offset nonnegative")
+        rows = self._session.scalars(
+            self._summary_chunks(scope=scope)
             .order_by(
-                DocumentChunk.document_id, DocumentChunk.page_number, DocumentChunk.chunk_index
+                DocumentChunk.document_id,
+                DocumentChunk.page_number,
+                DocumentChunk.chunk_index,
+                DocumentChunk.id,
             )
+            .offset(offset)
             .limit(limit)
+            .execution_options(yield_per=50)
         ).all()
         return tuple(
             RetrievedEvidence(

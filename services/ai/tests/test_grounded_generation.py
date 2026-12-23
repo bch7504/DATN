@@ -19,6 +19,7 @@ from app.schemas.grounding import (
     QuizDraftSource,
     QuizGenerationArgs,
     RetrievedEvidence,
+    SummaryPart,
 )
 from app.schemas.orchestration import (
     AssistantRunStatus,
@@ -29,7 +30,11 @@ from app.schemas.orchestration import (
     SummaryTarget,
     SummaryTargetKind,
 )
-from app.services.grounded_generation import GroundedAnswerService, GroundedQuizService
+from app.services.grounded_generation import (
+    GroundedAnswerService,
+    GroundedQuizService,
+    InvalidGenerationOutput,
+)
 from app.services.imported_quiz import ImportedQuizService
 from app.services.orchestrator import PersonalAssistantOrchestrator
 from app.services.retrieval import RetrievalService
@@ -118,9 +123,15 @@ class FakeChunkRepository:
             raise ValueError("query text, embedding, and scope are required")
         return self._evidence[:limit]
 
-    def collect(self, *, scope: AuthorizedScope, limit: int) -> tuple[RetrievedEvidence, ...]:
-        """Return synthetic chunks. Args: scope, limit. Returns: evidence. Raises: none."""
-        return self._evidence[:limit]
+    def count_for_summary(self, *, scope: AuthorizedScope) -> int:
+        """Count configured synthetic rows. Args: scope. Returns: count. Raises: none."""
+        return len(self._evidence)
+
+    def collect(
+        self, *, scope: AuthorizedScope, limit: int, offset: int = 0
+    ) -> tuple[RetrievedEvidence, ...]:
+        """Return a synthetic slice. Args: scope, limit, offset. Returns: rows. Raises: none."""
+        return self._evidence[offset : offset + limit]
 
     def summary_page_heads(
         self, *, scope: AuthorizedScope, limit: int
@@ -764,9 +775,55 @@ async def test_model_abstention_survives_relevant_but_insufficient_chunks() -> N
     )
 
 
+class BatchSummaryClient(FakeAnswerClient):
+    """Synthetic provider recording batch and merge calls without network access."""
+
+    def __init__(self, *, fail_merge: bool = False, abstain_batch: int | None = None) -> None:
+        """Args: fail_merge, abstain_batch. Returns: None. Raises: none."""
+        super().__init__(GeneratedAnswer(answer=None))
+        self.fail_merge = fail_merge
+        self.abstain_batch = abstain_batch
+        self.batches: list[tuple[str, ...]] = []
+        self.merge_sizes: list[int] = []
+
+    async def generate_answer(
+        self, *, instruction: str, evidence: tuple[RetrievedEvidence, ...]
+    ) -> GeneratedAnswer:
+        """Args: instruction, synthetic evidence. Returns: fake answer. Raises: none."""
+        ids = tuple(item.evidence_id for item in evidence)
+        self.batches.append(ids)
+        self.call_count += 1
+        if self.abstain_batch == len(self.batches):
+            return GeneratedAnswer(answer=None)
+        return GeneratedAnswer(answer="Batch summary", cited_evidence_ids=ids)
+
+    async def merge_summaries(
+        self, *, instruction: str, parts: tuple[SummaryPart, ...]
+    ) -> GeneratedAnswer:
+        """Args: instruction, synthetic parts. Returns: fake merge. Raises: none."""
+        self.merge_sizes.append(len(parts))
+        ids = tuple(part.part_id for part in parts)
+        return GeneratedAnswer(
+            answer="Merged summary",
+            cited_evidence_ids=("unknown-part",) if self.fail_merge else ids,
+        )
+
+
 @pytest.mark.anyio
-async def test_summary_refuses_silent_truncation() -> None:
-    """Oversized scope must not be represented as a complete summary of only top chunks."""
+@pytest.mark.parametrize(
+    ("count", "batch_sizes", "merge_sizes"),
+    [
+        (1, [1], []),
+        (50, [50], []),
+        (51, [50, 1], [2]),
+        (120, [50, 50, 20], [3]),
+        (401, [50] * 8 + [1], [8, 2]),
+    ],
+)
+async def test_summary_batches_cover_scope(
+    count: int, batch_sizes: list[int], merge_sizes: list[int]
+) -> None:
+    """All selected chunks reach exactly one batch; all merges retain original citations."""
     owner_id, document_id = uuid4(), uuid4()
     evidence = tuple(
         _evidence(
@@ -775,20 +832,88 @@ async def test_summary_refuses_silent_truncation() -> None:
             evidence_id=f"chunk:{number}",
             page_number=number + 1,
         )
-        for number in range(51)
+        for number in range(count)
     )
-    client = FakeAnswerClient(
-        GeneratedAnswer(answer="Must not execute", cited_evidence_ids=("chunk:0",))
-    )
+    client = BatchSummaryClient()
     service = GroundedAnswerService(
         retrieval_service=_retrieval_service(evidence), generation_client=client
     )
-    with pytest.raises(ValueError, match="select fewer PDF pages"):
-        await service.summarize(
-            instruction="Summarize everything",
+    result = await service.summarize(
+        instruction="Summarize everything",
+        scope=_scope(document_id=document_id, owner_id=owner_id),
+    )
+    assert result.status is AnswerStatus.ANSWERED
+    assert [len(batch) for batch in client.batches] == batch_sizes
+    assert tuple(item for batch in client.batches for item in batch) == tuple(
+        item.evidence_id for item in evidence
+    )
+    assert client.merge_sizes == merge_sizes
+    assert len(result.citations) == count
+    assert {citation.page_number for citation in result.citations} == set(range(1, count + 1))
+    assert all(citation.document_id == document_id for citation in result.citations)
+
+
+@pytest.mark.anyio
+async def test_summary_missing_batch_never_returns_partial_answer() -> None:
+    """Fail closed if a later batch abstains instead of claiming full scope coverage."""
+    owner_id, document_id = uuid4(), uuid4()
+    evidence = tuple(
+        _evidence(
+            document_id=document_id, owner_id=owner_id, evidence_id=f"chunk:{n}", page_number=n + 1
+        )
+        for n in range(51)
+    )
+    client = BatchSummaryClient(abstain_batch=2)
+    result = await GroundedAnswerService(
+        retrieval_service=_retrieval_service(evidence), generation_client=client
+    ).summarize(
+        instruction="Summarize all pages",
+        scope=_scope(document_id=document_id, owner_id=owner_id),
+    )
+    assert result.status is AnswerStatus.NO_EVIDENCE
+    assert not result.citations
+    assert not client.merge_sizes
+
+
+@pytest.mark.anyio
+async def test_summary_rejects_unknown_merge_part() -> None:
+    """A merge must not introduce a fictitious source or omit any part."""
+    owner_id, document_id = uuid4(), uuid4()
+    evidence = tuple(
+        _evidence(
+            document_id=document_id, owner_id=owner_id, evidence_id=f"chunk:{n}", page_number=n + 1
+        )
+        for n in range(51)
+    )
+    with pytest.raises(InvalidGenerationOutput, match="did not cite all supplied parts"):
+        await GroundedAnswerService(
+            retrieval_service=_retrieval_service(evidence),
+            generation_client=BatchSummaryClient(fail_merge=True),
+        ).summarize(
+            instruction="Summarize all pages",
             scope=_scope(document_id=document_id, owner_id=owner_id),
         )
-    assert client.call_count == 0
+
+
+@pytest.mark.anyio
+async def test_summary_empty_or_unauthorized_scope_never_calls_llm() -> None:
+    """Return no evidence for an empty scope; reject unexpected unauthorized repository rows."""
+    owner_id, document_id = uuid4(), uuid4()
+    scope = _scope(document_id=document_id, owner_id=owner_id)
+    client = BatchSummaryClient()
+    result = await GroundedAnswerService(
+        retrieval_service=_retrieval_service(()),
+        generation_client=client,
+    ).summarize(instruction="Summarize", scope=scope)
+    assert result.status is AnswerStatus.NO_EVIDENCE
+    assert not client.batches
+    foreign = _evidence(document_id=uuid4(), owner_id=owner_id)
+    with pytest.raises(ValueError, match="invalid or duplicate evidence"):
+        await GroundedAnswerService(
+            retrieval_service=_retrieval_service((foreign,)),
+            generation_client=client,
+        ).summarize(instruction="Summarize", scope=scope)
+    assert not client.batches
 
 
 @pytest.mark.anyio
@@ -833,20 +958,26 @@ async def test_orchestrator_routes_summary_to_grounded_answer_tool() -> None:
 
 
 @pytest.mark.anyio
-async def test_summary_target_narrows_before_fifty_chunk_limit() -> None:
+async def test_summary_target_narrows_before_collecting_batches() -> None:
     """Five selected PDFs may exceed 50 chunks while the requested chapter fits."""
     owner = uuid4()
     documents = tuple(
         AuthorizedDocument(
-            document_id=uuid4(), document_version=1, owner_id=owner,
-            source_type=SourceType.PERSONAL_PDF, display_name=f"Chương {n}", page_count=20,
+            document_id=uuid4(),
+            document_version=1,
+            owner_id=owner,
+            source_type=SourceType.PERSONAL_PDF,
+            display_name=f"Chương {n}",
+            page_count=20,
         )
         for n in range(1, 6)
     )
     evidence = tuple(
         _evidence(
-            document_id=doc.document_id, owner_id=owner,
-            evidence_id=f"chunk:{doc.document_id}:{index}", page_number=index + 1,
+            document_id=doc.document_id,
+            owner_id=owner,
+            evidence_id=f"chunk:{doc.document_id}:{index}",
+            page_number=index + 1,
         )
         for doc in documents
         for index in range(20)
@@ -855,25 +986,33 @@ async def test_summary_target_narrows_before_fifty_chunk_limit() -> None:
     class ScopedRepository(FakeChunkRepository):
         """Synthetic repository respecting the authorized document subset."""
 
-        def collect(self, *, scope: AuthorizedScope, limit: int) -> tuple[RetrievedEvidence, ...]:
-            """Return exactly the selected scope, bounded by the repository limit."""
+        def count_for_summary(self, *, scope: AuthorizedScope) -> int:
+            """Count the authorized subset. Args: scope. Returns: count. Raises: none."""
+            selected = tuple(doc.document_id for doc in scope.documents)
+            return sum(item.document_id in selected for item in evidence)
+
+        def collect(
+            self, *, scope: AuthorizedScope, limit: int, offset: int = 0
+        ) -> tuple[RetrievedEvidence, ...]:
+            """Return scope slice. Args: scope, limit, offset. Returns: rows. Raises: none."""
             self.selected = tuple(doc.document_id for doc in scope.documents)
-            return tuple(
-                item for item in evidence if item.document_id in self.selected
-            )[:limit]
+            return tuple(item for item in evidence if item.document_id in self.selected)[
+                offset : offset + limit
+            ]
 
     repo = ScopedRepository(evidence)
-    retrieval = RetrievalService(
-        embedding_client=FakeEmbeddingClient(), chunk_repository=repo
-    )
+    retrieval = RetrievalService(embedding_client=FakeEmbeddingClient(), chunk_repository=repo)
     client = FakeAnswerClient(
         GeneratedAnswer(answer="Tóm tắt chương 1", cited_evidence_ids=(evidence[0].evidence_id,))
     )
     orchestrator = PersonalAssistantOrchestrator(
-        intent_client=FakeIntentClient(IntentDecision(
-            selected_tool=AssistantTool.SUMMARIZE_DOCUMENT, confidence=0.99,
-            summary_args=SummaryTarget(kind=SummaryTargetKind.CHAPTER, chapter_number=1),
-        )),
+        intent_client=FakeIntentClient(
+            IntentDecision(
+                selected_tool=AssistantTool.SUMMARIZE_DOCUMENT,
+                confidence=0.99,
+                summary_args=SummaryTarget(kind=SummaryTargetKind.CHAPTER, chapter_number=1),
+            )
+        ),
         answer_service=GroundedAnswerService(retrieval_service=retrieval, generation_client=client),
         quiz_service=GroundedQuizService(
             retrieval_service=retrieval, generation_client=FakeQuizClient(_unused_generated_quiz())

@@ -5,16 +5,16 @@ from io import BytesIO
 from uuid import uuid4
 
 import pytest
+from app.repositories.index_repository import SqlAlchemyDocumentIndexRepository
+from app.services.indexing import DocumentIndexWorker
 from reportlab.pdfgen import canvas
 from sqlalchemy import create_engine, delete, text
 from sqlalchemy.orm import Session
 
 from app.repositories.chunk_repository import PgVectorChunkRepository
-from app.repositories.index_repository import SqlAlchemyDocumentIndexRepository
 from app.repositories.models import DocumentIndex, SourceType
 from app.schemas.grounding import AuthorizedDocument, AuthorizedScope
 from app.schemas.indexing import IndexDocumentCommand
-from app.services.indexing import DocumentIndexWorker
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("STUDYFLOW_RUN_POSTGRES_INTEGRATION") != "1",
@@ -169,7 +169,22 @@ async def test_real_pgvector_index_is_idempotent_and_scope_filtered() -> None:
                 current_document_id=document_id,
                 current_page_number=1,
             )
-            evidence = PgVectorChunkRepository(session).search(
+            chunk_repository = PgVectorChunkRepository(session)
+            assert chunk_repository.count_for_summary(scope=scope) == 1
+            collected = chunk_repository.collect(scope=scope, limit=1, offset=0)
+            assert len(collected) == 1
+            assert collected[0].page_number == 1
+            assert chunk_repository.collect(scope=scope, limit=1, offset=1) == ()
+
+            full_scope = AuthorizedScope(
+                actor_id=actor_id,
+                documents=(scope.documents[0].model_copy(update={"allowed_pages": None}),),
+            )
+            assert chunk_repository.count_for_summary(scope=full_scope) == 2
+            assert chunk_repository.collect(scope=full_scope, limit=1)[0].page_number == 1
+            assert chunk_repository.collect(scope=full_scope, limit=1, offset=1)[0].page_number == 2
+
+            evidence = chunk_repository.search(
                 query_text="Trang mot",
                 query_embedding=query_vector,
                 scope=scope,

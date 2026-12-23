@@ -146,7 +146,7 @@ Trả `200 {requestId, status: DRAFT_CREATED|NO_EVIDENCE, quiz}`. Quiz có `quiz
 | 401 | Thiếu/sai service token |
 | 404 | Job không tồn tại |
 | 409 | Trùng identity nhưng khác input; request đang xử lý; version index đã thu hồi |
-| 422 | Body/header/scope không hợp lệ hoặc phạm vi tóm tắt vượt giới hạn |
+| 422 | Body/header/scope không hợp lệ hoặc chỉ mục thay đổi khi đọc tóm tắt |
 | 502 | Provider hoặc quá trình sinh nội dung lỗi |
 | 503 | Thiếu cấu hình hoặc database không sẵn sàng |
 

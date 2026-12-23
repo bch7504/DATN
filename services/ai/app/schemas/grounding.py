@@ -214,6 +214,14 @@ class GeneratedAnswer(GroundingModel):
         return self
 
 
+class SummaryPart(GroundingModel):
+    """Intermediate summary with a service-owned ID and original PDF evidence IDs."""
+
+    part_id: str = Field(min_length=1, max_length=128)
+    text: str = Field(min_length=1)
+    source_evidence_ids: tuple[str, ...] = Field(min_length=1)
+
+
 class GroundedAnswerResult(GroundingModel):
     """Structured result returned to Java for an answer or summary."""
 

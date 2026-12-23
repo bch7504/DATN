@@ -13,10 +13,13 @@ from app.schemas.grounding import (
     QuizImageReference,
     QuizQuestionDraft,
     RetrievedEvidence,
+    SummaryPart,
 )
 from app.schemas.orchestration import ConversationTurn, SummaryTarget
-from app.services.retrieval import RetrievalService
+from app.services.retrieval import SUMMARY_BATCH_CHUNKS, RetrievalService
 from app.services.summary_scope import resolve_summary_scope
+
+SUMMARY_MERGE_FAN_IN = 8
 
 
 class InvalidGenerationOutput(RuntimeError):
@@ -123,28 +126,103 @@ class GroundedAnswerService:
         )
 
     async def summarize(self, *, instruction: str, scope: AuthorizedScope) -> GroundedAnswerResult:
-        """Summarize every chunk in the bounded scope, preserving source citations.
+        """Summarize the entire resolved scope using one or many bounded batches.
 
-        Args: instruction: user focus; scope: selected authorized PDF pages.
-        Returns: Grounded summary or NO_EVIDENCE.
-        Raises: ValueError for oversized scope; InvalidGenerationOutput for invalid
-            citations; provider/database errors.
+        Args:
+            instruction: Original user summary focus, not factual evidence.
+            scope: Authorized PDF versions and pages resolved before collection.
+
+        Returns:
+            One grounded summary with original PDF citations, or NO_EVIDENCE
+            when a complete supported summary cannot be generated.
+
+        Raises:
+            ValueError: Invalid request or an inconsistent database scope.
+            InvalidGenerationOutput: Invalid batch citations or missing merge parts.
+            RuntimeError: Provider or data failures; no partial summary is returned.
         """
         if not instruction.strip():
             raise ValueError("summary instruction must not be blank")
         evidence = self._retrieval_service.collect_for_summary(scope=scope)
         if not evidence:
             return GroundedAnswerResult(status=AnswerStatus.NO_EVIDENCE)
-        generated = await self._generation_client.generate_answer(
-            instruction="Summarize the supplied authorized pages. User request: " + instruction,
-            evidence=evidence,
-        )
-        if generated.answer is None:
-            return GroundedAnswerResult(status=AnswerStatus.NO_EVIDENCE)
+        prompt = "Summarize the supplied authorized pages. User request: " + instruction
+        if len(evidence) <= SUMMARY_BATCH_CHUNKS:
+            generated = await self._generation_client.generate_answer(
+                instruction=prompt, evidence=evidence
+            )
+            if generated.answer is None:
+                return GroundedAnswerResult(status=AnswerStatus.NO_EVIDENCE)
+            return GroundedAnswerResult(
+                status=AnswerStatus.ANSWERED,
+                answer=generated.answer,
+                citations=_citations_from_ids(generated.cited_evidence_ids, evidence),
+            )
+
+        # Preserve each portion and its original IDs; intermediate summaries
+        # are derived content, never fake RetrievedEvidence or PDF citations.
+        parts: list[SummaryPart] = []
+        batch_count = (len(evidence) + SUMMARY_BATCH_CHUNKS - 1) // SUMMARY_BATCH_CHUNKS
+        for batch_index in range(batch_count):
+            start = batch_index * SUMMARY_BATCH_CHUNKS
+            batch = evidence[start : start + SUMMARY_BATCH_CHUNKS]
+            generated = await self._generation_client.generate_answer(
+                instruction=(
+                    f"Summarize portion {batch_index + 1}/{batch_count} of the authorized "
+                    "scope. Cover the relevant content of this portion without requiring "
+                    "the rest of the document. Be concise. User request: " + instruction
+                ),
+                evidence=batch,
+            )
+            if generated.answer is None:
+                return GroundedAnswerResult(status=AnswerStatus.NO_EVIDENCE)
+            _citations_from_ids(generated.cited_evidence_ids, batch)
+            parts.append(
+                SummaryPart(
+                    part_id=f"batch:{batch_index + 1}",
+                    text=generated.answer,
+                    source_evidence_ids=generated.cited_evidence_ids,
+                )
+            )
+
+        level = 0
+        while len(parts) > 1:
+            level += 1
+            merged_parts: list[SummaryPart] = []
+            for start in range(0, len(parts), SUMMARY_MERGE_FAN_IN):
+                group = tuple(parts[start : start + SUMMARY_MERGE_FAN_IN])
+                if len(group) == 1:
+                    merged_parts.append(group[0])
+                    continue
+                merged = await self._generation_client.merge_summaries(
+                    instruction=instruction, parts=group
+                )
+                if merged.answer is None:
+                    return GroundedAnswerResult(status=AnswerStatus.NO_EVIDENCE)
+                # Every part must contribute to a full-scope summary. Never
+                # invent a source or silently accept an incomplete merge.
+                if len(merged.cited_evidence_ids) != len(group) or set(
+                    merged.cited_evidence_ids
+                ) != {part.part_id for part in group}:
+                    raise InvalidGenerationOutput("summary merge did not cite all supplied parts")
+                original_ids = tuple(
+                    dict.fromkeys(
+                        source_id for part in group for source_id in part.source_evidence_ids
+                    )
+                )
+                merged_parts.append(
+                    SummaryPart(
+                        part_id=f"merge:{level}:{start // SUMMARY_MERGE_FAN_IN + 1}",
+                        text=merged.answer,
+                        source_evidence_ids=original_ids,
+                    )
+                )
+            parts = merged_parts
+        final = parts[0]
         return GroundedAnswerResult(
             status=AnswerStatus.ANSWERED,
-            answer=generated.answer,
-            citations=_citations_from_ids(generated.cited_evidence_ids, evidence),
+            answer=final.text,
+            citations=_citations_from_ids(final.source_evidence_ids, evidence),
         )
 
 
